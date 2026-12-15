@@ -1,45 +1,141 @@
+using Newtonsoft.Json;
+
 namespace WitseeCompanion.Models;
 
 public class CalculationDto
 {
-    public int id { get; set; }
-    public string userId { get; set; }
-    public int bowlingSessionId { get; set; }
-    public object sensorId { get; set; }
-    public object userBallId { get; set; }
-    public object ballId { get; set; }
-    public int throwNumber { get; set; }
-    public double releaseRpm { get; set; }
-    public double ballReleaseSpeedMs { get; set; }
-    public double ballAverageSpeedMs { get; set; }
-    public double axisRotate { get; set; }
-    public double axisTilt { get; set; }
-    public object loft { get; set; }
-    public object releaseAngle { get; set; }
-    public object totalBounce { get; set; }
-    public object swingHeight { get; set; }
-    public object releaseHeight { get; set; }
-    public object skidDistance { get; set; }
-    public object hookDistance { get; set; }
-    public object rollDistance { get; set; }
-    public object skidRevChange { get; set; }
-    public object hookRevChange { get; set; }
-    public object papRightMm { get; set; }
-    public object papDownMm { get; set; }
-    public object papHorizontalMm { get; set; }
-    public object papVerticalMm { get; set; }
-    public object endBounce { get; set; }
-    public object releasePoint { get; set; }
-    public object impactPoint { get; set; }
-    public object firstTouchDown { get; set; }
-    public object secondTouchDown { get; set; }
-    public object swingStartPoint { get; set; }
-    public object hookStartPoint { get; set; }
-    public object hookEndPoint { get; set; }
-    public string sensorHole { get; set; }
-    public string sensorName { get; set; }
-    public object userBallName { get; set; }
-    public double approachLength { get; set; }
-    public object createdAt { get; set; }
-    public object throwMadeAt { get; set; }
+    [JsonProperty("id")]
+    public long Id { get; set; }
+
+    [JsonProperty("userId")]
+    public Guid UserId { get; set; }
+
+    [JsonProperty("bowlingSessionId")]
+    public long BowlingSessionId { get; set; }
+
+    [JsonProperty("sensorId")]
+    public long? SensorId { get; set; }
+
+    [JsonProperty("userBallId")]
+    public long? UserBallId { get; set; }
+
+    [JsonProperty("ballId")]
+    public long? BallId { get; set; }
+
+    [JsonProperty("throwNumber")]
+    public int ThrowNumber { get; set; }
+
+    [JsonProperty("releaseRpm")]
+    public double ReleaseRpm { get; set; }
+
+    [JsonProperty("ballReleaseSpeedMs")]
+    public double BallReleaseSpeedMs { get; set; }
+
+    [JsonProperty("ballAverageSpeedMs")]
+    public double BallAverageSpeedMs { get; set; }
+
+    [JsonProperty("axisRotate")]
+    public double AxisRotate { get; set; }
+
+    [JsonProperty("axisTilt")]
+    public double AxisTilt { get; set; }
+
+    [JsonProperty("loft")]
+    public double? Loft { get; set; }
+
+    [JsonProperty("releaseAngle")]
+    public double? ReleaseAngle { get; set; }
+
+    [JsonProperty("totalBounce")]
+    public double? TotalBounce { get; set; }
+
+    [JsonProperty("swingHeight")]
+    public double? SwingHeight { get; set; }
+
+    [JsonProperty("releaseHeight")]
+    public double? ReleaseHeight { get; set; }
+
+    [JsonProperty("skidDistance")]
+    public double? SkidDistance { get; set; }
+
+    [JsonProperty("hookDistance")]
+    public double? HookDistance { get; set; }
+
+    [JsonProperty("rollDistance")]
+    public double? RollDistance { get; set; }
+
+    [JsonProperty("skidRevChange")]
+    public double? SkidRevChange { get; set; }
+
+    [JsonProperty("hookRevChange")]
+    public double? HookRevChange { get; set; }
+
+    [JsonProperty("releaseReversal")]
+    public double? ReleaseReversal { get; set; }
+
+    [JsonProperty("downSwingTime")]
+    public double? DownSwingTime { get; set; }
+
+    [JsonProperty("approachTime")]
+    public double? ApproachTime { get; set; }
+
+    [JsonProperty("pushawayTime")]
+    public double? PushawayTime { get; set; }
+
+    [JsonProperty("backswingTime")]
+    public double? BackswingTime { get; set; }
+
+    [JsonProperty("papRightMm")]
+    public double? PapRightMm { get; set; }
+
+    [JsonProperty("papDownMm")]
+    public double? PapDownMm { get; set; }
+
+    [JsonProperty("papHorizontalMm")]
+    public double? PapHorizontalMm { get; set; }
+
+    [JsonProperty("papVerticalMm")]
+    public double? PapVerticalMm { get; set; }
+
+    [JsonProperty("endBounce")]
+    public int? EndBounce { get; set; }
+
+    [JsonProperty("releasePoint")]
+    public int? ReleasePoint { get; set; }
+
+    [JsonProperty("impactPoint")]
+    public int? ImpactPoint { get; set; }
+
+    [JsonProperty("firstTouchDown")]
+    public int? FirstTouchDown { get; set; }
+
+    [JsonProperty("secondTouchDown")]
+    public int? SecondTouchDown { get; set; }
+
+    [JsonProperty("swingStartPoint")]
+    public int? SwingStartPoint { get; set; }
+
+    [JsonProperty("hookStartPoint")]
+    public int? HookStartPoint { get; set; }
+
+    [JsonProperty("hookEndPoint")]
+    public int? HookEndPoint { get; set; }
+
+    [JsonProperty("sensorHole")]
+    public SensorHole? SensorHole { get; set; }
+
+    [JsonProperty("sensorName")]
+    public string SensorName { get; set; } = string.Empty;
+
+    [JsonProperty("userBallName")]
+    public string? UserBallName { get; set; }
+
+    [JsonProperty("approachLength")]
+    public double ApproachLength { get; set; }
+
+    [JsonProperty("createdAt")]
+    public DateTimeOffset? CreatedAt { get; set; }
+
+    [JsonProperty("throwMadeAt")]
+    public DateTimeOffset? ThrowMadeAt { get; set; }
 }

@@ -1,18 +1,45 @@
-﻿namespace WitseeCompanion.Models;
+﻿using Newtonsoft.Json;
+
+namespace WitseeCompanion.Models;
 
 public class SessionDto
 {
-    public int id { get; set; }
-    public string name { get; set; }
-    public string type { get; set; }
-    public object oilPatternPresetId { get; set; }
-    public double oilPatternLength { get; set; }
-    public double approachLength { get; set; }
-    public object createdAt { get; set; }
-    public object endedAt { get; set; }
-    public object feedback { get; set; }
-    public int throwsCount { get; set; }
-    public int[] sensorsIds { get; set; }
-    public int[] userBallsIds { get; set; }
-    public int[] ballsIds { get; set; }
+    [JsonProperty("id")]
+    public long Id { get; set; }
+
+    [JsonProperty("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonProperty("type")]
+    public BowlingSessionType Type { get; set; }
+
+    [JsonProperty("oilPatternPresetId")]
+    public Guid? OilPatternPresetId { get; set; }
+
+    [JsonProperty("oilPatternLength")]
+    public int OilPatternLength { get; set; }
+
+    [JsonProperty("approachLength")]
+    public double ApproachLength { get; set; }
+
+    [JsonProperty("createdAt")]
+    public DateTimeOffset? CreatedAt { get; set; }
+
+    [JsonProperty("endedAt")]
+    public DateTimeOffset? EndedAt { get; set; }
+
+    [JsonProperty("feedback")]
+    public string? Feedback { get; set; }
+
+    [JsonProperty("throwsCount")]
+    public int ThrowsCount { get; set; }
+
+    [JsonProperty("sensorsIds")]
+    public long[] SensorsIds { get; set; } = [];
+
+    [JsonProperty("userBallsIds")]
+    public long[] UserBallsIds { get; set; } = [];
+
+    [JsonProperty("ballsIds")]
+    public long[] BallsIds { get; set; } = [];
 }

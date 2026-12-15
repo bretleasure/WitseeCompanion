@@ -1,34 +1,81 @@
-﻿namespace WitseeCompanion.Models;
+﻿using Newtonsoft.Json;
+
+namespace WitseeCompanion.Models;
 
 public class VisualizationDto
 {
-    public int id { get; set; }
-    public string userId { get; set; }
-    public int bowlingSessionId { get; set; }
-    public object sensorId { get; set; }
-    public object userBallId { get; set; }
-    public object ballId { get; set; }
-    public object calculationsOutputId { get; set; }
-    public VisualizationData[] values { get; set; }
-    public int throwNumber { get; set; }
-    public string sensorHole { get; set; }
-    public string sensorName { get; set; }
-    public object userBallName { get; set; }
-    public object createdAt { get; set; }
+    [JsonProperty("id")]
+    public long Id { get; set; }
+
+    [JsonProperty("userId")]
+    public Guid UserId { get; set; }
+
+    [JsonProperty("bowlingSessionId")]
+    public long BowlingSessionId { get; set; }
+
+    [JsonProperty("sensorId")]
+    public long? SensorId { get; set; }
+
+    [JsonProperty("userBallId")]
+    public long? UserBallId { get; set; }
+
+    [JsonProperty("ballId")]
+    public long? BallId { get; set; }
+
+    [JsonProperty("calculationsOutputId")]
+    public long? CalculationsOutputId { get; set; }
+
+    [JsonProperty("values")]
+    public VisualizationData[] Values { get; set; } = [];
+
+    [JsonProperty("throwNumber")]
+    public int ThrowNumber { get; set; }
+
+    [JsonProperty("sensorHole")]
+    public SensorHole? SensorHole { get; set; }
+
+    [JsonProperty("sensorName")]
+    public string SensorName { get; set; } = string.Empty;
+
+    [JsonProperty("userBallName")]
+    public string? UserBallName { get; set; }
+
+    [JsonProperty("createdAt")]
+    public DateTimeOffset? CreatedAt { get; set; }
 }
 
 public class VisualizationData
 {
-    public double positionX { get; set; }
-    public double positionY { get; set; }
-    public double positionZ { get; set; }
-    public double gyroLaneX { get; set; }
-    public double gyroLaneY { get; set; }
-    public double gyroLaneZ { get; set; }
-    public double time { get; set; }
-    public double quaternionX { get; set; }
-    public double quaternionY { get; set; }
-    public double quaternionZ { get; set; }
-    public double quaternionW { get; set; }
-}
+    [JsonProperty("positionX")]
+    public double PositionX { get; set; }
 
+    [JsonProperty("positionY")]
+    public double PositionY { get; set; }
+
+    [JsonProperty("positionZ")]
+    public double PositionZ { get; set; }
+
+    [JsonProperty("gyroLaneX")]
+    public double GyroLaneX { get; set; }
+
+    [JsonProperty("gyroLaneY")]
+    public double GyroLaneY { get; set; }
+
+    [JsonProperty("gyroLaneZ")]
+    public double GyroLaneZ { get; set; }
+
+    [JsonProperty("time")]
+    public double Time { get; set; }
+
+    [JsonProperty("quaternionX")]
+    public double QuaternionX { get; set; }
+
+    [JsonProperty("quaternionY")]
+    public double QuaternionY { get; set; }
+
+    [JsonProperty("quaternionZ")]
+    public double QuaternionZ { get; set; }
+
+    [JsonProperty("quaternionW")]
+    public double QuaternionW { get; set; }
+}

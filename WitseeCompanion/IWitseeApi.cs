@@ -9,14 +9,14 @@ public interface IWitseeApi
 	public Task<ItemsList<SessionDto>> GetSessions();
 
 	[Get("/api/integrations/v1/bowling-sessions/{sessionId}")]
-	public Task<SessionDto> GetSessionById(int sessionId);
+	public Task<SessionDto> GetSessionById(long sessionId);
 
 	[Get("/api/integrations/v1/bowling-sessions/{sessionId}/throws")]
-	public Task<ItemsList<ThrowDto>> GetThrowsBySessionId(int sessionId);
+	public Task<ItemsList<ThrowDto>> GetThrowsBySessionId(long sessionId);
 	
 	[Get("/api/integrations/v1/throws/{throwId}")]
-	public Task<CalculationDto> GetCalculationByThrowId(int throwId);
+	public Task<CalculationDto> GetCalculationByThrowId(long throwId);
 	
 	[Get("/api/integrations/v1/throws/{throwId}/visualisation")]
-	public Task<VisualizationDto> GetVisualizationByThrowId(int throwId);
+	public Task<VisualizationDto> GetVisualizationByThrowId(long throwId);
 }

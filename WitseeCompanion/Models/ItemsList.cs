@@ -1,9 +1,18 @@
-﻿namespace WitseeCompanion.Models;
+﻿using Newtonsoft.Json;
+
+namespace WitseeCompanion.Models;
 
 public class ItemsList<T> where T : class
 {
-	public List<T> items { get; set; }
-	public object nextCursor { get; set; }
-	public object pageSize { get; set; }
-	public object totalCount { get; set; }
+	[JsonProperty("items")]
+	public List<T> Items { get; set; } = [];
+
+	[JsonProperty("nextCursor")]
+	public string? NextCursor { get; set; }
+
+	[JsonProperty("pageSize")]
+	public int PageSize { get; set; }
+
+	[JsonProperty("totalCount")]
+	public long TotalCount { get; set; }
 }
