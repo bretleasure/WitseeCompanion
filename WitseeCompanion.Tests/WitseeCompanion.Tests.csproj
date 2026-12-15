@@ -16,7 +16,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../WitseeCompanion/WitseeCompanion.csproj"/>
+        <ProjectReference Include="..\WitseeApi\WitseeApi.csproj" />
     </ItemGroup>
 
     <ItemGroup>
