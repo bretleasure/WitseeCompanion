@@ -2,12 +2,12 @@
 
 namespace WitseeCompanion.Tests;
 
-public class ApiTests : IClassFixture<WitseeApiFixture>
+public class WitseeApiTests : IClassFixture<WitseeApiFixture>
 {
 	private readonly WitseeApiFixture _fixture;
 	private readonly WitseeService _witseeService;
 
-	public ApiTests(WitseeApiFixture fixture)
+	public WitseeApiTests(WitseeApiFixture fixture)
 	{
 		_fixture = fixture;
 		_witseeService = _fixture.GetWitseeService();

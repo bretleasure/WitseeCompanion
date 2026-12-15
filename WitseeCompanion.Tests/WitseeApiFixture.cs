@@ -19,7 +19,6 @@ public sealed class WitseeApiFixture : IDisposable
 		var services = new ServiceCollection();
 		services.AddSingleton(Configuration);
 		services.AddWitsee(Configuration);
-		services.AddTransient<WitseeService>();
 
 		Services = services.BuildServiceProvider();
 	}

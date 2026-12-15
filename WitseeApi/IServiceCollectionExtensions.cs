@@ -16,6 +16,7 @@ public static class IServiceCollectionExtensions
 
 		services.AddSingleton(settings);
 		services.TryAddTransient<WitseeAccessTokenHandler>();
+		services.AddTransient<WitseeService>();
 
 		var refitSettings = new RefitSettings
 		{
