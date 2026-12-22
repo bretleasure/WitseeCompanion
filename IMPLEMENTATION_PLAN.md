@@ -65,7 +65,7 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 
 ### 6. Add session details and customizable throw tables
 
-- [ ] Complete. Commit SHA pending.
+- [x] Complete. Commit `c71d83f3f12cf0ef59a4119ca03a57bcdf286943`.
 - **Depends on** Task 5.
 - **Deliverable** Open the session from its card and show its throws in a table. Start with throw number, ball, release speed, release RPM, axis rotation, and axis tilt. Let users select, reorder, and reset columns from the available measurements. Persist the preference per app account so it follows the user across sessions and devices. Link the throw number to a basic detail page that shows the selected throw's metrics after checking session membership. Make the row itself clickable for pointer users.
 - **Experience** Keep the throw identifier available on narrow screens and allow the table to scroll horizontally. Show units and clear missing-data cells. Keep column preferences valid as supported metrics change. The baseline panel for this page lands in Task 7 and the full throw detail in Task 8.
