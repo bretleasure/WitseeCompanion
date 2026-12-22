@@ -1,0 +1,79 @@
+@page "/Sessions/{id:long:min(1)}"
+@model WitseeCompanion.Web.Pages.Sessions.DetailsModel
+@{
+    ViewData["Title"] = Model.Overview?.Summary.Name ?? "Session";
+}
+
+<a class="back-link" asp-page="/Index">All sessions</a>
+
+@if (Model.Issue is { } issue)
+{
+    <h1>Session</h1>
+    <partial name="_SessionIssue" model="issue" />
+}
+else if (Model.Overview is { } overview)
+{
+    <header class="session-detail-heading">
+        <h1>@overview.Summary.Name</h1>
+        <div class="session-meta">
+            @if (overview.Summary.Date is { } date)
+            {
+                <time datetime="@date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)">@date.ToString("MMM d, yyyy")</time>
+            }
+            else
+            {
+                <span>Date unavailable</span>
+            }
+            <span>@overview.Summary.ThrowCountLabel</span>
+        </div>
+    </header>
+
+    <section class="session-equipment" aria-labelledby="bowling-balls">
+        <h2 id="bowling-balls">Bowling balls</h2>
+        @if (Model.StatusMessage is { } status)
+        {
+            <p role="status">@status</p>
+        }
+        @if (Model.UploadError is { } error)
+        {
+            <p class="form-errors" role="alert">@error</p>
+        }
+        <ul class="equipment-grid">
+            @foreach (var ball in overview.Balls)
+            {
+                <li class="equipment-ball">
+                    <div class="ball-preview">
+                        @if (ball.Key is { } photoKey && Model.PhotoKeys.Contains(photoKey))
+                        {
+                            <img class="ball-thumbnail" alt=""
+                                 src="@Url.Page("/Sessions/BallPhoto", new { kind = photoKey.Kind, ballId = photoKey.Id })" />
+                        }
+                        else
+                        {
+                            <span class="ball-placeholder" aria-hidden="true"></span>
+                        }
+                        <h3>@ball.Name</h3>
+                    </div>
+                    @if (ball.Key is { } key)
+                    {
+                        <details>
+                            <summary>@(Model.PhotoKeys.Contains(key) ? "Replace photo" : "Add photo")</summary>
+                            <form method="post" enctype="multipart/form-data" asp-page-handler="BallPhoto"
+                                  asp-route-id="@overview.Summary.Id" class="account-form">
+                                <input type="hidden" name="kind" value="@key.Kind" />
+                                <input type="hidden" name="ballId" value="@key.Id" />
+                                <div class="form-field">
+                                    <label for="photo-@key.Kind-@key.Id">Photo for @ball.Name</label>
+                                    <input id="photo-@key.Kind-@key.Id" type="file" name="photo"
+                                           accept="image/jpeg,image/png,image/webp" required />
+                                    <small>JPEG, PNG, or WebP up to 8 MB and 24 megapixels.</small>
+                                </div>
+                                <button type="submit">Save photo</button>
+                            </form>
+                        </details>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+}

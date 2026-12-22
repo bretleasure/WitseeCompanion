@@ -1,0 +1,178 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
+using Xunit;
+
+namespace WitseeCompanion.Tests;
+
+public sealed partial class LocalAccountTests
+{
+    private const string BallPhotoUrl = "/Sessions/BallPhoto/library/301";
+
+    [Fact]
+    public async Task SessionCardsLoadFromSummariesAndEnrichIndividualCardsWithoutVisualizations()
+    {
+        var requests = new ConcurrentQueue<string>();
+        using var app = new AccountApp(_storage.FullName, (request, _) =>
+        {
+            requests.Enqueue(request.RequestUri!.AbsolutePath);
+            return Task.FromResult(SessionFixtureReply(request));
+        });
+        using var admin = CreateClient(app);
+        await CreateAndSignInAdminAsync(admin);
+        using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
+        Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+        requests.Clear();
+
+        var index = await admin.GetStringAsync("/");
+        Assert.Contains("Saturday league", index);
+        Assert.Contains("Nov 22, 2026", index);
+        Assert.Contains("3 throws", index);
+        Assert.Contains("Back-up ball practice", index);
+        Assert.Contains("Session without ball metadata", index);
+        Assert.True(index.IndexOf("Saturday league", StringComparison.Ordinal) <
+            index.IndexOf("Back-up ball practice", StringComparison.Ordinal));
+        Assert.Contains("/Sessions/101?handler=BallPreview", index);
+        Assert.Equal("/api/integrations/v1/bowling-sessions", Assert.Single(requests));
+
+        requests.Clear();
+        var multiBall = await ReadBallPreviewAsync(admin, 101);
+        Assert.Equal(new[] { "Phase II", "Spare Ball" }, multiBall.Select(ball => ball.Name));
+        Assert.All(multiBall, ball => Assert.Null(ball.PhotoUrl));
+        Assert.Equal(new[]
+        {
+            "/api/integrations/v1/bowling-sessions/101",
+            "/api/integrations/v1/bowling-sessions/101/throws"
+        }, requests.ToArray());
+
+        var detail = await admin.GetStringAsync("/Sessions/102");
+        Assert.Contains("Back-up ball practice", detail);
+        Assert.Contains("Phase II", detail);
+        Assert.Contains("1 throw", detail);
+        Assert.Equal("Unknown ball", Assert.Single(await ReadBallPreviewAsync(admin, 103)).Name);
+
+        using var missing = await admin.GetAsync("/Sessions/999");
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    [Fact]
+    public async Task BallPhotosAreValidatedPrivateAndReusedAcrossSessions()
+    {
+        using var app = new AccountApp(_storage.FullName, (request, _) => Task.FromResult(SessionFixtureReply(request)));
+        using var admin = CreateClient(app);
+        using var member = CreateClient(app);
+        await CreateAndSignInAdminAsync(admin);
+        using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
+        Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+
+        using var invalid = await UploadBallPhotoAsync(admin, "301", Encoding.UTF8.GetBytes("not an image"));
+        Assert.Equal(HttpStatusCode.OK, invalid.StatusCode);
+        Assert.Contains("Choose a valid JPEG, PNG, or WebP", await invalid.Content.ReadAsStringAsync());
+
+        using var invalidBall = await UploadBallPhotoAsync(admin, "999", PhotoPng());
+        Assert.Equal(HttpStatusCode.NotFound, invalidBall.StatusCode);
+
+        using var uploaded = await UploadBallPhotoAsync(admin, "301", PhotoPng());
+        Assert.Equal("/Sessions/101", GetLocalRedirect(uploaded));
+        Assert.Contains("Ball photo saved.", await admin.GetStringAsync("/Sessions/101"));
+
+        var otherSession = Assert.Single(await ReadBallPreviewAsync(admin, 102));
+        Assert.Equal(BallPhotoUrl, otherSession.PhotoUrl);
+        using var image = await admin.GetAsync(BallPhotoUrl);
+        Assert.Equal(HttpStatusCode.OK, image.StatusCode);
+        Assert.Equal("image/jpeg", image.Content.Headers.ContentType?.MediaType);
+        Assert.True(image.Headers.CacheControl?.NoStore);
+        using var thumbnail = SKBitmap.Decode(await image.Content.ReadAsByteArrayAsync());
+        Assert.Equal(8, thumbnail.Width);
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+            Assert.True((await users.CreateAsync(new IdentityUser("member"), Password)).Succeeded);
+        }
+
+        using var login = await SignInAsync(member, "member", "/");
+        Assert.Equal("/", GetLocalRedirect(login));
+        using var memberToken = await PostWitseeSettingsAsync(member, "Save", MemberWitseeToken);
+        Assert.Equal(SettingsPath, GetLocalRedirect(memberToken));
+        Assert.Null(Assert.Single(await ReadBallPreviewAsync(member, 102)).PhotoUrl);
+        using var memberPhoto = await member.GetAsync(BallPhotoUrl);
+        Assert.Equal(HttpStatusCode.NotFound, memberPhoto.StatusCode);
+    }
+
+    private static async Task<SessionBallPreview[]> ReadBallPreviewAsync(HttpClient client, long sessionId)
+    {
+        var json = await client.GetStringAsync($"/Sessions/{sessionId}?handler=BallPreview");
+        return JsonSerializer.Deserialize<SessionBallPreview[]>(json, JsonSerializerOptions.Web)!;
+    }
+
+    private static async Task<HttpResponseMessage> UploadBallPhotoAsync(HttpClient client, string ballId, byte[] photo)
+    {
+        var token = await ReadFormTokenAsync(client, "/Sessions/101");
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent(token), "__RequestVerificationToken" },
+            { new StringContent("library"), "kind" },
+            { new StringContent(ballId), "ballId" },
+            { new ByteArrayContent(photo), "photo", "ball.png" }
+        };
+
+        return await client.PostAsync("/Sessions/101?handler=BallPhoto", form);
+    }
+
+    private static byte[] PhotoPng()
+    {
+        using var bitmap = new SKBitmap(8, 4);
+        bitmap.Erase(SKColors.RoyalBlue);
+        using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        return png.ToArray();
+    }
+
+    private static HttpResponseMessage SessionFixtureReply(HttpRequestMessage request)
+    {
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
+        Assert.Contains(request.Headers.Authorization?.Parameter, new[] { AdminWitseeToken, MemberWitseeToken });
+
+        return request.RequestUri?.AbsolutePath switch
+        {
+            "/api/integrations/v1/bowling-sessions" => WitseeReply(HttpStatusCode.OK, """
+                {"items":[
+                    {"id":102,"name":"Back-up ball practice","createdAt":"2026-11-20T12:45:00+00:00","throwsCount":1,"userBallsIds":[301]},
+                    {"id":103,"name":"Session without ball metadata","createdAt":null,"throwsCount":1},
+                    {"id":101,"name":"Saturday league","createdAt":"2026-11-22T12:45:00+00:00","throwsCount":3,"userBallsIds":[301,302]}
+                ]}
+                """),
+            "/api/integrations/v1/bowling-sessions/101" => WitseeReply(HttpStatusCode.OK, """
+                {"id":101,"name":"Saturday league","createdAt":"2026-11-22T12:45:00+00:00","throwsCount":3,"userBallsIds":[301,302]}
+                """),
+            "/api/integrations/v1/bowling-sessions/101/throws" => WitseeReply(HttpStatusCode.OK, """
+                {"items":[
+                    {"id":1,"bowlingSessionId":101,"userBallId":301,"ballId":20,"userBallName":"Phase II"},
+                    {"id":2,"bowlingSessionId":101,"userBallId":302,"ballId":21,"userBallName":"Spare Ball"},
+                    {"id":3,"bowlingSessionId":101,"ballId":20}
+                ]}
+                """),
+            "/api/integrations/v1/bowling-sessions/102" => WitseeReply(HttpStatusCode.OK, """
+                {"id":102,"name":"Back-up ball practice","createdAt":"2026-11-20T12:45:00+00:00","throwsCount":1,"userBallsIds":[301]}
+                """),
+            "/api/integrations/v1/bowling-sessions/102/throws" => WitseeReply(HttpStatusCode.OK, """
+                {"items":[{"id":4,"bowlingSessionId":102,"userBallId":301,"ballId":20,"userBallName":"Phase II"}]}
+                """),
+            "/api/integrations/v1/bowling-sessions/103" => WitseeReply(HttpStatusCode.OK, """
+                {"id":103,"name":"Session without ball metadata","createdAt":null,"throwsCount":1}
+                """),
+            "/api/integrations/v1/bowling-sessions/103/throws" => WitseeReply(HttpStatusCode.OK, """
+                {"items":[{"id":5,"bowlingSessionId":103}]}
+                """),
+            "/api/integrations/v1/bowling-sessions/999" => WitseeReply(HttpStatusCode.NotFound),
+            _ => throw new InvalidOperationException($"Unexpected Witsee session-card request {request.RequestUri?.AbsolutePath}.")
+        };
+    }
+
+    private sealed record SessionBallPreview(string Name, string? PhotoUrl);
+}

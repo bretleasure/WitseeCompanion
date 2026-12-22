@@ -7,11 +7,18 @@ namespace WitseeCompanion.Web.Data;
 public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> options) : IdentityDbContext(options)
 {
     public DbSet<SetupState> SetupStates => Set<SetupState>();
+    public DbSet<BallPhoto> BallPhotos => Set<BallPhoto>();
     public DbSet<WitseeCredential> WitseeCredentials => Set<WitseeCredential>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        builder.Entity<BallPhoto>(photo =>
+        {
+            photo.HasKey(item => new { item.UserId, item.IsUserBall, item.BallId });
+            photo.HasOne<IdentityUser>().WithMany().HasForeignKey(item => item.UserId);
+        });
 
         builder.Entity<WitseeCredential>(credential =>
         {

@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using WitseeCompanion.Api;
 using WitseeCompanion.Web.Accounts;
 using WitseeCompanion.Web.Data;
+using WitseeCompanion.Web.Sessions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,6 +46,8 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(AccountAccess.Administrator, policy => policy.RequireRole(AccountAccess.Administrator));
 builder.Services.AddScoped<InitialSetup>();
 builder.Services.AddScoped<WitseeCredentialService>();
+builder.Services.AddScoped<SessionBrowser>();
+builder.Services.AddScoped<BallPhotoStore>();
 builder.Services.AddWitseeCompanion(builder.Configuration);
 
 builder.Services.AddRateLimiter(options =>

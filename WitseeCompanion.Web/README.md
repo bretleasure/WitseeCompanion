@@ -18,6 +18,12 @@ Open http://localhost:5152 and choose a username and a password of at least 8 ch
 
 After signing in, open **Settings** and enter your Witsee API token. Companion verifies it with Witsee before saving it. Use **Verify saved token** to check the connection again or **Remove token** to disconnect this account. For self-hosting, use the HTTPS site when entering credentials.
 
+## Browse sessions and add a ball photo
+
+Open a session card to see its date, throw count, and bowling balls. Use **Add photo** beside an identified ball to upload a JPEG, PNG, or WebP up to 8 MB and 24 megapixels. Companion stores a private thumbnail for your account and reuses it in other sessions with the same ball ID.
+
+The current integration client reads session ball IDs and throw-level ball IDs and names. Witsee documents a ball library and session deletion in its mobile app. Public integration documentation or an authorized live sample confirming a ball image route or deletion operation was unavailable during this task. The Companion uses local photo uploads and the existing read operations. [Witsee mobile app](https://www.witsee.com/mobile-app/)
+
 ## Configure a self-hosted instance
 
 Provide the following through the service's configuration or environment. Use a private, persistent location for the data directory and restrict it to the service account, for example with mode `0700` on Linux or service-account ACLs on Windows. Deploy the certificate separately from the application and the data directory.

@@ -209,6 +209,26 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("WitseeCompanion.Web.Data.BallPhoto", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsUserBall")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("BallId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("Image")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("UserId", "IsUserBall", "BallId");
+
+                    b.ToTable("BallPhotos");
+                });
+
             modelBuilder.Entity("WitseeCompanion.Web.Data.SetupState", b =>
                 {
                     b.Property<int>("Id")
@@ -280,6 +300,15 @@ namespace WitseeCompanion.Web.Data.Migrations
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WitseeCompanion.Web.Data.BallPhoto", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
                         .WithMany()

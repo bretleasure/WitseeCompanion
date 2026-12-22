@@ -18,7 +18,8 @@ public class WitseeService(IWitseeApi witseeApi)
 	public async Task<IEnumerable<ThrowDto>> GetThrowsBySession(
 		long sessionId, string accessToken, CancellationToken cancellationToken = default)
 	{
-		return (await witseeApi.GetThrowsBySessionId(sessionId, accessToken, cancellationToken)).Items;
+		var throws = await witseeApi.GetThrowsBySessionId(sessionId, accessToken, cancellationToken);
+		return throws?.Items ?? throw new InvalidDataException("Witsee returned an invalid throw list.");
 	}
 
 	public Task<CalculationDto> GetCalculationByThrowId(

@@ -1,6 +1,60 @@
 @page
+@model WitseeCompanion.Web.Pages.IndexModel
+@{
+    ViewData["Title"] = "Sessions";
+}
 
-<section class="welcome">
-    <h1>Welcome, @(User.Identity?.Name)</h1>
-    <p>You’re signed in.</p>
-</section>
+<header class="sessions-heading">
+    <h1>Sessions</h1>
+    @if (Model.Sessions.Count > 0)
+    {
+        <p>@Model.Sessions.Count @(Model.Sessions.Count == 1 ? "session" : "sessions")</p>
+    }
+</header>
+
+@if (Model.Issue is { } issue)
+{
+    <partial name="_SessionIssue" model="issue" />
+}
+else if (Model.Sessions.Count == 0)
+{
+    <section class="account-card">
+        <h2>No sessions yet</h2>
+        <p>Sessions will appear here after you record them in Witsee.</p>
+    </section>
+}
+else
+{
+    <div class="session-grid">
+        @foreach (var session in Model.Sessions)
+        {
+            <article class="session-card">
+                <a class="session-card-link" asp-page="/Sessions/Details" asp-route-id="@session.Id"
+                   aria-labelledby="session-title-@session.Id">
+                    <div class="session-card-body">
+                        <div class="session-meta">
+                            @if (session.Date is { } date)
+                            {
+                                <time datetime="@date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)">@date.ToString("MMM d, yyyy")</time>
+                            }
+                            else
+                            {
+                                <span>Date unavailable</span>
+                            }
+                            <span>@session.ThrowCountLabel</span>
+                        </div>
+                        <h2 id="session-title-@session.Id">@session.Name</h2>
+                    </div>
+                    <ul class="session-preview" aria-label="Bowling balls"
+                        data-preview-url="@Url.Page("/Sessions/Details", "BallPreview", new { id = session.Id })">
+                        <li class="ball-preview">
+                            <span class="ball-placeholder" aria-hidden="true"></span>
+                            <span>Ball details in session</span>
+                        </li>
+                    </ul>
+                </a>
+            </article>
+        }
+    </div>
+    <script src="~/js/session-cards.js" asp-append-version="true" defer></script>
+}

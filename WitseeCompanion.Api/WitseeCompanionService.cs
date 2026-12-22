@@ -10,6 +10,17 @@ public class WitseeCompanionService(WitseeService witseeService)
 		return witseeService.GetSessions(accessToken, cancellationToken);
 	}
 
+	public Task<SessionDto> GetSessionSummary(long sessionId, string accessToken, CancellationToken cancellationToken = default)
+	{
+		return witseeService.GetSessionById(sessionId, accessToken, cancellationToken);
+	}
+
+	public Task<IEnumerable<ThrowDto>> GetSessionThrows(
+		long sessionId, string accessToken, CancellationToken cancellationToken = default)
+	{
+		return witseeService.GetThrowsBySession(sessionId, accessToken, cancellationToken);
+	}
+
 	public async Task<List<Session>> GetSessions(string accessToken, CancellationToken cancellationToken = default)
 	{
 		var sessionDtos = await GetSessionSummaries(accessToken, cancellationToken);
@@ -26,7 +37,7 @@ public class WitseeCompanionService(WitseeService witseeService)
 
 	private async Task<List<Throw>> GetThrows(long sessionId, string accessToken, CancellationToken cancellationToken)
 	{
-		var throwDtos = await witseeService.GetThrowsBySession(sessionId, accessToken, cancellationToken);
+		var throwDtos = await GetSessionThrows(sessionId, accessToken, cancellationToken);
 		var throws = throwDtos.Adapt<List<Throw>>();
 
 		foreach (var item in throws)

@@ -1,0 +1,102 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using WitseeCompanion.Web.Sessions;
+
+namespace WitseeCompanion.Web.Pages.Sessions;
+
+[ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
+[RequestSizeLimit(BallPhotoThumbnail.MaxUploadBytes + 64 * 1024)]
+[RequestFormLimits(MultipartBodyLengthLimit = BallPhotoThumbnail.MaxUploadBytes)]
+public sealed class DetailsModel(SessionBrowser sessions, BallPhotoStore photos, UserManager<IdentityUser> users) : PageModel
+{
+    public SessionOverview? Overview { get; private set; }
+    public HashSet<BallKey> PhotoKeys { get; private set; } = [];
+    public SessionReadIssue? Issue { get; private set; }
+    public string? UploadError { get; private set; }
+
+    [TempData]
+    public string? StatusMessage { get; set; }
+
+    public async Task<IActionResult> OnGetAsync(long id, CancellationToken cancellationToken)
+    {
+        if (users.GetUserId(User) is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        await LoadAsync(userId, id, cancellationToken);
+        return Issue == SessionReadIssue.NotFound ? NotFound() : Page();
+    }
+
+    public async Task<IActionResult> OnGetBallPreviewAsync(long id, CancellationToken cancellationToken)
+    {
+        if (users.GetUserId(User) is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        await LoadAsync(userId, id, cancellationToken);
+        if (Overview is null)
+        {
+            return Issue == SessionReadIssue.NotFound ? NotFound() : StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        return new JsonResult(Overview.Balls.Select(ball => new
+        {
+            ball.Name,
+            PhotoUrl = ball.Key is { } key && PhotoKeys.Contains(key)
+                ? Url.Page("/Sessions/BallPhoto", new { kind = key.Kind, ballId = key.Id })
+                : null
+        }));
+    }
+
+    public async Task<IActionResult> OnPostBallPhotoAsync(
+        long id, [FromForm] string kind, [FromForm] long ballId, [FromForm] IFormFile? photo,
+        CancellationToken cancellationToken)
+    {
+        if (users.GetUserId(User) is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        var key = BallKey.Parse(kind, ballId);
+        if (key is null)
+        {
+            return NotFound();
+        }
+
+        await LoadAsync(userId, id, cancellationToken);
+        if (Overview is not { } overview)
+        {
+            return Issue == SessionReadIssue.NotFound ? NotFound() : Page();
+        }
+
+        if (!overview.Balls.Any(ball => ball.Key == key))
+        {
+            return NotFound();
+        }
+
+        var thumbnail = BallPhotoThumbnail.Create(photo);
+        if (thumbnail is null)
+        {
+            UploadError = "Choose a valid JPEG, PNG, or WebP photo up to 8 MB and 24 megapixels.";
+            return Page();
+        }
+
+        await photos.SaveAsync(userId, key.Value, thumbnail, cancellationToken);
+        StatusMessage = "Ball photo saved.";
+        return RedirectToPage("/Sessions/Details", new { id });
+    }
+
+    private async Task LoadAsync(string userId, long id, CancellationToken cancellationToken)
+    {
+        var result = await sessions.FindAsync(userId, id, cancellationToken);
+        Overview = result.Value;
+        Issue = result.Issue;
+        if (Overview is not null)
+        {
+            PhotoKeys = await photos.FindKeysAsync(userId, Overview.Balls, cancellationToken);
+        }
+    }
+}

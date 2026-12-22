@@ -28,14 +28,6 @@ body {
     padding-block: clamp(1.5rem, 6vw, 4rem);
 }
 
-.welcome {
-    max-width: 42rem;
-    padding: clamp(1.25rem, 5vw, 4rem);
-    border-inline-start: 0.375rem solid var(--accent);
-    border-radius: 0.875rem;
-    background: var(--panel-background);
-}
-
 h1 {
     margin: 0;
     font-size: clamp(1.9rem, 6vw, 3.5rem);
@@ -170,6 +162,164 @@ button {
 .validation-summary-valid,
 .field-validation-valid {
     display: none;
+}
+
+.sessions-heading,
+.session-detail-heading {
+    margin-block-end: 1.75rem;
+}
+
+.sessions-heading p {
+    margin: 0.5rem 0 0;
+    font-weight: 600;
+}
+
+.session-grid,
+.equipment-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+    gap: clamp(0.75rem, 2vw, 1.25rem);
+}
+
+.session-card,
+.equipment-ball {
+    min-width: 0;
+    background: var(--panel-background);
+    border: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+    border-radius: 1rem;
+}
+
+.session-card-link {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    border-radius: inherit;
+    color: var(--page-text);
+    text-decoration: none;
+}
+
+.session-card-link:hover h2 {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+
+.session-card-body {
+    display: grid;
+    gap: 0.55rem;
+    padding: 1.15rem 1.25rem;
+}
+
+.session-card-body h2 {
+    margin: 0;
+    color: var(--page-text);
+    font-size: clamp(1.18rem, 3vw, 1.4rem);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.session-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.8rem;
+    color: var(--muted-text);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.session-preview,
+.equipment-grid {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.session-preview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+    margin-top: auto;
+    padding: 0.85rem 1.25rem;
+    border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent);
+    border-radius: 0 0 1rem 1rem;
+    background: color-mix(in srgb, var(--panel-background) 35%, var(--page-background));
+}
+
+.ball-preview {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--page-text);
+    font-size: 0.9rem;
+}
+
+.ball-placeholder,
+.ball-thumbnail {
+    flex: 0 0 auto;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+}
+
+.ball-placeholder {
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+    background:
+        radial-gradient(circle at 58% 28%, var(--panel-background) 0 4%, transparent 5%),
+        radial-gradient(circle at 73% 36%, var(--panel-background) 0 4%, transparent 5%),
+        radial-gradient(circle at 57% 52%, var(--panel-background) 0 5%, transparent 6%),
+        radial-gradient(circle at 24% 20%, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--page-text)));
+}
+
+.ball-thumbnail {
+    object-fit: cover;
+    background: var(--page-background);
+}
+
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    margin-bottom: 0.6rem;
+    color: var(--page-text);
+}
+
+.session-detail-heading .session-meta {
+    margin-top: 0.65rem;
+}
+
+.equipment-ball {
+    padding: 1rem 1.25rem;
+}
+
+.equipment-ball h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.equipment-ball .ball-placeholder,
+.equipment-ball .ball-thumbnail {
+    width: 3.5rem;
+    height: 3.5rem;
+}
+
+.equipment-ball summary {
+    display: list-item;
+    width: fit-content;
+    min-height: 2.75rem;
+    margin-top: 0.5rem;
+    padding-block: 0.6rem;
+    color: var(--page-text);
+    cursor: pointer;
+}
+
+.equipment-ball .account-form {
+    margin-top: 0.5rem;
+}
+
+.equipment-ball input[type="file"] {
+    min-width: 0;
 }
 
 @media (prefers-color-scheme: dark) {
