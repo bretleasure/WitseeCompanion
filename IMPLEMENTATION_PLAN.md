@@ -38,7 +38,7 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 
 ### 3. Move Witsee authentication to individual operations
 
-- [ ] Complete. Commit SHA pending.
+- [x] Complete. Commit `22ecda440ccc8ed8cf104610c706775fba2dda6c`.
 - **Depends on** Nothing. The web integration lands in Task 4.
 - **Deliverable** Make `WitseeCompanionService` accept its dependencies through its constructor. Remove its private service provider and settings-file loading, and migrate the existing test fixture from the parameterless constructor. Remove `WitseeApiToken` from runtime settings and replace the shared-token handler with explicit per-request Refit authorization. Keep the Witsee base URL as trusted host configuration and preserve existing serialization and retries.
 - **Request flow** Let the host resolve one token per operation and pass it explicitly to the service methods, including any nested requests. Put the bearer header on the individual Refit request. Propagate cancellation, stop before sending if no credential is available, and constrain authenticated traffic to the trusted HTTPS Witsee origin. Redact authorization data and disable automatic redirects for the Witsee client.
