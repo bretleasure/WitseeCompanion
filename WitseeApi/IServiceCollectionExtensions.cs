@@ -1,21 +1,26 @@
-﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
-using Refit;
 using Polly;
+using Refit;
 
 namespace WitseeCompanion;
 
 public static class IServiceCollectionExtensions
 {
-	public static void AddWitsee(this IServiceCollection services, IConfiguration configuration)
+	public static IHttpClientBuilder AddWitsee(this IServiceCollection services, IConfiguration configuration)
 	{
 		var settings = configuration.GetSection("Witsee").Get<WitseeSettings>() ?? new WitseeSettings();
 
+		if (!Uri.TryCreate(settings.BaseUrl, UriKind.Absolute, out var baseAddress) ||
+		    baseAddress.Scheme != Uri.UriSchemeHttps || string.IsNullOrEmpty(baseAddress.Host) ||
+		    !string.IsNullOrEmpty(baseAddress.UserInfo))
+		{
+			throw new InvalidOperationException("Witsee:BaseUrl must be an absolute HTTPS URL without user information.");
+		}
+
 		services.AddSingleton(settings);
-		services.TryAddTransient<WitseeAccessTokenHandler>();
 		services.AddTransient<WitseeService>();
 
 		var refitSettings = new RefitSettings
@@ -26,15 +31,17 @@ public static class IServiceCollectionExtensions
 				Converters = { new StringEnumConverter() }
 			})
 		};
-		services.AddRefitClient<IWitseeApi>(refitSettings)
-			.AddHttpMessageHandler<WitseeAccessTokenHandler>()
-			.ConfigureHttpClient((sp, client) =>
-			{
-				client.BaseAddress = new Uri(settings.BaseUrl);
 
-				// Can do other things here like set a timeout if that becomes a problem
+		return services.AddRefitClient<IWitseeApi>(refitSettings)
+			.ConfigureHttpClient(client => client.BaseAddress = baseAddress)
+			.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+			{
+				AllowAutoRedirect = false,
+				UseCookies = false
 			})
+			.AddHttpMessageHandler(() => new WitseeRequestHandler(baseAddress))
+			.RedactLoggedHeaders(_ => true)
 			.AddTransientHttpErrorPolicy(policyBuilder =>
-				policyBuilder.WaitAndRetryAsync(3, retryNumber => TimeSpan.FromMilliseconds(600)));
+				policyBuilder.WaitAndRetryAsync(3, _ => TimeSpan.FromMilliseconds(600)));
 	}
 }

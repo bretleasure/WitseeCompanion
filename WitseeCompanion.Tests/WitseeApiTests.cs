@@ -1,4 +1,4 @@
-﻿using Xunit;
+using Xunit;
 
 namespace WitseeCompanion.Tests;
 
@@ -10,41 +10,50 @@ public class WitseeApiTests : IClassFixture<WitseeApiFixture>
 	public WitseeApiTests(WitseeApiFixture fixture)
 	{
 		_fixture = fixture;
-		_witseeService = _fixture.GetWitseeService();
+		_witseeService = fixture.GetWitseeService();
 	}
 
-	[Fact]
+	[LiveWitseeFact]
 	public async Task CanGetSessions()
 	{
-		var sessions = await _witseeService.GetSessions();
+		var sessions = await _witseeService.GetSessions(_fixture.AccessToken);
 		Assert.NotNull(sessions);
 	}
-	
-	[Fact]
+
+	[LiveWitseeFact]
 	public async Task CanGetSessionById()
 	{
-		var session = await _witseeService.GetSessionById(19210);
+		var session = await _witseeService.GetSessionById(19210, _fixture.AccessToken);
 		Assert.NotNull(session);
 	}
 
-	[Fact]
+	[LiveWitseeFact]
 	public async Task CanGetThrowsBySession()
 	{
-		var throws = await _witseeService.GetThrowsBySession(19210);
+		var throws = await _witseeService.GetThrowsBySession(19210, _fixture.AccessToken);
 		Assert.NotEmpty(throws);
 	}
 
-	[Fact]
+	[LiveWitseeFact]
 	public async Task CanGetThrowCalculations()
 	{
-		var metrics = await _witseeService.GetCalculationByThrowId(412135);
+		var metrics = await _witseeService.GetCalculationByThrowId(412135, _fixture.AccessToken);
 		Assert.NotNull(metrics);
 	}
-	
-	[Fact]
+
+	[LiveWitseeFact]
 	public async Task CanGetThrowVisualization()
 	{
-		var metrics = await _witseeService.GetVisualizationByThrowId(412135);
+		var metrics = await _witseeService.GetVisualizationByThrowId(412135, _fixture.AccessToken);
 		Assert.NotNull(metrics);
+	}
+
+	[LiveWitseeFact]
+	public async Task CanGetExpandedSessions()
+	{
+		var service = _fixture.GetWitseeCompanionService();
+		var sessions = await service.GetSessions(_fixture.AccessToken);
+		Assert.NotEmpty(sessions);
+		Assert.All(sessions.SelectMany(session => session.Throws), item => Assert.NotNull(item.Visualization));
 	}
 }

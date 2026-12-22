@@ -1,45 +1,34 @@
-﻿using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using WitseeCompanion.Models;
 
 namespace WitseeCompanion;
 
-public class WitseeService
+public class WitseeService(IWitseeApi witseeApi)
 {
-	private readonly IWitseeApi _witseeApi;
-
-	public WitseeService(IWitseeApi witseeApi)
+	public async Task<IEnumerable<SessionDto>> GetSessions(string accessToken, CancellationToken cancellationToken = default)
 	{
-		_witseeApi = witseeApi;
-	}
-	
-	private List<T> GetItems<T>(ItemsList<T> itemsList) where T : class
-	{
-		return itemsList.Items;
+		return (await witseeApi.GetSessions(accessToken, cancellationToken)).Items;
 	}
 
-	public async Task<IEnumerable<SessionDto>> GetSessions()
+	public Task<SessionDto> GetSessionById(long sessionId, string accessToken, CancellationToken cancellationToken = default)
 	{
-		return GetItems<SessionDto>(await _witseeApi.GetSessions());
+		return witseeApi.GetSessionById(sessionId, accessToken, cancellationToken);
 	}
-	
-	public async Task<SessionDto> GetSessionById(long sessionId)
+
+	public async Task<IEnumerable<ThrowDto>> GetThrowsBySession(
+		long sessionId, string accessToken, CancellationToken cancellationToken = default)
 	{
-		return await _witseeApi.GetSessionById(sessionId);
+		return (await witseeApi.GetThrowsBySessionId(sessionId, accessToken, cancellationToken)).Items;
 	}
-	
-	public async Task<IEnumerable<ThrowDto>> GetThrowsBySession(long sessionId)
+
+	public Task<CalculationDto> GetCalculationByThrowId(
+		long throwId, string accessToken, CancellationToken cancellationToken = default)
 	{
-		return GetItems<ThrowDto>(await _witseeApi.GetThrowsBySessionId(sessionId));
+		return witseeApi.GetCalculationByThrowId(throwId, accessToken, cancellationToken);
 	}
-	
-	public async Task<CalculationDto> GetCalculationByThrowId(long throwId)
+
+	public Task<VisualizationDto> GetVisualizationByThrowId(
+		long throwId, string accessToken, CancellationToken cancellationToken = default)
 	{
-		return await _witseeApi.GetCalculationByThrowId(throwId);
-	}
-	
-	public async Task<VisualizationDto> GetVisualizationByThrowId(long throwId)
-	{
-		return await _witseeApi.GetVisualizationByThrowId(throwId);
+		return witseeApi.GetVisualizationByThrowId(throwId, accessToken, cancellationToken);
 	}
 }

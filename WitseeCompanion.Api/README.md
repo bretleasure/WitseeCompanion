@@ -1,0 +1,23 @@
+# Witsee Companion service
+
+Register the companion service and its Witsee client with the host's dependency injection container.
+
+```csharp
+using WitseeCompanion.Api;
+
+services.AddWitseeCompanion(configuration);
+```
+
+Resolve `WitseeCompanionService` from the host or construct it with a `WitseeService` dependency. Pass the current user's Witsee API token to each operation.
+
+```csharp
+var sessions = await companionService.GetSessions(accessToken, cancellationToken);
+```
+
+`GetSessions` still returns sessions with their throws and visualizations. Direct calls to `WitseeService` and `IWitseeApi` also take an explicit bearer token and accept a cancellation token.
+
+The host can override the trusted Witsee URL with `Witsee:BaseUrl`. Use an absolute HTTPS URL. Store the user's token separately and resolve it at the point of use.
+
+## Live integration tests
+
+Set `WITSEE_LIVE_API_TOKEN` in the test process to opt into the tests that contact Witsee. Some checks use fixture IDs that must be accessible to that account. The regular test run uses fake transport for request isolation, retries, and cancellation.
