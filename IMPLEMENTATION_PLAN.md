@@ -1,0 +1,136 @@
+# Witsee Companion web app implementation plan
+
+Use this file to track implementation. Check off each task after its acceptance criteria pass, and record its commit SHA. Keep one implementation task per commit. Use the existing commit description convention to explain the problem, resulting behavior, and important changes.
+
+## Proposed first release
+
+- Add `WitseeCompanion.Web` to the .NET 10 solution as an ASP.NET Core Razor Pages app. Use responsive, server-rendered pages for desktop and mobile browsers. The web host calls `WitseeCompanionService` through dependency injection. Keep UI, account management, and credential storage in the web host so future iOS and Android clients can use an authenticated backend built on the same service.
+- Use ASP.NET Core Identity and EF Core with SQLite for a single-instance self-hosted deployment. A fresh instance prompts the operator to create a local admin using a username, password, and one-time setup secret supplied by the host. Local admin sign-in remains available after Pocket ID is configured. Pocket ID is the first external provider and supplies sign-in for regular users.
+- Give every account an immutable local user ID. Store the user's protected Witsee token against that ID. Store a validated Pocket ID issuer and subject as a unique external login mapped to the same local account. Linking the local admin to Pocket ID keeps the existing account, role, and Witsee token.
+- Ship a card-based baseline and progression dashboard, session cards with ball photos, configurable throw tables, and throw details with top and side trajectories. Store each user's baseline inclusion choices in Companion. Support removal of sessions and individual throws. Native apps and their backend API are future work. The first release supports one Pocket ID issuer at a time, with OIDC configuration changes taking effect after an operator restart.
+- Support direct installation on an unprivileged Debian Proxmox LXC as the primary self-hosting target. Offer Docker Compose as another Linux deployment option.
+
+Read more about the framework choices in [ASP.NET Core Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity?view=aspnetcore-10.0) and [Pocket ID client settings](https://pocket-id.org/docs/guides/clients).
+
+## Repository starting point
+
+- `WitseeApi` registers the Refit client. `WitseeAccessTokenHandler` reads a shared bearer token from `WitseeSettings`, which is populated from configuration. The Refit interface currently defines GET operations only. Session DTOs contain ball IDs, and throw DTOs can include a ball name. The current session DTO has no ball image.
+- `WitseeCompanion.Api` is a class library. `WitseeCompanionService` creates its own service provider, reads settings files itself, and expands every session with its throws and every throw with its visualization.
+- The existing tests use real Witsee requests, including fixed upstream IDs. Keep these as opt-in integration checks and use controlled responses for regressions that need to run without credentials.
+
+## Implementation tasks
+
+### 1. Add the web host and persistent storage
+
+- [x] Complete. Commit `a9fc91b4204c17809ef452c376b5be3254654192`.
+- **Depends on** Nothing.
+- **Deliverable** Add `WitseeCompanion.Web` to `WitseeCompanion.slnx`. Set up a responsive shared layout and a minimal landing page. Add the SQLite Identity context and initial EF Core migration. Configure a writable data directory outside the web root and a documented migration path for an empty database and subsequent upgrades.
+- **Secret storage foundation** Configure ASP.NET Core Data Protection with a stable application name and a persistent key ring in a restricted directory. For production self-hosting, protect the key ring with a certificate supplied separately by the host. Provide development defaults for local runs. Keep the database, key ring, and certificate material out of source control.
+- **Done when** The solution builds, the web project starts without OIDC or a Witsee token, and the database and key ring survive a restart. [ASP.NET Core Data Protection configuration](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/overview?view=aspnetcore-10.0)
+
+### 2. Add first-run setup and local admin sign-in
+
+- [ ] Complete. Commit SHA pending.
+- **Depends on** Task 1.
+- **Deliverable** Send first-time visitors to setup. Require the operator's one-time setup secret on submission and use Identity to create the initial admin with a hashed password. Claim a singleton setup record and create the admin and role membership in one database transaction, so concurrent requests can create only one initial admin and a failed attempt can be retried. Disable setup after completion, even if the host secret is still present. With no setup secret on a fresh install, show operator setup instructions and keep account creation closed.
+- **Access rules** Add local sign-in and sign-out. Require authentication by default and an application-owned admin role for admin pages. Expose only the setup and sign-in routes needed for access. Apply antiforgery to state-changing forms, secure production cookies, sign-in and setup throttling, and local-only return URLs. Keep local admin credentials usable independently of Pocket ID.
+- **Done when** A fresh instance can be set up and used without an identity provider. Two simultaneous setup submissions produce one admin. Setup stays closed after restart, and authorization checks cover anonymous access to authenticated pages and admin access with a seeded standard account.
+
+### 3. Move Witsee authentication to individual operations
+
+- [ ] Complete. Commit SHA pending.
+- **Depends on** Nothing. The web integration lands in Task 4.
+- **Deliverable** Make `WitseeCompanionService` accept its dependencies through its constructor. Remove its private service provider and settings-file loading, and migrate the existing test fixture from the parameterless constructor. Remove `WitseeApiToken` from runtime settings and replace the shared-token handler with explicit per-request Refit authorization. Keep the Witsee base URL as trusted host configuration and preserve existing serialization and retries.
+- **Request flow** Let the host resolve one token per operation and pass it explicitly to the service methods, including any nested requests. Put the bearer header on the individual Refit request. Propagate cancellation, stop before sending if no credential is available, and constrain authenticated traffic to the trusted HTTPS Witsee origin. Redact authorization data and disable automatic redirects for the Witsee client.
+- **Compatibility** Preserve the existing fully expanded session result for callers that use it. Migrate the repository's callers in the same commit and document the constructor and credential-input change. Supply live test credentials explicitly from an untracked test secret or environment variable.
+- **Done when** Parallel operations with different tokens keep the correct bearer header on every request, including nested calls, and a missing token produces no upstream request. A fake transport verifies these cases without a live secret. [Refit per-call authorization](https://reactiveui.net/documentation/refit/requests/headers/) · [HttpClientFactory handler scopes](https://learn.microsoft.com/dotnet/core/extensions/httpclient-factory#message-handler-scopes-in-ihttpclientfactory)
+
+### 4. Add per-user Witsee token settings
+
+- [ ] Complete. Commit SHA pending.
+- **Depends on** Tasks 2 and 3.
+- **Deliverable** Add an authenticated Settings page to add, verify, replace, or remove a Witsee token. Store one credential record per local user ID, including ciphertext and an updated timestamp. Protect the token with a dedicated Data Protection purpose and bind the protected value to its owner. Derive the owner from the signed-in account on the server. Credential ownership checks apply to admins and standard users alike.
+- **Request flow** Read and decrypt the user's token on the server and pass it to `WitseeCompanionService` when needed. The page shows only whether a token is saved. Validate a candidate with a lightweight session-list request before replacing the existing token. Preserve the existing token if validation fails, including during an outage, and make removal explicit. Keep token values out of rendered HTML, cookies, URLs, telemetry, and error output.
+- **Done when** A local admin can save, replace, and remove a token without OIDC. The saved token works after restart, a rejected replacement preserves the previous value, and two seeded app accounts can only read or change their own token. A user with a missing or unreadable token can recover through Settings.
+
+### 5. Add responsive session cards and verify Witsee capabilities
+
+- [ ] Complete. Commit SHA pending.
+- **Depends on** Task 4.
+- **Deliverable** Add lightweight operations to `WitseeCompanionService` for session summaries and one session's throws. Show newest sessions as cards with the session name, date, visible throw count, and bowling ball names. Link each card to a simple session summary that Task 6 extends. Use throw metadata when session summaries only have ball IDs. Show all known balls for a multi-ball session and a clear fallback when a ball is unknown.
+- **Ball images** Prefer a ball image exposed by the supported integration if available and suitable for display. Otherwise let users attach a photo to a stable ball ID for their own account. Reuse the photo on later cards for that ball. Validate upload size and image format, keep photos account-scoped, and show a placeholder when there is no photo or stable ball identifier.
+- **Witsee contract check** Inspect official integration documentation or a sanitized response from an authorized test account. Record whether the integration provides ball details or images and supports session or throw deletion. Use documented routes and explicit permissions for writes. [Witsee mobile app](https://www.witsee.com/mobile-app/)
+- **Done when** A phone and desktop can show single-ball, multi-ball, and unknown-ball sessions as accessible cards, with and without an image. The card list can render from summaries and enrich visible cards as data arrives. Card rendering makes no visualization requests.
+
+### 6. Add session details and customizable throw tables
+
+- [ ] Complete. Commit SHA pending.
+- **Depends on** Task 5.
+- **Deliverable** Open the session from its card and show its throws in a table. Start with throw number, ball, release speed, release RPM, axis rotation, and axis tilt. Let users select, reorder, and reset columns from the available measurements. Persist the preference per app account so it follows the user across sessions and devices. Link the throw number to a basic detail page that shows the selected throw's metrics after checking session membership. Make the row itself clickable for pointer users.
+- **Experience** Keep the throw identifier available on narrow screens and allow the table to scroll horizontally. Show units and clear missing-data cells. Keep column preferences valid as supported metrics change. The baseline panel for this page lands in Task 7 and the full throw detail in Task 8.
+- **Done when** A user can customize the defaults on desktop or mobile, reload the table with the same settings, and reset to defaults. Two users retain independent preferences. A direct session link is resolved using the current account's Witsee token.
+
+### 7. Add baseline averages, progression charts, and session inclusion
+
+- [ ] Complete. Commit SHA pending.
+- **Depends on** Tasks 5 and 6.
+- **Include in baseline** Add an **Include in baseline** toggle on the session page and save the preference in Companion for the current account and session. Calculate inclusion entirely from that local preference, defaulting to included when the user has made no choice. Keep excluded sessions visible in the session cards and available for review.
+- **Home dashboard** Place baseline average cards and progression charts above the session cards. Support every meaningful numeric throw measurement the integration exposes, with a few common metrics visible first and the rest reachable through a metric selector. Exclude visualization samples, identifiers, timestamps, and sample indices from averages. Use a shared metric catalog for names, units, and formatting across both pages.
+- **Aggregation** For each metric, compute each eligible session's mean from visible throws with a valid value, then average the per-session means across all eligible, available sessions. Each session contributes equally. Plot session means in chronological order and identify each point by its session. Preserve valid zero values, skip missing or invalid samples, and show when a metric has no samples. Report partial history when upstream limits or failures prevent complete coverage. [Witsee's description of per-session baseline averages](https://www.witsee.com/blog/introducing-personal-baselines/)
+- **Session dashboard** Reuse the same average cards and chart component on session detail, scoped to the visible throws in that session. Show its per-metric mean and progression by throw order, even when the session is excluded from the home baseline.
+- **Performance** Load the cards independently of the history calculation. Reuse throw summaries for ball metadata and aggregates, and bound concurrent upstream requests. Fetch visualization data only on a throw detail page. Provide readable chart labels and a text or tabular equivalent.
+- **Done when** The home averages and chart points reflect changes to the Companion setting. Preferences survive a restart, and two users can make different choices for the same session. The session dashboard still shows excluded sessions' own data. Verify equal weighting with sessions of different sizes, missing values and real zeros, and an empty baseline with no included sessions.
+
+### 8. Add throw details with top and side trajectory views
+
+- [ ] Complete. Commit SHA pending.
+- **Depends on** Tasks 5 and 6.
+- **Deliverable** Expand the throw detail page to show the throw number, ball, and all available calculations grouped with their units. Use separate on-demand service calls for calculations and visualization. Verify that the throw belongs to the requested session before displaying either.
+- **Trajectory** Confirm the orientation and units of Witsee's position samples using documentation or known sample throws. Plot down-lane distance against lateral displacement for the top view and against vertical height for the side view. Keep both plots readable on a phone, with labeled axes, consistent direction of travel, and a brief text summary. Keep the measurements usable when visualization is absent or contains too few valid points.
+- **Done when** Opening one throw shows its measurements and both projections where available. A known sample verifies the lateral and vertical axes. Missing visualization and mismatched session/throw IDs are handled without affecting other views.
+
+### 9. Add session and throw removal
+
+- [ ] Complete. Commit SHA pending.
+- **Depends on** Tasks 5–8.
+- **Deliverable** Add actions to delete a session or an individual throw with confirmation that names the target and explains the impact. Where the integration documents deletion for that item type and the user's token has permission, support **Delete from Witsee**. Confirm the upstream outcome before reporting success. If upstream deletion is unavailable, offer **Remove from Companion**, with a plain explanation that the item stays in Witsee and an option to restore it.
+- **Data rules** Store Companion removals per local account and Witsee item ID, including session membership for a throw. Apply them before rendering cards, throw tables, direct links, charts, and averages. Removing a session excludes all its throws. Removing a throw updates counts and means without renumbering throws. Restoring a session respects prior individual throw removals. Keep record preferences and removals scoped to the app account and verified Witsee account. If the integration cannot identify the Witsee account reliably, start a fresh scope on successful token replacement so prior record preferences cannot carry over by accident.
+- **Authorization and retries** Derive ownership from the current signed-in account, confirm the item is accessible with that account's token, and verify session membership for throw actions. Require antiforgery and keep repeat submissions safe. An upstream failure leaves the visible data unchanged and tells the user whether they can retry or take the separate Companion-only action.
+- **Done when** Session or throw removal changes the current user's cards, table, and averages appropriately, survives restart, and has no effect on a second account. Verify the restore flow for local removals and use a fake transport or disposable data for upstream deletion checks.
+
+### 10. Add Pocket ID settings and sign-in
+
+- [ ] Complete. Commit SHA pending.
+- **Depends on** Task 2. Follow the bowling UI tasks in the proposed release order so newly provisioned users can immediately configure and use Witsee.
+- **Deliverable** Add an admin-only settings page for the enabled state, issuer, client ID, and client secret. Store the secret with Data Protection under a purpose distinct from Witsee tokens. Show the exact callback URL using the configured public HTTPS base URL, for example `https://companion.example.com/signin-pocketid`. Display saved and active status so operators can tell when a restart is pending. Keep the local sign-in path available if Pocket ID is disabled, unreachable, or misconfigured.
+- **Provider integration** Use a Pocket ID confidential client, discovery, and the ASP.NET Core OIDC middleware with authorization code flow and PKCE. Keep issuer, audience, signature, lifetime, state, and nonce validation enabled. Request only claims needed for sign-in and issue the app's own Identity cookie. Constrain discovery and back-channel requests to trusted HTTPS origins, disable redirects, and require explicit host configuration for any separate internal Pocket ID origin. Keep credentials and protocol tokens out of logs and app cookies.
+- **Provisioning** Use the validated `(issuer, sub)` pair as the unique external login. Atomically find or create a standard local account on sign-in, including when two callbacks arrive together. Pocket ID controls who may sign in to its client. App roles come from Identity. Email, username, and Pocket ID groups cannot link or elevate an account. Document app-session expiry and invalidate affected Pocket ID app sessions when the provider is disabled or its issuer changes.
+- **Done when** A non-admin cannot view or modify provider configuration. A real Pocket ID test client can sign in to a standard account on the deployed HTTPS URL, and repeat sign-in resolves the same local account. A disabled or failing provider leaves local admin sign-in usable. [Pocket ID discovery and endpoints](https://pocket-id.org/docs/reference/oidc) · [ASP.NET Core OIDC web authentication](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-oidc-web-authentication?view=aspnetcore-10.0)
+
+### 11. Link Pocket ID to the existing local admin
+
+- [ ] Complete. Commit SHA pending.
+- **Depends on** Task 10.
+- **Deliverable** From admin account settings, require fresh local password verification and start an explicit Pocket ID link flow. Bind the short-lived callback state to the current local admin, the active provider configuration, and the link operation. After successful validation, show the returned identity and require confirmation before writing the unique external login mapping. The normal sign-in flow stays separate and never infers a link from matching account claims.
+- **Account continuity** Keep the admin's local ID, role, token, and password credential intact. Reject an identity already linked to another account. Document that the admin should start with linking before using normal Pocket ID sign-in, which provisions a standard account.
+- **Done when** The admin can sign in either way and reach the same settings and bowling data. An already-linked identity, stale link, or callback in a different local session fails without changing either account.
+
+### 12. Package and verify native Proxmox LXC hosting
+
+- [ ] Complete. Commit SHA pending.
+- **Depends on** Tasks 1–11.
+- **Deliverable** Use an unprivileged Debian 13 LXC guest on Proxmox VE as the reference target. Provide Linux publish instructions, a sample `systemd` unit that runs the app as a dedicated non-root user, and a short install and upgrade guide. Install the .NET 10 ASP.NET Core Runtime inside the guest and deploy the app directly as a service. Keep binaries separate from the writable SQLite database and Data Protection key ring. Supply the key-protection certificate and bootstrap secret through restricted host configuration. [Proxmox container documentation](https://github.com/proxmox/pve-docs/blob/master/pct.adoc) · [Install .NET on Debian](https://learn.microsoft.com/en-us/dotnet/core/install/linux-debian) · [Run ASP.NET Core under systemd](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/linux-nginx?view=aspnetcore-10.0)
+- **Networking and backups** Put Kestrel behind the operator's HTTPS reverse proxy and document the trusted proxy address and Pocket ID callback URL. Default to local storage on the guest's root disk for SQLite and the key ring. Document backup and restore of those files and the certificate, including separate backups for anything on host bind mounts. Keep the same application-data paths across upgrades. [Proxmox backup and restore documentation](https://github.com/proxmox/pve-docs/blob/master/vzdump.adoc)
+- **Done when** On a fresh unprivileged Proxmox LXC guest, start the service with standard guest settings, create the local admin, configure a Witsee token, and verify the dashboard, session card, and throw views. Enable Pocket ID behind the HTTPS proxy and verify sign-in and admin linking. Reboot the guest and verify the service starts automatically and saved tokens still work. Verify a backup restore and document the tested guest version.
+
+### 13. Package and verify Docker Compose hosting
+
+- [ ] Complete. Commit SHA pending.
+- **Depends on** Tasks 1–11.
+- **Deliverable** Add a Docker image and a minimal Compose example for one instance. Document the persistent SQLite and key-ring paths, separately mounted certificate and its secret, first-run setup secret, public base URL, and HTTPS reverse proxy. Configure forwarded headers to trust the actual proxy. Document Pocket ID client creation, exact callback registration, client access rules, settings activation by restart, and admin linking.
+- **Operations** Document upgrades and EF migrations, backup and restore of the SQLite database and Data Protection keys and certificate, how to disable Pocket ID using local administrator access, and recovery when a token can no longer be decrypted. Include the transition from `Witsee:WitseeApiToken` to each user's Settings page. Leave sample credentials empty.
+- **Done when** On a clean deployment, set up the admin, view the admin's sessions on desktop and mobile, add Pocket ID, sign in as another user with a different token, and link the original admin. Recreate the container against the same volumes and verify both accounts retain their settings. Restore a backup and verify saved credentials still work. [ASP.NET Core reverse proxy configuration](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0)
+
+## Future native clients
+
+Keep Witsee-facing logic in the existing service libraries. When native clients are needed, add a small authenticated JSON API over `WitseeCompanionService` and reuse the local account and token store. Decide the native sign-in and session flow at that point, including how a native client will sign in to a self-hosted instance without Pocket ID.
