@@ -12,7 +12,7 @@ Open http://localhost:5152. Development stores the database and key ring in `Wit
 
 ## Create the first administrator
 
-Open http://localhost:5152 and choose a username and a password of at least 15 characters. Then sign in with the new account. The first successful submission creates the administrator and closes setup. For self-hosting, complete setup over HTTPS before making the instance publicly reachable.
+Open http://localhost:5152 and choose a username and a password of at least 8 characters. Then sign in with the new account. The first successful submission creates the administrator and closes setup. For self-hosting, complete setup over HTTPS before making the instance publicly reachable.
 
 ## Configure a self-hosted instance
 

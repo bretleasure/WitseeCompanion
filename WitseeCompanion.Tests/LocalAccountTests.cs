@@ -14,11 +14,11 @@ namespace WitseeCompanion.Tests;
 
 public sealed class LocalAccountTests : IDisposable
 {
-    private const string Password = "a test-only administrator passphrase";
+    private const string Password = "testonly";
     private readonly DirectoryInfo _storage = Directory.CreateTempSubdirectory("witsee-account-tests-");
 
     [Fact]
-    public async Task FreshInstanceRedirectsToAdministratorForm()
+    public async Task FreshInstanceRedirectsToAdministratorFormAndRejectsASevenCharacterPassword()
     {
         using var app = new AccountApp(_storage.FullName);
         using var client = CreateClient(app);
@@ -29,9 +29,13 @@ public sealed class LocalAccountTests : IDisposable
         using var login = await client.GetAsync(GetLocalRedirect(challenge));
         Assert.Equal("/Setup", GetLocalRedirect(login));
 
-        var setup = await client.GetStringAsync("/Setup");
+        var token = await ReadFormTokenAsync(client, "/Setup");
+        using var rejected = await SubmitSetupAsync(client, token, "admin", "test123");
+        Assert.Equal(HttpStatusCode.OK, rejected.StatusCode);
+        var setup = await rejected.Content.ReadAsStringAsync();
         Assert.Contains("name=\"Input.UserName\"", setup);
         Assert.Contains("name=\"Input.Password\"", setup);
+        Assert.Contains("minimum length of 8", setup);
     }
 
     [Fact]
@@ -166,13 +170,13 @@ public sealed class LocalAccountTests : IDisposable
     }
 
     private static Task<HttpResponseMessage> SubmitSetupAsync(
-        HttpClient client, string? token, string userName)
+        HttpClient client, string? token, string userName, string password = Password)
     {
         var fields = new Dictionary<string, string>
         {
             ["Input.UserName"] = userName,
-            ["Input.Password"] = Password,
-            ["Input.ConfirmPassword"] = Password
+            ["Input.Password"] = password,
+            ["Input.ConfirmPassword"] = password
         };
 
         if (token is not null)
