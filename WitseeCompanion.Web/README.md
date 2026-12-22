@@ -14,6 +14,10 @@ Open http://localhost:5152. Development stores the database and key ring in `Wit
 
 Open http://localhost:5152 and choose a username and a password of at least 8 characters. Then sign in with the new account. The first successful submission creates the administrator and closes setup. For self-hosting, complete setup over HTTPS before making the instance publicly reachable.
 
+## Connect your Witsee account
+
+After signing in, open **Settings** and enter your Witsee API token. Companion verifies it with Witsee before saving it. Use **Verify saved token** to check the connection again or **Remove token** to disconnect this account. For self-hosting, use the HTTPS site when entering credentials.
+
 ## Configure a self-hosted instance
 
 Provide the following through the service's configuration or environment. Use a private, persistent location for the data directory and restrict it to the service account, for example with mode `0700` on Linux or service-account ACLs on Windows. Deploy the certificate separately from the application and the data directory.

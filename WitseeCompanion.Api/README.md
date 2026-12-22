@@ -14,7 +14,7 @@ Resolve `WitseeCompanionService` from the host or construct it with a `WitseeSer
 var sessions = await companionService.GetSessions(accessToken, cancellationToken);
 ```
 
-`GetSessions` still returns sessions with their throws and visualizations. Direct calls to `WitseeService` and `IWitseeApi` also take an explicit bearer token and accept a cancellation token.
+`GetSessionSummaries` makes one session-list request. `GetSessions` also loads each session’s throws and visualizations. Direct calls to `WitseeService` and `IWitseeApi` also take an explicit bearer token and accept a cancellation token.
 
 The host can override the trusted Witsee URL with `Witsee:BaseUrl`. Use an absolute HTTPS URL. Store the user's token separately and resolve it at the point of use.
 

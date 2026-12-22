@@ -1,0 +1,141 @@
+using System.Net;
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Refit;
+using WitseeCompanion.Api;
+using WitseeCompanion.Web.Data;
+
+namespace WitseeCompanion.Web.Accounts;
+
+public enum WitseeCredentialResult
+{
+    Success,
+    Missing,
+    Unreadable,
+    Rejected,
+    Unavailable,
+    Changed,
+    StorageUnavailable
+}
+
+public sealed class WitseeCredentialService(
+    CompanionDbContext database,
+    IDataProtectionProvider protection,
+    WitseeCompanionService companionService)
+{
+    private const string ProtectionPurpose = "WitseeCompanion.Web.WitseeToken.v1";
+    private const int SqlitePrimaryKeyConstraint = 1555;
+
+    public Task<bool> HasTokenAsync(string userId, CancellationToken cancellationToken)
+    {
+        return database.WitseeCredentials.AnyAsync(credential => credential.UserId == userId, cancellationToken);
+    }
+
+    public async Task<string?> GetTokenAsync(string userId, CancellationToken cancellationToken)
+    {
+        var protectedToken = await database.WitseeCredentials
+            .Where(credential => credential.UserId == userId)
+            .Select(credential => credential.ProtectedToken)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return protectedToken is null ? null : GetProtector(userId).Unprotect(protectedToken);
+    }
+
+    public async Task<WitseeCredentialResult> VerifySavedAsync(string userId, CancellationToken cancellationToken)
+    {
+        string? token;
+        try
+        {
+            token = await GetTokenAsync(userId, cancellationToken);
+        }
+        catch (CryptographicException)
+        {
+            return WitseeCredentialResult.Unreadable;
+        }
+
+        return token is null ? WitseeCredentialResult.Missing : await ValidateAsync(token, cancellationToken);
+    }
+
+    public async Task<WitseeCredentialResult> SaveAsync(string userId, string token, CancellationToken cancellationToken)
+    {
+        var existing = await database.WitseeCredentials.FindAsync([userId], cancellationToken);
+        var validation = await ValidateAsync(token, cancellationToken);
+        if (validation != WitseeCredentialResult.Success)
+        {
+            return validation;
+        }
+
+        try
+        {
+            var protectedToken = GetProtector(userId).Protect(token);
+            var updatedAtUtc = DateTime.UtcNow;
+
+            if (existing is null)
+            {
+                database.WitseeCredentials.Add(new WitseeCredential
+                {
+                    UserId = userId,
+                    ProtectedToken = protectedToken,
+                    UpdatedAtUtc = updatedAtUtc
+                });
+            }
+            else
+            {
+                existing.ProtectedToken = protectedToken;
+                existing.UpdatedAtUtc = updatedAtUtc;
+            }
+
+            await database.SaveChangesAsync(cancellationToken);
+            return WitseeCredentialResult.Success;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return WitseeCredentialResult.Changed;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqliteException
+            { SqliteExtendedErrorCode: SqlitePrimaryKeyConstraint })
+        {
+            return WitseeCredentialResult.Changed;
+        }
+        catch (Exception ex) when (ex is DbUpdateException or CryptographicException)
+        {
+            return WitseeCredentialResult.StorageUnavailable;
+        }
+    }
+
+    public Task RemoveAsync(string userId, CancellationToken cancellationToken)
+    {
+        return database.WitseeCredentials
+            .Where(credential => credential.UserId == userId)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    private async Task<WitseeCredentialResult> ValidateAsync(string token, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await companionService.GetSessionSummaries(token, cancellationToken);
+            return WitseeCredentialResult.Success;
+        }
+        catch (ApiException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            return WitseeCredentialResult.Rejected;
+        }
+        catch (Exception ex) when (ex is ApiExceptionBase or InvalidDataException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return WitseeCredentialResult.Unavailable;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return WitseeCredentialResult.Unavailable;
+        }
+    }
+
+    private IDataProtector GetProtector(string userId)
+    {
+        return protection.CreateProtector(ProtectionPurpose, userId);
+    }
+}

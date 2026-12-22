@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -7,12 +8,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Http;
 using WitseeCompanion.Web.Data;
 using Xunit;
 
 namespace WitseeCompanion.Tests;
 
-public sealed class LocalAccountTests : IDisposable
+public sealed partial class LocalAccountTests : IDisposable
 {
     private const string Password = "testonly";
     private readonly DirectoryInfo _storage = Directory.CreateTempSubdirectory("witsee-account-tests-");
@@ -210,8 +212,20 @@ public sealed class LocalAccountTests : IDisposable
         _storage.Delete(recursive: true);
     }
 
-    private sealed class AccountApp(string dataDirectory) : WebApplicationFactory<CompanionDbContext>
+    private sealed class AccountApp(
+        string dataDirectory,
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? witseeTransport = null)
+        : WebApplicationFactory<CompanionDbContext>
     {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            if (witseeTransport is not null)
+            {
+                builder.ConfigureServices(services =>
+                    services.AddSingleton<IHttpMessageHandlerBuilderFilter>(new WitseeTransportOverride(witseeTransport)));
+            }
+        }
+
         protected override IHost CreateHost(IHostBuilder builder)
         {
             builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(

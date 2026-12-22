@@ -1,0 +1,41 @@
+@page
+@model WitseeCompanion.Web.Pages.Settings.IndexModel
+@{
+    ViewData["Title"] = "Settings";
+}
+
+<section class="account-card" aria-labelledby="settings-heading">
+    <h1 id="settings-heading">Settings</h1>
+    <h2>Witsee API token</h2>
+    <p>@(Model.HasSavedToken ? "A token is saved for your account." : "Add a token to connect your account to Witsee.")</p>
+
+    @if (Model.StatusMessage is { } status)
+    {
+        <p role="status">@status</p>
+    }
+
+    @if (Model.ErrorMessage is { } error)
+    {
+        <p class="form-errors" role="alert">@error</p>
+    }
+
+    <form method="post" asp-page-handler="Save" class="account-form">
+        <div class="form-field">
+            <label for="witsee-token">@(Model.HasSavedToken ? "New API token" : "API token")</label>
+            <input id="witsee-token" name="token" type="password" autocomplete="off" spellcheck="false" required />
+        </div>
+        <button type="submit">@(Model.HasSavedToken ? "Replace token" : "Save token")</button>
+    </form>
+
+    @if (Model.HasSavedToken)
+    {
+        <div class="credential-actions">
+            <form method="post" asp-page-handler="Verify">
+                <button type="submit">Verify saved token</button>
+            </form>
+            <form method="post" asp-page-handler="Remove">
+                <button type="submit">Remove token</button>
+            </form>
+        </div>
+    }
+</section>

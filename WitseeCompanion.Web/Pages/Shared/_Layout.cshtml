@@ -14,6 +14,7 @@
             @if (User.Identity?.IsAuthenticated == true)
             {
                 <div class="site-actions">
+                    <a asp-page="/Settings/Index">Settings</a>
                     @if (User.IsInRole(AccountAccess.Administrator))
                     {
                         <a asp-page="/Admin/Index">Administration</a>

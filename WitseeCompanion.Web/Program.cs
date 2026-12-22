@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using WitseeCompanion.Api;
 using WitseeCompanion.Web.Accounts;
 using WitseeCompanion.Web.Data;
 
@@ -43,6 +44,8 @@ builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
     .AddPolicy(AccountAccess.Administrator, policy => policy.RequireRole(AccountAccess.Administrator));
 builder.Services.AddScoped<InitialSetup>();
+builder.Services.AddScoped<WitseeCredentialService>();
+builder.Services.AddWitseeCompanion(builder.Configuration);
 
 builder.Services.AddRateLimiter(options =>
 {

@@ -5,9 +5,14 @@ namespace WitseeCompanion.Api;
 
 public class WitseeCompanionService(WitseeService witseeService)
 {
+	public Task<IEnumerable<SessionDto>> GetSessionSummaries(string accessToken, CancellationToken cancellationToken = default)
+	{
+		return witseeService.GetSessions(accessToken, cancellationToken);
+	}
+
 	public async Task<List<Session>> GetSessions(string accessToken, CancellationToken cancellationToken = default)
 	{
-		var sessionDtos = await witseeService.GetSessions(accessToken, cancellationToken);
+		var sessionDtos = await GetSessionSummaries(accessToken, cancellationToken);
 		var sessions = await Task.WhenAll(sessionDtos.Select(session => BuildSession(session, accessToken, cancellationToken)));
 		return sessions.ToList();
 	}

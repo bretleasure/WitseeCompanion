@@ -6,7 +6,8 @@ public class WitseeService(IWitseeApi witseeApi)
 {
 	public async Task<IEnumerable<SessionDto>> GetSessions(string accessToken, CancellationToken cancellationToken = default)
 	{
-		return (await witseeApi.GetSessions(accessToken, cancellationToken)).Items;
+		var sessions = await witseeApi.GetSessions(accessToken, cancellationToken);
+		return sessions?.Items ?? throw new InvalidDataException("Witsee returned an invalid session list.");
 	}
 
 	public Task<SessionDto> GetSessionById(long sessionId, string accessToken, CancellationToken cancellationToken = default)
