@@ -47,7 +47,7 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 
 ### 4. Add per-user Witsee token settings
 
-- [ ] Complete. Commit SHA pending.
+- [x] Complete. Commit `b746a90dcac48e839ed4f8378e9b5f3b95473109`.
 - **Depends on** Tasks 2 and 3.
 - **Deliverable** Add an authenticated Settings page to add, verify, replace, or remove a Witsee token. Store one credential record per local user ID, including ciphertext and an updated timestamp. Protect the token with a dedicated Data Protection purpose and bind the protected value to its owner. Derive the owner from the signed-in account on the server. Credential ownership checks apply to admins and standard users alike.
 - **Request flow** Read and decrypt the user's token on the server and pass it to `WitseeCompanionService` when needed. The page shows only whether a token is saved. Validate a candidate with a lightweight session-list request before replacing the existing token. Preserve the existing token if validation fails, including during an outage, and make removal explicit. Keep token values out of rendered HTML, cookies, URLs, telemetry, and error output.
@@ -57,7 +57,7 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 
 - [ ] Complete. Commit SHA pending.
 - **Depends on** Task 4.
-- **Deliverable** Add lightweight operations to `WitseeCompanionService` for session summaries and one session's throws. Show newest sessions as cards with the session name, date, visible throw count, and bowling ball names. Link each card to a simple session summary that Task 6 extends. Use throw metadata when session summaries only have ball IDs. Show all known balls for a multi-ball session and a clear fallback when a ball is unknown.
+- **Deliverable** Reuse Task 4's session summaries operation and add a lightweight operation to `WitseeCompanionService` for one session's throws. Show newest sessions as cards with the session name, date, visible throw count, and bowling ball names. Link each card to a simple session summary that Task 6 extends. Use throw metadata when session summaries only have ball IDs. Show all known balls for a multi-ball session and a clear fallback when a ball is unknown.
 - **Ball images** Prefer a ball image exposed by the supported integration if available and suitable for display. Otherwise let users attach a photo to a stable ball ID for their own account. Reuse the photo on later cards for that ball. Validate upload size and image format, keep photos account-scoped, and show a placeholder when there is no photo or stable ball identifier.
 - **Witsee contract check** Inspect official integration documentation or a sanitized response from an authorized test account. Record whether the integration provides ball details or images and supports session or throw deletion. Use documented routes and explicit permissions for writes. [Witsee mobile app](https://www.witsee.com/mobile-app/)
 - **Done when** A phone and desktop can show single-ball, multi-ball, and unknown-ball sessions as accessible cards, with and without an image. The card list can render from summaries and enrich visible cards as data arrives. Card rendering makes no visualization requests.
