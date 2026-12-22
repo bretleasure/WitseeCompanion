@@ -2,6 +2,7 @@
     <Folder Name="/src/">
         <Project Path="WitseeApi/WitseeApi.csproj" />
         <Project Path="WitseeCompanion.Api/WitseeCompanion.Api.csproj" />
+        <Project Path="WitseeCompanion.Web/WitseeCompanion.Web.csproj" />
     </Folder>
     <Folder Name="/tests/">
         <Project Path="WitseeCompanion.Tests/WitseeCompanion.Tests.csproj" />

@@ -4,3 +4,6 @@ obj/
 riderModule.iml
 /_ReSharper.Caches/
 /WitseeCompanion.Tests/appsettings.Local.json
+/WitseeCompanion.Web/App_Data/
+/WitseeCompanion.Web/**/*.pfx
+/WitseeCompanion.Web/**/*.p12

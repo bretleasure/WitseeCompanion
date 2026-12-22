@@ -1,0 +1,11 @@
+{
+    "profiles": {
+        "WitseeCompanion.Web": {
+            "commandName": "Project",
+            "applicationUrl": "http://localhost:5152",
+            "environmentVariables": {
+                "ASPNETCORE_ENVIRONMENT": "Development"
+            }
+        }
+    }
+}
