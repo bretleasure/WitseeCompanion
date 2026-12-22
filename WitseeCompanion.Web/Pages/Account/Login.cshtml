@@ -1,0 +1,24 @@
+@page
+@model WitseeCompanion.Web.Pages.Account.LoginModel
+@{
+    ViewData["Title"] = "Sign in";
+}
+
+<section class="account-card" aria-labelledby="sign-in-heading">
+    <h1 id="sign-in-heading">Sign in</h1>
+    <form method="post" class="account-form">
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+        <div asp-validation-summary="ModelOnly" class="form-errors" role="alert"></div>
+        <div class="form-field">
+            <label asp-for="Input.UserName"></label>
+            <input asp-for="Input.UserName" autocomplete="username" maxlength="256" required />
+            <span asp-validation-for="Input.UserName"></span>
+        </div>
+        <div class="form-field">
+            <label asp-for="Input.Password"></label>
+            <input asp-for="Input.Password" autocomplete="current-password" maxlength="128" required />
+            <span asp-validation-for="Input.Password"></span>
+        </div>
+        <button type="submit">Sign in</button>
+    </form>
+</section>

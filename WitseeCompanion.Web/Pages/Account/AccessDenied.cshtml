@@ -1,0 +1,11 @@
+@page
+@{
+    ViewData["Title"] = "Access denied";
+    Response.StatusCode = StatusCodes.Status403Forbidden;
+}
+
+<section class="account-card" aria-labelledby="denied-heading">
+    <h1 id="denied-heading">Access denied</h1>
+    <p>Sign in with an administrator account to open this page.</p>
+    <p><a asp-page="/Index">Return home</a></p>
+</section>

@@ -10,6 +10,17 @@ dotnet run --project WitseeCompanion.Web
 
 Open http://localhost:5152. Development stores the database and key ring in `WitseeCompanion.Web/App_Data`. Keep development data separate from production data. Supply a certificate to encrypt development keys at rest if needed.
 
+## Create the first administrator
+
+Choose a random one-time setup secret and set `Setup__Secret` in the environment of the app process. For a local PowerShell session, start the app from that same session.
+
+```powershell
+$env:Setup__Secret = Read-Host "Paste a random one-time setup secret"
+dotnet run --project WitseeCompanion.Web
+```
+
+Open http://localhost:5152 and enter that secret, a username, and a password of at least 15 characters. Then sign in with the new account. For self-hosting, supply the secret through the service's protected configuration and complete setup over HTTPS. Remove the setup secret from the service configuration once the account exists. The app records completion in SQLite and hides setup on subsequent visits.
+
 ## Configure a self-hosted instance
 
 Provide the following through the service's configuration or environment. Use a private, persistent location for the data directory and restrict it to the service account, for example with mode `0700` on Linux or service-account ACLs on Windows. Deploy the certificate separately from the application and the data directory.

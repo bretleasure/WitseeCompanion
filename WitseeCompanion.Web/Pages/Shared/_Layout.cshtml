@@ -8,6 +8,23 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
+    <header class="site-header">
+        <nav class="site-nav" aria-label="Main navigation">
+            <a class="site-name" asp-page="/Index">Witsee Companion</a>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <div class="site-actions">
+                    @if (User.IsInRole(AccountAccess.Administrator))
+                    {
+                        <a asp-page="/Admin/Index">Administration</a>
+                    }
+                    <form method="post" asp-page="/Account/Logout">
+                        <button type="submit" class="sign-out">Sign out</button>
+                    </form>
+                </div>
+            }
+        </nav>
+    </header>
     <main class="page">
         @RenderBody()
     </main>

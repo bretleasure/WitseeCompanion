@@ -5,4 +5,5 @@ namespace WitseeCompanion.Web.Data;
 
 public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> options) : IdentityDbContext(options)
 {
+    public DbSet<SetupState> SetupStates => Set<SetupState>();
 }

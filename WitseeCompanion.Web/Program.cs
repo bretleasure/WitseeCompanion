@@ -1,7 +1,10 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using WitseeCompanion.Web.Accounts;
 using WitseeCompanion.Web.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,9 +18,52 @@ var connectionString = new SqliteConnectionStringBuilder
 }.ToString();
 
 builder.Services.AddDbContext<CompanionDbContext>(options => options.UseSqlite(connectionString));
-builder.Services.AddIdentityCore<IdentityUser>()
-    .AddRoles<IdentityRole>()
+builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
+{
+    options.Password.RequiredLength = AccountAccess.MinimumPasswordLength;
+    options.Password.RequireDigit = false;
+    options.Password.RequireLowercase = false;
+    options.Password.RequireUppercase = false;
+    options.Password.RequireNonAlphanumeric = false;
+})
     .AddEntityFrameworkStores<CompanionDbContext>();
+
+var cookieSecurity = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/Account/Login";
+    options.AccessDeniedPath = "/Account/AccessDenied";
+    options.Cookie.Name = "WitseeCompanion.Session";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = cookieSecurity;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+});
+builder.Services.AddAntiforgery(options => options.Cookie.SecurePolicy = cookieSecurity);
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+    .AddPolicy(AccountAccess.Administrator, policy => policy.RequireRole(AccountAccess.Administrator));
+builder.Services.AddScoped<InitialSetup>();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = (context, cancellationToken) =>
+        new ValueTask(context.HttpContext.Response.WriteAsync("Too many attempts. Try again in a minute.", cancellationToken));
+    options.AddPolicy(AccountAccess.SubmissionPolicy, context =>
+    {
+        if (!HttpMethods.IsPost(context.Request.Method))
+        {
+            return RateLimitPartition.GetNoLimiter("read");
+        }
+
+        var partitionKey = $"{context.GetEndpoint()?.DisplayName}:{context.Connection.RemoteIpAddress}";
+        return RateLimitPartition.GetFixedWindowLimiter(partitionKey, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5,
+            Window = TimeSpan.FromMinutes(1)
+        });
+    });
+});
 
 var dataProtection = builder.Services.AddDataProtection()
     .SetApplicationName("WitseeCompanion.Web")
@@ -28,7 +74,8 @@ if (keyProtectionCertificate is not null)
     dataProtection.ProtectKeysWithCertificate(keyProtectionCertificate);
 }
 
-builder.Services.AddRazorPages();
+builder.Services.AddRazorPages(options =>
+    options.Conventions.AuthorizeFolder("/Admin", AccountAccess.Administrator));
 
 var app = builder.Build();
 
@@ -38,7 +85,12 @@ await using (var scope = app.Services.CreateAsyncScope())
     await database.MigrateAsync();
 }
 
-app.MapStaticAssets();
+app.UseRouting();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapStaticAssets().AllowAnonymous();
 app.MapRazorPages();
 
 await app.RunAsync();
