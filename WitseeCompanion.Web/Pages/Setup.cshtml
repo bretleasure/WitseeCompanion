@@ -6,38 +6,25 @@
 
 <section class="account-card" aria-labelledby="setup-heading">
     <h1 id="setup-heading">Create the administrator</h1>
-    @if (!Model.CanSetUp)
-    {
-        <p>Set <code>Setup__Secret</code> to a random secret in the app’s environment, then restart the app and return to this page.</p>
-    }
-    else
-    {
-        <p>Enter the setup secret from this instance’s configuration and choose your local sign-in details.</p>
-        <form method="post" class="account-form">
-            <div asp-validation-summary="ModelOnly" class="form-errors" role="alert"></div>
-            <div class="form-field">
-                <label asp-for="Input.Secret"></label>
-                <input asp-for="Input.Secret" autocomplete="off" required />
-                <span asp-validation-for="Input.Secret"></span>
-            </div>
-            <div class="form-field">
-                <label asp-for="Input.UserName"></label>
-                <input asp-for="Input.UserName" autocomplete="username" maxlength="256" required />
-                <span asp-validation-for="Input.UserName"></span>
-            </div>
-            <div class="form-field">
-                <label asp-for="Input.Password"></label>
-                <input asp-for="Input.Password" autocomplete="new-password" aria-describedby="password-hint"
-                       minlength="@AccountAccess.MinimumPasswordLength" maxlength="128" required />
-                <small id="password-hint">Use at least @AccountAccess.MinimumPasswordLength characters.</small>
-                <span asp-validation-for="Input.Password"></span>
-            </div>
-            <div class="form-field">
-                <label asp-for="Input.ConfirmPassword"></label>
-                <input asp-for="Input.ConfirmPassword" autocomplete="new-password" maxlength="128" required />
-                <span asp-validation-for="Input.ConfirmPassword"></span>
-            </div>
-            <button type="submit">Create administrator</button>
-        </form>
-    }
+    <form method="post" class="account-form">
+        <div asp-validation-summary="ModelOnly" class="form-errors" role="alert"></div>
+        <div class="form-field">
+            <label asp-for="Input.UserName"></label>
+            <input asp-for="Input.UserName" autocomplete="username" maxlength="256" required />
+            <span asp-validation-for="Input.UserName"></span>
+        </div>
+        <div class="form-field">
+            <label asp-for="Input.Password"></label>
+            <input asp-for="Input.Password" autocomplete="new-password" aria-describedby="password-hint"
+                   minlength="@AccountAccess.MinimumPasswordLength" maxlength="128" required />
+            <small id="password-hint">Use at least @AccountAccess.MinimumPasswordLength characters.</small>
+            <span asp-validation-for="Input.Password"></span>
+        </div>
+        <div class="form-field">
+            <label asp-for="Input.ConfirmPassword"></label>
+            <input asp-for="Input.ConfirmPassword" autocomplete="new-password" maxlength="128" required />
+            <span asp-validation-for="Input.ConfirmPassword"></span>
+        </div>
+        <button type="submit">Create administrator</button>
+    </form>
 </section>

@@ -14,14 +14,13 @@ namespace WitseeCompanion.Tests;
 
 public sealed class LocalAccountTests : IDisposable
 {
-    private const string SetupSecret = "test-only-bootstrap-secret";
     private const string Password = "a test-only administrator passphrase";
     private readonly DirectoryInfo _storage = Directory.CreateTempSubdirectory("witsee-account-tests-");
 
     [Fact]
-    public async Task FreshInstanceWithoutSetupSecretShowsOperatorInstructions()
+    public async Task FreshInstanceRedirectsToAdministratorForm()
     {
-        using var app = new AccountApp(_storage.FullName, string.Empty);
+        using var app = new AccountApp(_storage.FullName);
         using var client = CreateClient(app);
 
         using var challenge = await client.GetAsync("/");
@@ -31,30 +30,24 @@ public sealed class LocalAccountTests : IDisposable
         Assert.Equal("/Setup", GetLocalRedirect(login));
 
         var setup = await client.GetStringAsync("/Setup");
-        Assert.Contains("Setup__Secret", setup);
-        Assert.DoesNotContain("<form", setup);
+        Assert.Contains("name=\"Input.UserName\"", setup);
+        Assert.Contains("name=\"Input.Password\"", setup);
     }
 
     [Fact]
     public async Task FailedSetupCanBeRetriedAndConcurrentRequestsCreateOnlyOneAdministrator()
     {
-        using (var app = new AccountApp(_storage.FullName, SetupSecret))
+        using (var app = new AccountApp(_storage.FullName))
         {
             using var first = CreateClient(app);
             using var second = CreateClient(app);
             var firstToken = await ReadFormTokenAsync(first, "/Setup");
             var secondToken = await ReadFormTokenAsync(second, "/Setup");
 
-            using var missingToken = await SubmitSetupAsync(first, null, "noToken", SetupSecret);
+            using var missingToken = await SubmitSetupAsync(first, null, "noToken");
             Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
 
-            using var wrongSecret = await SubmitSetupAsync(first, firstToken, "wrongSecret", "wrong-setup-secret");
-            Assert.Equal(HttpStatusCode.OK, wrongSecret.StatusCode);
-            var errorPage = await wrongSecret.Content.ReadAsStringAsync();
-            Assert.Contains("The setup secret is incorrect.", errorPage);
-            Assert.DoesNotContain("wrong-setup-secret", errorPage);
-
-            using var invalidUser = await SubmitSetupAsync(first, firstToken, "invalid!", SetupSecret);
+            using var invalidUser = await SubmitSetupAsync(first, firstToken, "invalid!");
             Assert.Equal(HttpStatusCode.OK, invalidUser.StatusCode);
             Assert.Contains("is invalid, can only contain", await invalidUser.Content.ReadAsStringAsync());
 
@@ -67,8 +60,8 @@ public sealed class LocalAccountTests : IDisposable
             }
 
             var setupAttempts = await Task.WhenAll(
-                SubmitSetupAsync(first, firstToken, "adminOne", SetupSecret),
-                SubmitSetupAsync(second, secondToken, "adminTwo", SetupSecret));
+                SubmitSetupAsync(first, firstToken, "adminOne"),
+                SubmitSetupAsync(second, secondToken, "adminTwo"));
 
             foreach (var response in setupAttempts)
             {
@@ -78,11 +71,14 @@ public sealed class LocalAccountTests : IDisposable
                 }
             }
 
-            using var throttled = await SubmitSetupAsync(first, firstToken, "extraAttempt", SetupSecret);
+            using var closedSubmission = await SubmitSetupAsync(first, firstToken, "lateAdmin");
+            Assert.Equal("/Account/Login", GetLocalRedirect(closedSubmission));
+
+            using var throttled = await SubmitSetupAsync(first, firstToken, "extraAttempt");
             Assert.Equal(HttpStatusCode.TooManyRequests, throttled.StatusCode);
         }
 
-        using var restarted = new AccountApp(_storage.FullName, SetupSecret);
+        using var restarted = new AccountApp(_storage.FullName);
         using var visitor = CreateClient(restarted);
         using var closed = await visitor.GetAsync("/Setup");
         Assert.Equal("/Account/Login", GetLocalRedirect(closed));
@@ -100,13 +96,13 @@ public sealed class LocalAccountTests : IDisposable
     [Fact]
     public async Task LocalSignInProtectsAdminRoutesAndOnlyHonorsLocalRedirects()
     {
-        using var app = new AccountApp(_storage.FullName, SetupSecret);
+        using var app = new AccountApp(_storage.FullName);
         using var admin = CreateClient(app);
         using var anonymous = CreateClient(app);
         using var member = CreateClient(app);
 
         var setupToken = await ReadFormTokenAsync(admin, "/Setup");
-        using var setup = await SubmitSetupAsync(admin, setupToken, "localAdmin", SetupSecret);
+        using var setup = await SubmitSetupAsync(admin, setupToken, "localAdmin");
         Assert.Equal("/Account/Login", GetLocalRedirect(setup));
 
         await using (var scope = app.Services.CreateAsyncScope())
@@ -170,14 +166,13 @@ public sealed class LocalAccountTests : IDisposable
     }
 
     private static Task<HttpResponseMessage> SubmitSetupAsync(
-        HttpClient client, string? token, string userName, string secret)
+        HttpClient client, string? token, string userName)
     {
         var fields = new Dictionary<string, string>
         {
             ["Input.UserName"] = userName,
             ["Input.Password"] = Password,
-            ["Input.ConfirmPassword"] = Password,
-            ["Input.Secret"] = secret
+            ["Input.ConfirmPassword"] = Password
         };
 
         if (token is not null)
@@ -211,15 +206,14 @@ public sealed class LocalAccountTests : IDisposable
         _storage.Delete(recursive: true);
     }
 
-    private sealed class AccountApp(string dataDirectory, string setupSecret) : WebApplicationFactory<CompanionDbContext>
+    private sealed class AccountApp(string dataDirectory) : WebApplicationFactory<CompanionDbContext>
     {
         protected override IHost CreateHost(IHostBuilder builder)
         {
             builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
-                    ["Storage:DataDirectory"] = dataDirectory,
-                    ["Setup:Secret"] = setupSecret
+                    ["Storage:DataDirectory"] = dataDirectory
                 }));
             return base.CreateHost(builder);
         }

@@ -1,6 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -12,12 +10,8 @@ namespace WitseeCompanion.Web.Pages;
 [AllowAnonymous]
 [EnableRateLimiting(AccountAccess.SubmissionPolicy)]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class SetupModel(InitialSetup setup, IConfiguration configuration) : PageModel
+public sealed class SetupModel(InitialSetup setup) : PageModel
 {
-    private string? SetupSecret => configuration["Setup:Secret"];
-
-    public bool CanSetUp => !string.IsNullOrWhiteSpace(SetupSecret);
-
     [BindProperty]
     public SetupInput Input { get; set; } = new();
 
@@ -33,17 +27,8 @@ public sealed class SetupModel(InitialSetup setup, IConfiguration configuration)
             return RedirectToPage("/Account/Login");
         }
 
-        var secret = SetupSecret;
-        if (string.IsNullOrWhiteSpace(secret) || !ModelState.IsValid)
+        if (!ModelState.IsValid)
         {
-            return Page();
-        }
-
-        var expected = SHA256.HashData(Encoding.UTF8.GetBytes(secret));
-        var submitted = SHA256.HashData(Encoding.UTF8.GetBytes(Input.Secret));
-        if (!CryptographicOperations.FixedTimeEquals(expected, submitted))
-        {
-            ModelState.AddModelError("Input.Secret", "The setup secret is incorrect.");
             return Page();
         }
 
@@ -63,11 +48,6 @@ public sealed class SetupModel(InitialSetup setup, IConfiguration configuration)
 
     public sealed class SetupInput
     {
-        [Required]
-        [Display(Name = "Setup secret")]
-        [DataType(DataType.Password)]
-        public string Secret { get; set; } = string.Empty;
-
         [Required]
         [Display(Name = "Username")]
         [StringLength(256)]

@@ -12,14 +12,7 @@ Open http://localhost:5152. Development stores the database and key ring in `Wit
 
 ## Create the first administrator
 
-Choose a random one-time setup secret and set `Setup__Secret` in the environment of the app process. For a local PowerShell session, start the app from that same session.
-
-```powershell
-$env:Setup__Secret = Read-Host "Paste a random one-time setup secret"
-dotnet run --project WitseeCompanion.Web
-```
-
-Open http://localhost:5152 and enter that secret, a username, and a password of at least 15 characters. Then sign in with the new account. For self-hosting, supply the secret through the service's protected configuration and complete setup over HTTPS. Remove the setup secret from the service configuration once the account exists. The app records completion in SQLite and hides setup on subsequent visits.
+Open http://localhost:5152 and choose a username and a password of at least 15 characters. Then sign in with the new account. The first successful submission creates the administrator and closes setup. For self-hosting, complete setup over HTTPS before making the instance publicly reachable.
 
 ## Configure a self-hosted instance
 
