@@ -7,13 +7,15 @@ using WitseeCompanion.Web.Accounts;
 
 namespace WitseeCompanion.Web.Sessions;
 
-public sealed class SessionBrowser(WitseeCredentialService credentials, WitseeCompanionService companionService)
+public sealed class SessionBrowser(
+    WitseeCredentialService credentials, WitseeCompanionService companionService,
+    SessionThrowReader throwsReader, BaselinePreferences baselinePreferences)
 {
     public Task<SessionReadResult<IReadOnlyList<SessionSummary>>> ListAsync(string userId, CancellationToken cancellationToken)
     {
-        return ReadAsync<IReadOnlyList<SessionSummary>>(userId, async token =>
+        return ReadAsync<IReadOnlyList<SessionSummary>>(userId, async credential =>
         {
-            var sessions = await companionService.GetSessionSummaries(token, cancellationToken);
+            var sessions = await companionService.GetSessionSummaries(credential.Token, cancellationToken);
             return sessions.Select(SessionSummary.FromWitsee)
                 .OrderByDescending(session => session.Date)
                 .ThenByDescending(session => session.Id)
@@ -21,49 +23,106 @@ public sealed class SessionBrowser(WitseeCredentialService credentials, WitseeCo
         }, cancellationToken);
     }
 
+    public Task<SessionReadResult<SessionSummary>> FindSummaryAsync(string userId, long sessionId, CancellationToken cancellationToken)
+    {
+        return ReadAsync<SessionSummary>(userId, async credential =>
+        {
+            var session = await companionService.GetSessionSummary(sessionId, credential.Token, cancellationToken);
+            return session?.Id == sessionId ? SessionSummary.FromWitsee(session) : null;
+        }, cancellationToken);
+    }
+
     public Task<SessionReadResult<SessionOverview>> FindAsync(string userId, long sessionId, CancellationToken cancellationToken)
     {
-        return ReadAsync<SessionOverview>(userId, async token =>
+        return ReadAsync<SessionOverview>(userId, async credential =>
         {
-            var session = await companionService.GetSessionSummary(sessionId, token, cancellationToken);
+            var session = await companionService.GetSessionSummary(sessionId, credential.Token, cancellationToken);
             if (session?.Id != sessionId)
             {
                 return null;
             }
 
-            var throws = (await companionService.GetSessionThrows(sessionId, token, cancellationToken))
-                .Where(item => item.Id > 0 && (item.BowlingSessionId == 0 || item.BowlingSessionId == sessionId))
-                .OrderBy(item => item.ThrowNumber)
-                .ThenBy(item => item.Id)
-                .ToList();
-            return new SessionOverview(SessionSummary.FromWitsee(session), SessionBall.FromWitsee(session, throws))
+            var throws = await throwsReader.ReadAsync(userId, credential, sessionId, companionService, cancellationToken);
+            return new SessionOverview(SessionSummary.FromWitsee(session), SessionBall.FromWitsee(session, throws.Items))
             {
-                Throws = throws
+                Throws = throws.Items,
+                Partial = throws.Partial || session.ThrowsCount > throws.Items.Count
             };
         }, cancellationToken);
     }
 
-    private async Task<SessionReadResult<T>> ReadAsync<T>(
-        string userId, Func<string, Task<T?>> read, CancellationToken cancellationToken) where T : class
+    public Task<SessionReadResult<BaselineDashboard>> ReadBaselineAsync(string userId, CancellationToken cancellationToken)
     {
-        string? token;
+        return ReadAsync<BaselineDashboard>(userId, async credential =>
+        {
+            var excluded = await baselinePreferences.ReadExcludedAsync(userId, cancellationToken);
+            var page = await companionService.GetSessionSummaryPage(credential.Token, cancellationToken);
+            var included = page.Items.Select(SessionSummary.FromWitsee)
+                .Where(session => session.Id > 0 && !excluded.Contains(session.Id))
+                .DistinctBy(session => session.Id)
+                .OrderBy(session => session.Date.HasValue ? 0 : 1)
+                .ThenBy(session => session.Date)
+                .ThenBy(session => session.Id)
+                .ToList();
+
+            var results = new SessionThrows?[included.Count];
+            await Parallel.ForEachAsync(Enumerable.Range(0, included.Count), new ParallelOptions
+            {
+                MaxDegreeOfParallelism = 4,
+                CancellationToken = cancellationToken
+            }, async (index, requestCancellation) =>
+            {
+                var result = await ReadWitseeAsync<SessionThrows>(async () => await throwsReader.ReadAsync(
+                    userId, credential, included[index].Id, companionService, requestCancellation), requestCancellation);
+                results[index] = result.Value;
+            });
+
+            var partial = !string.IsNullOrEmpty(page.NextCursor) || page.TotalCount > page.Items.Count;
+            var available = new List<(SessionSummary Summary, IReadOnlyList<ThrowDto> Throws)>(included.Count);
+            for (var index = 0; index < included.Count; index++)
+            {
+                if (results[index] is not { } throws)
+                {
+                    partial = true;
+                    continue;
+                }
+
+                var summary = included[index];
+                partial |= throws.Partial || summary.ThrowCount > throws.Items.Count;
+                available.Add((summary, throws.Items));
+            }
+
+            return BaselineDashboard.ForHistory(available, included.Count, partial);
+        }, cancellationToken);
+    }
+
+    private async Task<SessionReadResult<T>> ReadAsync<T>(
+        string userId, Func<WitseeTokenSnapshot, Task<T?>> read, CancellationToken cancellationToken) where T : class
+    {
+        WitseeTokenSnapshot? credential;
         try
         {
-            token = await credentials.GetTokenAsync(userId, cancellationToken);
+            credential = await credentials.ReadTokenAsync(userId, cancellationToken);
         }
         catch (CryptographicException)
         {
             return new(null, SessionReadIssue.UnreadableToken);
         }
 
-        if (token is null)
+        if (credential is null)
         {
             return new(null, SessionReadIssue.MissingToken);
         }
 
+        return await ReadWitseeAsync(() => read(credential), cancellationToken);
+    }
+
+    private static async Task<SessionReadResult<T>> ReadWitseeAsync<T>(
+        Func<Task<T?>> read, CancellationToken cancellationToken) where T : class
+    {
         try
         {
-            var value = await read(token);
+            var value = await read();
             return new(value, value is null ? SessionReadIssue.NotFound : null);
         }
         catch (ApiException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
@@ -111,4 +170,5 @@ public sealed record SessionSummary(long Id, string Name, DateTimeOffset? Date, 
 public sealed record SessionOverview(SessionSummary Summary, IReadOnlyList<SessionBall> Balls)
 {
     public IReadOnlyList<ThrowDto> Throws { get; init; } = [];
+    public bool Partial { get; init; }
 }

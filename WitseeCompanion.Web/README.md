@@ -24,6 +24,12 @@ Open a session card to see its date, throw count, and bowling balls. Use **Add p
 
 The current integration client reads session ball IDs and throw-level ball IDs and names. Witsee documents a ball library and session deletion in its mobile app. Public integration documentation or an authorized live sample confirming a ball image route or deletion operation was unavailable during this task. The Companion uses local photo uploads and the existing read operations. [Witsee mobile app](https://www.witsee.com/mobile-app/)
 
+## Review baseline averages and progression
+
+The home baseline gives each included session equal weight. Open a session and use **Include in baseline** to change whether it counts toward your home averages. Each session still shows its own averages and throw-by-throw progression. Use **Progression metric** to switch charts, or expand the values table for the individual data points.
+
+If Witsee returns a partial page or a session’s throws cannot be loaded, Companion marks the baseline as partial and uses the available measurements.
+
 ## Configure a self-hosted instance
 
 Provide the following through the service's configuration or environment. Use a private, persistent location for the data directory and restrict it to the service account, for example with mode `0700` on Linux or service-account ACLs on Windows. Deploy the certificate separately from the application and the data directory.

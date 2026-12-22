@@ -229,6 +229,19 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.ToTable("BallPhotos");
                 });
 
+            modelBuilder.Entity("WitseeCompanion.Web.Data.BaselineExclusion", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("SessionId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("UserId", "SessionId");
+
+                    b.ToTable("BaselineExclusions");
+                });
+
             modelBuilder.Entity("WitseeCompanion.Web.Data.SetupState", b =>
                 {
                     b.Property<int>("Id")
@@ -323,6 +336,15 @@ namespace WitseeCompanion.Web.Data.Migrations
                 });
 
             modelBuilder.Entity("WitseeCompanion.Web.Data.BallPhoto", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WitseeCompanion.Web.Data.BaselineExclusion", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
                         .WithMany()

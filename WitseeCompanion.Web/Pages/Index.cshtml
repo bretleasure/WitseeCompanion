@@ -25,6 +25,11 @@ else if (Model.Sessions.Count == 0)
 }
 else
 {
+    <div data-baseline-url="@Url.Page(null, "Baseline")">
+        <h2>Baseline</h2>
+        <p role="status">Loading baseline averages…</p>
+        <noscript><a asp-page-handler="Baseline">View baseline values</a></noscript>
+    </div>
     <div class="session-grid">
         @foreach (var session in Model.Sessions)
         {
@@ -57,4 +62,5 @@ else
         }
     </div>
     <script src="~/js/session-cards.js" asp-append-version="true" defer></script>
+    <script src="~/js/baseline.js" asp-append-version="true" defer></script>
 }

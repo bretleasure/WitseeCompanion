@@ -26,8 +26,16 @@ else if (Model.Overview is { } overview)
             }
             <span>@overview.Summary.ThrowCountLabel</span>
         </div>
+        <form method="post" asp-page-handler="Baseline" asp-route-id="@overview.Summary.Id" class="baseline-toggle">
+            <button type="submit" role="switch" aria-checked="@(Model.IncludeInBaseline ? "true" : "false")"
+                    name="included" value="@(Model.IncludeInBaseline ? "false" : "true")">
+                Include in baseline <span aria-hidden="true">@(Model.IncludeInBaseline ? "On" : "Off")</span>
+            </button>
+        </form>
     </header>
 
+    <partial name="_BaselineDashboard" model="WitseeCompanion.Web.Sessions.BaselineDashboard.ForSession(overview)" />
+    <script src="~/js/baseline.js" asp-append-version="true" defer></script>
     <partial name="_ThrowTable" model="Model" />
 
     <section class="session-equipment" aria-labelledby="bowling-balls">

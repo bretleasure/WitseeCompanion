@@ -474,6 +474,149 @@ button {
     overflow-wrap: anywhere;
 }
 
+.baseline-dashboard,
+[data-baseline-url] {
+    margin-block: 1.25rem 1.75rem;
+}
+
+[data-baseline-url] .baseline-dashboard {
+    margin-block: 0;
+}
+
+.baseline-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.baseline-heading h2,
+.baseline-heading p {
+    margin: 0;
+}
+
+.baseline-notice {
+    margin: 0 0 0.75rem;
+    padding: 0.55rem 0.75rem;
+    border-inline-start: 3px solid var(--accent);
+}
+
+.baseline-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: 0.65rem;
+    margin-bottom: 0.75rem;
+}
+
+.baseline-card,
+.baseline-progression {
+    background: var(--panel-background);
+    border: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+    border-radius: 0.85rem;
+}
+
+.baseline-card {
+    padding: 0.75rem;
+}
+
+.baseline-card span {
+    display: block;
+    color: var(--muted-text);
+    font-size: 0.9rem;
+}
+
+.baseline-card strong {
+    font-size: clamp(1rem, 2.5vw, 1.4rem);
+    font-variant-numeric: tabular-nums;
+}
+
+.baseline-progression {
+    padding: clamp(0.65rem, 3vw, 1rem);
+}
+
+.baseline-choice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    align-items: center;
+}
+
+.baseline-choice select {
+    min-height: 2.75rem;
+    max-width: 100%;
+    padding-inline: 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 0.4rem;
+    background: var(--panel-background);
+    color: var(--page-text);
+    font: inherit;
+}
+
+.baseline-average {
+    margin: 0.7rem 0 0;
+}
+
+.baseline-chart {
+    display: block;
+    width: 100%;
+    height: clamp(11rem, 34vw, 15rem);
+}
+
+.baseline-values summary {
+    width: fit-content;
+    padding-block: 0.55rem;
+    color: var(--page-text);
+    cursor: pointer;
+}
+
+.baseline-table {
+    max-height: 16rem;
+    overflow: auto;
+}
+
+.baseline-table table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.baseline-table a {
+    color: var(--page-text);
+}
+
+.baseline-table th,
+.baseline-table td {
+    padding: 0.45rem 0.75rem 0.45rem 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 30%, transparent);
+}
+
+.baseline-toggle {
+    margin-top: 0.85rem;
+}
+
+.baseline-toggle button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--page-text);
+    background: var(--panel-background);
+    border-color: var(--border);
+}
+
+.baseline-toggle button span {
+    min-width: 2.3rem;
+    padding: 0.1rem 0.3rem;
+    border-radius: 0.4rem;
+    text-align: center;
+    font-size: 0.9rem;
+}
+
+.baseline-toggle button[aria-checked="true"] span {
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
 @media (prefers-color-scheme: dark) {
     :root {
         --page-background: #10231f;

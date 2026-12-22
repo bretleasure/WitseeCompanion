@@ -15,8 +15,14 @@ public sealed record ThrowColumn(string Key, string Label, string? Unit = null, 
                 : BallKey.FromThrow(item) is { } key ? $"Ball #{key.Id}" : null;
         }
 
-        return Measure(item) is { } value && double.IsFinite(value) ? value.ToString("0.##") : null;
+        return Format(ReadMeasurement(item));
     }
+
+    public double? ReadMeasurement(ThrowDto item) =>
+        Measure?.Invoke(item) is { } value && double.IsFinite(value) ? value : null;
+
+    public static string? Format(double? value) =>
+        value is { } measurement && double.IsFinite(measurement) ? measurement.ToString("0.##") : null;
 }
 
 public static class ThrowColumns

@@ -23,4 +23,17 @@ public sealed class IndexModel(SessionBrowser sessions, UserManager<IdentityUser
         Issue = result.Issue;
         return Page();
     }
+
+    public async Task<IActionResult> OnGetBaselineAsync(CancellationToken cancellationToken)
+    {
+        if (users.GetUserId(User) is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        var result = await sessions.ReadBaselineAsync(userId, cancellationToken);
+        return result.Value is { } dashboard
+            ? Partial("_BaselineDashboard", dashboard)
+            : Partial("_SessionIssue", result.Issue ?? SessionReadIssue.Unavailable);
+    }
 }

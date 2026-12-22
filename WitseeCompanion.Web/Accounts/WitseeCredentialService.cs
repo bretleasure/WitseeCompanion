@@ -20,6 +20,12 @@ public enum WitseeCredentialResult
     StorageUnavailable
 }
 
+internal sealed class WitseeTokenSnapshot(string token, string version)
+{
+    public string Token { get; } = token;
+    public string Version { get; } = version;
+}
+
 public sealed class WitseeCredentialService(
     CompanionDbContext database,
     IDataProtectionProvider protection,
@@ -33,14 +39,17 @@ public sealed class WitseeCredentialService(
         return database.WitseeCredentials.AnyAsync(credential => credential.UserId == userId, cancellationToken);
     }
 
-    public async Task<string?> GetTokenAsync(string userId, CancellationToken cancellationToken)
+    public async Task<string?> GetTokenAsync(string userId, CancellationToken cancellationToken) =>
+        (await ReadTokenAsync(userId, cancellationToken))?.Token;
+
+    internal async Task<WitseeTokenSnapshot?> ReadTokenAsync(string userId, CancellationToken cancellationToken)
     {
-        var protectedToken = await database.WitseeCredentials
+        var saved = await database.WitseeCredentials
             .Where(credential => credential.UserId == userId)
             .Select(credential => credential.ProtectedToken)
             .SingleOrDefaultAsync(cancellationToken);
 
-        return protectedToken is null ? null : GetProtector(userId).Unprotect(protectedToken);
+        return saved is null ? null : new WitseeTokenSnapshot(GetProtector(userId).Unprotect(saved), saved);
     }
 
     public async Task<WitseeCredentialResult> VerifySavedAsync(string userId, CancellationToken cancellationToken)

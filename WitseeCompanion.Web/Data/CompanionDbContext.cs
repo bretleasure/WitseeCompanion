@@ -8,6 +8,7 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
 {
     public DbSet<SetupState> SetupStates => Set<SetupState>();
     public DbSet<BallPhoto> BallPhotos => Set<BallPhoto>();
+    public DbSet<BaselineExclusion> BaselineExclusions => Set<BaselineExclusion>();
     public DbSet<ThrowColumnPreference> ThrowColumnPreferences => Set<ThrowColumnPreference>();
     public DbSet<WitseeCredential> WitseeCredentials => Set<WitseeCredential>();
 
@@ -19,6 +20,12 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
         {
             photo.HasKey(item => new { item.UserId, item.IsUserBall, item.BallId });
             photo.HasOne<IdentityUser>().WithMany().HasForeignKey(item => item.UserId);
+        });
+
+        builder.Entity<BaselineExclusion>(exclusion =>
+        {
+            exclusion.HasKey(item => new { item.UserId, item.SessionId });
+            exclusion.HasOne<IdentityUser>().WithMany().HasForeignKey(item => item.UserId);
         });
 
         builder.Entity<ThrowColumnPreference>(preference =>
