@@ -1,0 +1,77 @@
+@model WitseeCompanion.Web.Pages.Sessions.DetailsModel
+@{
+    var overview = Model.Overview!;
+}
+
+<section class="throw-section" aria-labelledby="throws">
+    <h2 id="throws">Throws</h2>
+    @if (overview.Throws.Count == 0)
+    {
+        <p>No throws are available for this session.</p>
+    }
+    else
+    {
+        <details class="throw-columns">
+            <summary>Customize columns</summary>
+            <form method="post" asp-page-handler="SaveColumns" asp-route-id="@overview.Summary.Id" class="column-form">
+                <ol class="column-options" data-column-options>
+                    @foreach (var column in Model.ColumnOptions)
+                    {
+                        <li>
+                            <label>
+                                <input type="checkbox" name="columns" value="@column.Key" checked="@Model.Columns.Contains(column)" />
+                                @column.Heading
+                            </label>
+                            <div class="column-moves">
+                                <button type="button" data-column-move="up" aria-label="Move @column.Label up">↑</button>
+                                <button type="button" data-column-move="down" aria-label="Move @column.Label down">↓</button>
+                            </div>
+                        </li>
+                    }
+                </ol>
+                <div class="column-actions">
+                    <button type="submit">Save columns</button>
+                    <button type="submit" class="sign-out" asp-page-handler="ResetColumns"
+                            asp-route-id="@overview.Summary.Id">Reset to defaults</button>
+                </div>
+            </form>
+        </details>
+        <div class="throws-scroll" role="region" aria-labelledby="throws" tabindex="0">
+            <table class="throws-table" data-throws-table>
+                <thead>
+                    <tr>
+                        <th scope="col">Throw</th>
+                        @foreach (var column in Model.Columns)
+                        {
+                            <th scope="col" data-column="@column.Key">@column.Heading</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in overview.Throws)
+                    {
+                        <tr>
+                            <th scope="row">
+                                <a asp-page="/Sessions/ThrowDetails" asp-route-id="@overview.Summary.Id" asp-route-throwId="@item.Id">
+                                    @(item.ThrowNumber > 0 ? $"#{item.ThrowNumber}" : $"ID {item.Id}")
+                                </a>
+                            </th>
+                            @foreach (var column in Model.Columns)
+                            {
+                                @if (column.DisplayValue(item) is { } value)
+                                {
+                                    <td>@value</td>
+                                }
+                                else
+                                {
+                                    <td class="missing-value"><span aria-hidden="true">—</span><span class="visually-hidden">Unavailable</span></td>
+                                }
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <script src="~/js/throw-table.js" asp-append-version="true" defer></script>
+    }
+</section>

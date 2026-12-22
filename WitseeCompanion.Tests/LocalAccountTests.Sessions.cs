@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
@@ -55,6 +56,15 @@ public sealed partial class LocalAccountTests
         Assert.Contains("1 throw", detail);
         Assert.Equal("Unknown ball", Assert.Single(await ReadBallPreviewAsync(admin, 103)).Name);
 
+        var throwPage = await admin.GetStringAsync("/Sessions/101/Throws/1");
+        Assert.Contains("Throw #1", throwPage);
+        Assert.Contains("Release RPM", throwPage);
+        Assert.Contains("250", throwPage);
+        Assert.Contains("Axis rotation", throwPage);
+        Assert.DoesNotContain("Axis tilt", throwPage);
+        using var otherSessionThrow = await admin.GetAsync("/Sessions/101/Throws/4");
+        Assert.Equal(HttpStatusCode.NotFound, otherSessionThrow.StatusCode);
+
         using var missing = await admin.GetAsync("/Sessions/999");
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }
@@ -102,6 +112,59 @@ public sealed partial class LocalAccountTests
         Assert.Null(Assert.Single(await ReadBallPreviewAsync(member, 102)).PhotoUrl);
         using var memberPhoto = await member.GetAsync(BallPhotoUrl);
         Assert.Equal(HttpStatusCode.NotFound, memberPhoto.StatusCode);
+    }
+
+    [Fact]
+    public async Task ThrowColumnPreferencesFollowTheSignedInAccountAcrossSessions()
+    {
+        using var app = new AccountApp(_storage.FullName, (request, _) => Task.FromResult(SessionFixtureReply(request)));
+        using var admin = CreateClient(app);
+        using var member = CreateClient(app);
+        await CreateAndSignInAdminAsync(admin);
+        using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
+        Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+
+        var defaults = new[] { "ball", "release-speed", "release-rpm", "axis-rotation", "axis-tilt" };
+        var original = await admin.GetStringAsync("/Sessions/101");
+        Assert.Equal(defaults, ReadThrowHeaders(original));
+        Assert.Contains("/Sessions/101/Throws/1", original);
+        Assert.Contains("Unavailable", original);
+
+        using var changed = await PostThrowColumnsAsync(admin, "SaveColumns",
+            "axis-tilt", "ball", "unknown-column", "release-rpm", "ball");
+        Assert.Equal("/Sessions/101", GetLocalRedirect(changed));
+        Assert.Equal("#throws", new Uri(new Uri("https://localhost"), changed.Headers.Location!).Fragment);
+        var customized = await admin.GetStringAsync("/Sessions/102");
+        Assert.Equal(new[] { "axis-tilt", "ball", "release-rpm" }, ReadThrowHeaders(customized));
+        Assert.DoesNotContain("unknown-column", customized);
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+            Assert.True((await users.CreateAsync(new IdentityUser("member"), Password)).Succeeded);
+        }
+
+        using var login = await SignInAsync(member, "member", "/");
+        Assert.Equal("/", GetLocalRedirect(login));
+        using var memberToken = await PostWitseeSettingsAsync(member, "Save", MemberWitseeToken);
+        Assert.Equal(SettingsPath, GetLocalRedirect(memberToken));
+        Assert.Equal(defaults, ReadThrowHeaders(await member.GetStringAsync("/Sessions/101")));
+
+        using var reset = await PostThrowColumnsAsync(admin, "ResetColumns");
+        Assert.Equal("/Sessions/101", GetLocalRedirect(reset));
+        Assert.Equal(defaults, ReadThrowHeaders(await admin.GetStringAsync("/Sessions/101")));
+    }
+
+    private static string[] ReadThrowHeaders(string page) =>
+        Regex.Matches(page, "data-column=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ToArray();
+
+    private static async Task<HttpResponseMessage> PostThrowColumnsAsync(HttpClient client, string handler, params string[] keys)
+    {
+        var token = await ReadFormTokenAsync(client, "/Sessions/101");
+        var fields = new List<KeyValuePair<string, string>> { new("__RequestVerificationToken", token) };
+        fields.AddRange(keys.Select(key => new KeyValuePair<string, string>("columns", key)));
+        using var content = new FormUrlEncodedContent(fields);
+        return await client.PostAsync($"/Sessions/101?handler={handler}", content);
     }
 
     private static async Task<SessionBallPreview[]> ReadBallPreviewAsync(HttpClient client, long sessionId)
@@ -152,16 +215,16 @@ public sealed partial class LocalAccountTests
                 """),
             "/api/integrations/v1/bowling-sessions/101/throws" => WitseeReply(HttpStatusCode.OK, """
                 {"items":[
-                    {"id":1,"bowlingSessionId":101,"userBallId":301,"ballId":20,"userBallName":"Phase II"},
-                    {"id":2,"bowlingSessionId":101,"userBallId":302,"ballId":21,"userBallName":"Spare Ball"},
-                    {"id":3,"bowlingSessionId":101,"ballId":20}
+                    {"id":1,"bowlingSessionId":101,"throwNumber":1,"userBallId":301,"ballId":20,"userBallName":"Phase II","releaseRpm":250,"ballReleaseSpeedMs":8.4,"axisRotate":0,"axisTilt":null},
+                    {"id":2,"bowlingSessionId":101,"throwNumber":2,"userBallId":302,"ballId":21,"userBallName":"Spare Ball"},
+                    {"id":3,"bowlingSessionId":101,"throwNumber":3,"ballId":20}
                 ]}
                 """),
             "/api/integrations/v1/bowling-sessions/102" => WitseeReply(HttpStatusCode.OK, """
                 {"id":102,"name":"Back-up ball practice","createdAt":"2026-11-20T12:45:00+00:00","throwsCount":1,"userBallsIds":[301]}
                 """),
             "/api/integrations/v1/bowling-sessions/102/throws" => WitseeReply(HttpStatusCode.OK, """
-                {"items":[{"id":4,"bowlingSessionId":102,"userBallId":301,"ballId":20,"userBallName":"Phase II"}]}
+                {"items":[{"id":4,"bowlingSessionId":102,"throwNumber":1,"userBallId":301,"ballId":20,"userBallName":"Phase II"}]}
                 """),
             "/api/integrations/v1/bowling-sessions/103" => WitseeReply(HttpStatusCode.OK, """
                 {"id":103,"name":"Session without ball metadata","createdAt":null,"throwsCount":1}

@@ -25,20 +25,55 @@ public class CalculationDto
     [JsonProperty("throwNumber")]
     public int ThrowNumber { get; set; }
 
-    [JsonProperty("releaseRpm")]
-    public double ReleaseRpm { get; set; }
+    [JsonProperty("releaseRpm", NullValueHandling = NullValueHandling.Ignore)]
+    public double ReleaseRpm
+    {
+        get => ReportedReleaseRpm.GetValueOrDefault();
+        set => ReportedReleaseRpm = value;
+    }
 
-    [JsonProperty("ballReleaseSpeedMs")]
-    public double BallReleaseSpeedMs { get; set; }
+    [JsonIgnore]
+    public double? ReportedReleaseRpm { get; private set; }
 
-    [JsonProperty("ballAverageSpeedMs")]
-    public double BallAverageSpeedMs { get; set; }
+    [JsonProperty("ballReleaseSpeedMs", NullValueHandling = NullValueHandling.Ignore)]
+    public double BallReleaseSpeedMs
+    {
+        get => ReportedBallReleaseSpeedMs.GetValueOrDefault();
+        set => ReportedBallReleaseSpeedMs = value;
+    }
 
-    [JsonProperty("axisRotate")]
-    public double AxisRotate { get; set; }
+    [JsonIgnore]
+    public double? ReportedBallReleaseSpeedMs { get; private set; }
 
-    [JsonProperty("axisTilt")]
-    public double AxisTilt { get; set; }
+    [JsonProperty("ballAverageSpeedMs", NullValueHandling = NullValueHandling.Ignore)]
+    public double BallAverageSpeedMs
+    {
+        get => ReportedBallAverageSpeedMs.GetValueOrDefault();
+        set => ReportedBallAverageSpeedMs = value;
+    }
+
+    [JsonIgnore]
+    public double? ReportedBallAverageSpeedMs { get; private set; }
+
+    [JsonProperty("axisRotate", NullValueHandling = NullValueHandling.Ignore)]
+    public double AxisRotate
+    {
+        get => ReportedAxisRotate.GetValueOrDefault();
+        set => ReportedAxisRotate = value;
+    }
+
+    [JsonIgnore]
+    public double? ReportedAxisRotate { get; private set; }
+
+    [JsonProperty("axisTilt", NullValueHandling = NullValueHandling.Ignore)]
+    public double AxisTilt
+    {
+        get => ReportedAxisTilt.GetValueOrDefault();
+        set => ReportedAxisTilt = value;
+    }
+
+    [JsonIgnore]
+    public double? ReportedAxisTilt { get; private set; }
 
     [JsonProperty("loft")]
     public double? Loft { get; set; }
@@ -130,8 +165,15 @@ public class CalculationDto
     [JsonProperty("userBallName")]
     public string? UserBallName { get; set; }
 
-    [JsonProperty("approachLength")]
-    public double ApproachLength { get; set; }
+    [JsonProperty("approachLength", NullValueHandling = NullValueHandling.Ignore)]
+    public double ApproachLength
+    {
+        get => ReportedApproachLength.GetValueOrDefault();
+        set => ReportedApproachLength = value;
+    }
+
+    [JsonIgnore]
+    public double? ReportedApproachLength { get; private set; }
 
     [JsonProperty("createdAt")]
     public DateTimeOffset? CreatedAt { get; set; }

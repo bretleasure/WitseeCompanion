@@ -239,6 +239,20 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.ToTable("SetupStates");
                 });
 
+            modelBuilder.Entity("WitseeCompanion.Web.Data.ThrowColumnPreference", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ColumnKeys")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("ThrowColumnPreferences");
+                });
+
             modelBuilder.Entity("WitseeCompanion.Web.Data.WitseeCredential", b =>
                 {
                     b.Property<string>("UserId")
@@ -313,6 +327,15 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WitseeCompanion.Web.Data.ThrowColumnPreference", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithOne()
+                        .HasForeignKey("WitseeCompanion.Web.Data.ThrowColumnPreference", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -31,8 +31,15 @@ public sealed class SessionBrowser(WitseeCredentialService credentials, WitseeCo
                 return null;
             }
 
-            var throws = await companionService.GetSessionThrows(sessionId, token, cancellationToken);
-            return new SessionOverview(SessionSummary.FromWitsee(session), SessionBall.FromWitsee(session, throws));
+            var throws = (await companionService.GetSessionThrows(sessionId, token, cancellationToken))
+                .Where(item => item.Id > 0 && (item.BowlingSessionId == 0 || item.BowlingSessionId == sessionId))
+                .OrderBy(item => item.ThrowNumber)
+                .ThenBy(item => item.Id)
+                .ToList();
+            return new SessionOverview(SessionSummary.FromWitsee(session), SessionBall.FromWitsee(session, throws))
+            {
+                Throws = throws
+            };
         }, cancellationToken);
     }
 
@@ -101,4 +108,7 @@ public sealed record SessionSummary(long Id, string Name, DateTimeOffset? Date, 
         session.ThrowsCount);
 }
 
-public sealed record SessionOverview(SessionSummary Summary, IReadOnlyList<SessionBall> Balls);
+public sealed record SessionOverview(SessionSummary Summary, IReadOnlyList<SessionBall> Balls)
+{
+    public IReadOnlyList<ThrowDto> Throws { get; init; } = [];
+}

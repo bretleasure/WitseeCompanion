@@ -20,7 +20,7 @@ After signing in, open **Settings** and enter your Witsee API token. Companion v
 
 ## Browse sessions and add a ball photo
 
-Open a session card to see its date, throw count, and bowling balls. Use **Add photo** beside an identified ball to upload a JPEG, PNG, or WebP up to 8 MB and 24 megapixels. Companion stores a private thumbnail for your account and reuses it in other sessions with the same ball ID.
+Open a session card to see its date, throw count, and bowling balls. Use **Add photo** beside an identified ball to upload a JPEG, PNG, or WebP up to 8 MB and 24 megapixels. Companion stores a private thumbnail for your account and reuses it in other sessions with the same ball ID. The **Throws** table lets you choose or reorder columns for your account. Open a throw by selecting its number.
 
 The current integration client reads session ball IDs and throw-level ball IDs and names. Witsee documents a ball library and session deletion in its mobile app. Public integration documentation or an authorized live sample confirming a ball image route or deletion operation was unavailable during this task. The Companion uses local photo uploads and the existing read operations. [Witsee mobile app](https://www.witsee.com/mobile-app/)
 

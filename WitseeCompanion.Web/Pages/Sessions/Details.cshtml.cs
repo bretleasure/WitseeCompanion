@@ -8,12 +8,16 @@ namespace WitseeCompanion.Web.Pages.Sessions;
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 [RequestSizeLimit(BallPhotoThumbnail.MaxUploadBytes + 64 * 1024)]
 [RequestFormLimits(MultipartBodyLengthLimit = BallPhotoThumbnail.MaxUploadBytes)]
-public sealed class DetailsModel(SessionBrowser sessions, BallPhotoStore photos, UserManager<IdentityUser> users) : PageModel
+public sealed class DetailsModel(
+    SessionBrowser sessions, BallPhotoStore photos, ThrowColumnPreferences preferences, UserManager<IdentityUser> users) : PageModel
 {
     public SessionOverview? Overview { get; private set; }
     public HashSet<BallKey> PhotoKeys { get; private set; } = [];
     public SessionReadIssue? Issue { get; private set; }
     public string? UploadError { get; private set; }
+    public IReadOnlyList<ThrowColumn> Columns { get; private set; } = ThrowColumns.Defaults;
+    public IEnumerable<ThrowColumn> ColumnOptions =>
+        Columns.Concat(ThrowColumns.Available.Except(Columns));
 
     [TempData]
     public string? StatusMessage { get; set; }
@@ -26,6 +30,11 @@ public sealed class DetailsModel(SessionBrowser sessions, BallPhotoStore photos,
         }
 
         await LoadAsync(userId, id, cancellationToken);
+        if (Overview is not null)
+        {
+            Columns = await preferences.ReadAsync(userId, cancellationToken);
+        }
+
         return Issue == SessionReadIssue.NotFound ? NotFound() : Page();
     }
 
@@ -80,6 +89,7 @@ public sealed class DetailsModel(SessionBrowser sessions, BallPhotoStore photos,
         var thumbnail = BallPhotoThumbnail.Create(photo);
         if (thumbnail is null)
         {
+            Columns = await preferences.ReadAsync(userId, cancellationToken);
             UploadError = "Choose a valid JPEG, PNG, or WebP photo up to 8 MB and 24 megapixels.";
             return Page();
         }
@@ -87,6 +97,28 @@ public sealed class DetailsModel(SessionBrowser sessions, BallPhotoStore photos,
         await photos.SaveAsync(userId, key.Value, thumbnail, cancellationToken);
         StatusMessage = "Ball photo saved.";
         return RedirectToPage("/Sessions/Details", new { id });
+    }
+
+    public async Task<IActionResult> OnPostSaveColumnsAsync(long id, [FromForm] string[]? columns, CancellationToken cancellationToken)
+    {
+        if (users.GetUserId(User) is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        await preferences.SaveAsync(userId, columns ?? [], cancellationToken);
+        return RedirectToPage("/Sessions/Details", null, new { id }, "throws");
+    }
+
+    public async Task<IActionResult> OnPostResetColumnsAsync(long id, CancellationToken cancellationToken)
+    {
+        if (users.GetUserId(User) is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        await preferences.ResetAsync(userId, cancellationToken);
+        return RedirectToPage("/Sessions/Details", null, new { id }, "throws");
     }
 
     private async Task LoadAsync(string userId, long id, CancellationToken cancellationToken)

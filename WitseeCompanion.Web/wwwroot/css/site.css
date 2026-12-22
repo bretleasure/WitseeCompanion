@@ -322,6 +322,158 @@ button {
     min-width: 0;
 }
 
+.throw-section {
+    margin-block: 1.75rem;
+}
+
+.throw-columns {
+    max-width: 38rem;
+    margin-bottom: 0.85rem;
+}
+
+.throw-columns summary {
+    width: fit-content;
+    padding-block: 0.6rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.column-form {
+    padding: 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+    border-radius: 0.75rem;
+    background: var(--panel-background);
+}
+
+.column-options {
+    margin: 0;
+    padding: 0;
+    max-height: 21rem;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.column-options li,
+.column-options label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.column-options li {
+    justify-content: space-between;
+    padding: 0.2rem 0.25rem;
+}
+
+.column-options input {
+    width: 1.1rem;
+    height: 1.1rem;
+    accent-color: var(--accent);
+}
+
+.column-moves,
+.column-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.column-moves button {
+    min-width: 2.75rem;
+    padding-inline: 0.5rem;
+    border-color: var(--border);
+    color: var(--page-text);
+    background: var(--panel-background);
+}
+
+.column-actions {
+    flex-wrap: wrap;
+    margin-top: 0.75rem;
+}
+
+.throws-scroll {
+    overflow-x: auto;
+    border: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+    border-radius: 0.75rem;
+    background: var(--panel-background);
+}
+
+.throws-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.throws-table th,
+.throws-table td {
+    padding: 0.65rem 0.9rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 35%, transparent);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.throws-table th:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--panel-background);
+}
+
+.throws-table tbody tr:last-child > * {
+    border-bottom: 0;
+}
+
+.throws-table tbody tr:hover > * {
+    background: color-mix(in srgb, var(--panel-background) 90%, var(--accent));
+}
+
+.throws-table tbody tr {
+    cursor: pointer;
+}
+
+.throws-table a {
+    display: inline-block;
+    padding-block: 0.4rem;
+    color: var(--page-text);
+}
+
+.missing-value {
+    color: var(--muted-text);
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.throw-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+    gap: 0.75rem;
+}
+
+.throw-metrics div {
+    padding: 0.9rem 1rem;
+    border-radius: 0.75rem;
+    background: var(--panel-background);
+}
+
+.throw-metrics dt {
+    color: var(--muted-text);
+}
+
+.throw-metrics dd {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
 @media (prefers-color-scheme: dark) {
     :root {
         --page-background: #10231f;

@@ -28,6 +28,8 @@ else if (Model.Overview is { } overview)
         </div>
     </header>
 
+    <partial name="_ThrowTable" model="Model" />
+
     <section class="session-equipment" aria-labelledby="bowling-balls">
         <h2 id="bowling-balls">Bowling balls</h2>
         @if (Model.StatusMessage is { } status)

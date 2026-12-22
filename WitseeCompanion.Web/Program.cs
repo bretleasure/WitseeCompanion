@@ -48,6 +48,7 @@ builder.Services.AddScoped<InitialSetup>();
 builder.Services.AddScoped<WitseeCredentialService>();
 builder.Services.AddScoped<SessionBrowser>();
 builder.Services.AddScoped<BallPhotoStore>();
+builder.Services.AddScoped<ThrowColumnPreferences>();
 builder.Services.AddWitseeCompanion(builder.Configuration);
 
 builder.Services.AddRateLimiter(options =>

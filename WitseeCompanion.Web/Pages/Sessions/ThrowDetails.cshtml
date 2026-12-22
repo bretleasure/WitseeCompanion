@@ -1,0 +1,39 @@
+@page "/Sessions/{id:long:min(1)}/Throws/{throwId:long:min(1)}"
+@model WitseeCompanion.Web.Pages.Sessions.ThrowDetailsModel
+@using WitseeCompanion.Web.Sessions
+@{
+    ViewData["Title"] = Model.Throw is { ThrowNumber: > 0 } item ? $"Throw {item.ThrowNumber}" : "Throw details";
+}
+
+@if (Model.Issue is { } issue)
+{
+    <a class="back-link" asp-page="/Index">All sessions</a>
+    <h1>Throw details</h1>
+    <partial name="_SessionIssue" model="issue" />
+}
+else if (Model.Session is { } session && Model.Throw is { } selectedThrow)
+{
+    <a class="back-link" asp-page="/Sessions/Details" asp-route-id="@session.Id">Back to @session.Name</a>
+    <h1>@(selectedThrow.ThrowNumber > 0 ? $"Throw #{selectedThrow.ThrowNumber}" : $"Throw ID {selectedThrow.Id}")</h1>
+
+    var measurements = ThrowColumns.Available
+        .Select(column => new { Column = column, Value = column.DisplayValue(selectedThrow) })
+        .Where(item => item.Value is not null)
+        .ToList();
+    if (measurements.Count == 0)
+    {
+        <p>No throw measurements are available.</p>
+    }
+    else
+    {
+        <dl class="throw-metrics">
+            @foreach (var metric in measurements)
+            {
+                <div>
+                    <dt>@metric.Column.Heading</dt>
+                    <dd>@metric.Value</dd>
+                </div>
+            }
+        </dl>
+    }
+}

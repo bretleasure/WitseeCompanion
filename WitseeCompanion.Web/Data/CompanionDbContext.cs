@@ -8,6 +8,7 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
 {
     public DbSet<SetupState> SetupStates => Set<SetupState>();
     public DbSet<BallPhoto> BallPhotos => Set<BallPhoto>();
+    public DbSet<ThrowColumnPreference> ThrowColumnPreferences => Set<ThrowColumnPreference>();
     public DbSet<WitseeCredential> WitseeCredentials => Set<WitseeCredential>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -18,6 +19,12 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
         {
             photo.HasKey(item => new { item.UserId, item.IsUserBall, item.BallId });
             photo.HasOne<IdentityUser>().WithMany().HasForeignKey(item => item.UserId);
+        });
+
+        builder.Entity<ThrowColumnPreference>(preference =>
+        {
+            preference.HasKey(item => item.UserId);
+            preference.HasOne<IdentityUser>().WithOne().HasForeignKey<ThrowColumnPreference>(item => item.UserId);
         });
 
         builder.Entity<WitseeCredential>(credential =>
