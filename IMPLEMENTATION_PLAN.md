@@ -55,11 +55,12 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 
 ### 5. Add responsive session cards and verify Witsee capabilities
 
-- [ ] Complete. Commit SHA pending.
+- [x] Complete. Commit `a678a1e4bb589629ca0ee55bc2cf6bab7b2e8d82`.
 - **Depends on** Task 4.
 - **Deliverable** Reuse Task 4's session summaries operation and add a lightweight operation to `WitseeCompanionService` for one session's throws. Show newest sessions as cards with the session name, date, visible throw count, and bowling ball names. Link each card to a simple session summary that Task 6 extends. Use throw metadata when session summaries only have ball IDs. Show all known balls for a multi-ball session and a clear fallback when a ball is unknown.
 - **Ball images** Prefer a ball image exposed by the supported integration if available and suitable for display. Otherwise let users attach a photo to a stable ball ID for their own account. Reuse the photo on later cards for that ball. Validate upload size and image format, keep photos account-scoped, and show a placeholder when there is no photo or stable ball identifier.
 - **Witsee contract check** Inspect official integration documentation or a sanitized response from an authorized test account. Record whether the integration provides ball details or images and supports session or throw deletion. Use documented routes and explicit permissions for writes. [Witsee mobile app](https://www.witsee.com/mobile-app/)
+- **Contract findings** The current client supplies session ball IDs and throw-level ball IDs and names. Witsee documents a ball library and session deletion in its mobile app. Integration endpoints for ball images, session deletion, and throw deletion remain unverified. Companion uses local photo uploads. [Witsee mobile app](https://www.witsee.com/mobile-app/)
 - **Done when** A phone and desktop can show single-ball, multi-ball, and unknown-ball sessions as accessible cards, with and without an image. The card list can render from summaries and enrich visible cards as data arrives. Card rendering makes no visualization requests.
 
 ### 6. Add session details and customizable throw tables
