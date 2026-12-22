@@ -73,7 +73,7 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 
 ### 7. Add baseline averages, progression charts, and session inclusion
 
-- [ ] Complete. Commit SHA pending.
+- [x] Complete. Commit `0bea0367f360440091a56c3a57d202ae2e11d3bd`.
 - **Depends on** Tasks 5 and 6.
 - **Include in baseline** Add an **Include in baseline** toggle on the session page and save the preference in Companion for the current account and session. Calculate inclusion entirely from that local preference, defaulting to included when the user has made no choice. Keep excluded sessions visible in the session cards and available for review.
 - **Home dashboard** Place baseline average cards and progression charts above the session cards. Support every meaningful numeric throw measurement the integration exposes, with a few common metrics visible first and the rest reachable through a metric selector. Exclude visualization samples, identifiers, timestamps, and sample indices from averages. Use a shared metric catalog for names, units, and formatting across both pages.
