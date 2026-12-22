@@ -30,7 +30,7 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 
 ### 2. Add first-run setup and local admin sign-in
 
-- [ ] Complete. Commit SHA pending.
+- [x] Complete. Commit `8ae08cc9b2f6ff4b2c3124be38bc23f1675b381c`.
 - **Depends on** Task 1.
 - **Deliverable** Send first-time visitors to setup. Require the operator's one-time setup secret on submission and use Identity to create the initial admin with a hashed password. Claim a singleton setup record and create the admin and role membership in one database transaction, so concurrent requests can create only one initial admin and a failed attempt can be retried. Disable setup after completion, even if the host secret is still present. With no setup secret on a fresh install, show operator setup instructions and keep account creation closed.
 - **Access rules** Add local sign-in and sign-out. Require authentication by default and an application-owned admin role for admin pages. Expose only the setup and sign-in routes needed for access. Apply antiforgery to state-changing forms, secure production cookies, sign-in and setup throttling, and local-only return URLs. Keep local admin credentials usable independently of Pocket ID.
