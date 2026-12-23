@@ -5,12 +5,10 @@ using WitseeCompanion.Web.Data;
 namespace WitseeCompanion.Web.Archive;
 
 public sealed class ArchiveSyncWorker(
-    IServiceScopeFactory scopes, IConfiguration configuration, ILogger<ArchiveSyncWorker> logger) : BackgroundService
+    IServiceScopeFactory scopes, ILogger<ArchiveSyncWorker> logger) : BackgroundService
 {
     private readonly Channel<byte> _wakeups = Channel.CreateBounded<byte>(1);
     private volatile string? _activeUserId;
-
-    public TimeSpan Interval { get; } = TimeSpan.FromMinutes(Math.Max(0, configuration.GetValue<int?>("Archive:SyncIntervalMinutes") ?? 15));
 
     internal bool IsRunning(string userId) => _activeUserId == userId;
 
@@ -55,8 +53,11 @@ public sealed class ArchiveSyncWorker(
     {
         await using var scope = scopes.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<CompanionDbContext>();
-        var cutoff = DateTime.UtcNow - Interval;
-        var periodic = Interval > TimeSpan.Zero;
+        var schedule = scope.ServiceProvider.GetRequiredService<ArchiveSyncSchedule>();
+        var minutes = await schedule.ReadIntervalMinutesAsync(cancellationToken);
+        var now = DateTime.UtcNow;
+        var cutoff = now.AddTicks(-Math.Min(now.Ticks, TimeSpan.FromMinutes(minutes).Ticks));
+        var periodic = minutes > 0;
         return await database.WitseeCredentials
             .Where(item => item.SyncRequestedAtUtc != null ||
                 periodic && (item.LastSyncAttemptAtUtc == null || item.LastSyncAttemptAtUtc <= cutoff))

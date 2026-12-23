@@ -5,6 +5,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Refit;
 using WitseeCompanion.Api;
+using WitseeCompanion.Web.Archive;
 using WitseeCompanion.Web.Data;
 
 namespace WitseeCompanion.Web.Accounts;
@@ -29,7 +30,8 @@ internal sealed class WitseeTokenSnapshot(string token, string version)
 public sealed class WitseeCredentialService(
     CompanionDbContext database,
     IDataProtectionProvider protection,
-    WitseeCompanionService companionService)
+    WitseeCompanionService companionService,
+    ArchiveSyncSchedule schedule)
 {
     private const string ProtectionPurpose = "WitseeCompanion.Web.WitseeToken.v1";
     private const int SqlitePrimaryKeyConstraint = 1555;
@@ -68,7 +70,7 @@ public sealed class WitseeCredentialService(
     }
 
     public async Task<WitseeCredentialResult> SaveAsync(
-        string userId, string token, bool syncAutomatically, CancellationToken cancellationToken)
+        string userId, string token, CancellationToken cancellationToken)
     {
         var existing = await database.WitseeCredentials.FindAsync([userId], cancellationToken);
         var validation = await ValidateAsync(token, cancellationToken);
@@ -80,6 +82,8 @@ public sealed class WitseeCredentialService(
         try
         {
             var protectedToken = GetProtector(userId).Protect(token);
+            await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+            var syncAutomatically = await schedule.ReadIntervalMinutesAsync(cancellationToken) > 0;
             var updatedAtUtc = DateTime.UtcNow;
 
             if (existing is null)
@@ -113,6 +117,7 @@ public sealed class WitseeCredentialService(
             }
 
             await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return WitseeCredentialResult.Success;
         }
         catch (DbUpdateConcurrencyException)
@@ -124,7 +129,7 @@ public sealed class WitseeCredentialService(
         {
             return WitseeCredentialResult.Changed;
         }
-        catch (Exception ex) when (ex is DbUpdateException or CryptographicException)
+        catch (Exception ex) when (ex is DbUpdateException or CryptographicException or SqliteException)
         {
             return WitseeCredentialResult.StorageUnavailable;
         }

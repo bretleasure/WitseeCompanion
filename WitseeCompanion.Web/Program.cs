@@ -64,6 +64,7 @@ builder.Services.AddScoped<ArchiveStore>();
 builder.Services.AddScoped<ArchiveDeletions>();
 builder.Services.AddScoped<ArchiveImporter>();
 builder.Services.AddScoped<ArchiveSyncRequests>();
+builder.Services.AddScoped<ArchiveSyncSchedule>();
 builder.Services.AddSingleton<ArchiveSyncWorker>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ArchiveSyncWorker>());
 builder.Services.AddScoped<SessionBrowser>();

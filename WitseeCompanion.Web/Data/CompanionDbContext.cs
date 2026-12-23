@@ -7,6 +7,7 @@ namespace WitseeCompanion.Web.Data;
 public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> options) : IdentityDbContext(options)
 {
     public DbSet<ArchiveSource> ArchiveSources => Set<ArchiveSource>();
+    public DbSet<ArchiveSyncSettings> ArchiveSyncSettings => Set<ArchiveSyncSettings>();
     public DbSet<ArchivedSession> ArchivedSessions => Set<ArchivedSession>();
     public DbSet<ArchivedThrow> ArchivedThrows => Set<ArchivedThrow>();
     public DbSet<ArchivedDeletion> ArchivedDeletions => Set<ArchivedDeletion>();
@@ -23,6 +24,7 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
         base.OnModelCreating(builder);
 
         builder.Entity<OidcSettings>().Property(item => item.Id).ValueGeneratedNever();
+        builder.Entity<ArchiveSyncSettings>().Property(item => item.Id).ValueGeneratedNever();
 
         builder.Entity<ArchiveSource>(source =>
         {

@@ -66,7 +66,7 @@ After signing in, open **Settings** and enter your Witsee API token. Companion v
 
 ## Import Witsee history
 
-Saving a Witsee token queues an initial sync. Companion refreshes connected accounts in the background every 15 minutes by default. In **Settings**, use **Sync now** to request an immediate refresh or **Recheck previously imported sessions** to look for edits the session list may omit. Refresh Settings to see the current status and saved counts.
+When automatic sync is enabled, saving a Witsee token queues an initial sync. Companion refreshes connected accounts every 60 minutes by default. Change the interval for all users under **Administration → Archive sync**. Changes apply without a restart. Set the interval to 0 to turn off automatic sync. In **Settings**, use **Sync now** to request an immediate refresh or **Recheck previously imported sessions** to look for edits the session list may omit. Refresh Settings to see the current status and saved counts.
 
 Sessions, throws, calculations, and available visualization data are stored in SQLite. The session pages and baseline read the local archive. Imported history stays available when Witsee is offline, a token is removed, or Witsee stops returning a record.
 
@@ -98,7 +98,7 @@ Provide the following through the service's configuration or environment. Use a 
 | `Oidc__PublicBaseUrl` | Optional public HTTPS origin used when no public base URL has been saved in Administration. |
 | `Oidc__TrustedOrigins__0` | Optional additional trusted provider HTTPS origin. Use successive array indexes for additional origins. |
 | `Oidc__AllowPasswordRecovery` | Defaults to `false`. Set to `true` to temporarily enable username and password sign-in for recovery. |
-| `Archive__SyncIntervalMinutes` | Background sync interval in minutes. Defaults to `15`. Set to `0` to use **Sync now** only. |
+| `Archive__SyncIntervalMinutes` | Fallback polling interval in minutes before an administrator saves an interval in Companion. Defaults to `60`. Use `0` for manual sync. |
 | `Features__ThrowVisualizationPreviews` | Defaults to `false`. Set to `true` to enable the experimental top and side views on throw details. |
 
 ## Database creation and upgrades

@@ -231,6 +231,19 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.ToTable("ArchiveSources");
                 });
 
+            modelBuilder.Entity("WitseeCompanion.Web.Data.ArchiveSyncSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("IntervalMinutes")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ArchiveSyncSettings");
+                });
+
             modelBuilder.Entity("WitseeCompanion.Web.Data.ArchivedDeletion", b =>
                 {
                     b.Property<string>("UserId")

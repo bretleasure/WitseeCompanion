@@ -13,15 +13,7 @@ public sealed class ArchiveSyncRequests(CompanionDbContext database, ArchiveSync
             .SingleOrDefaultAsync(cancellationToken);
     }
 
-    public bool AutomaticSyncEnabled => worker.Interval > TimeSpan.Zero;
-
-    public void NotifyCredentialSaved()
-    {
-        if (AutomaticSyncEnabled)
-        {
-            worker.Wake();
-        }
-    }
+    public void NotifyCredentialSaved() => worker.Wake();
 
     public async Task<bool> QueueAsync(string userId, bool recheck, CancellationToken cancellationToken)
     {

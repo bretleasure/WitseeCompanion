@@ -62,7 +62,7 @@ public sealed class IndexModel(
             return await ShowErrorAsync(userId, "Enter a Witsee API token without spaces.", cancellationToken);
         }
 
-        var result = await credentials.SaveAsync(userId, candidate, syncRequests.AutomaticSyncEnabled, cancellationToken);
+        var result = await credentials.SaveAsync(userId, candidate, cancellationToken);
         if (result == WitseeCredentialResult.Success)
         {
             syncRequests.NotifyCredentialSaved();

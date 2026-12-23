@@ -215,7 +215,7 @@ public sealed partial class LocalAccountTests : IDisposable
     private sealed class AccountApp(
         string dataDirectory,
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? witseeTransport = null,
-        bool? showThrowVisualizationPreviews = null, int syncIntervalMinutes = 0,
+        bool? showThrowVisualizationPreviews = null, int? syncIntervalMinutes = 0,
         Action<IWebHostBuilder>? configure = null)
         : WebApplicationFactory<CompanionDbContext>
     {
@@ -235,7 +235,7 @@ public sealed partial class LocalAccountTests : IDisposable
             var settings = new Dictionary<string, string?>
             {
                 ["Storage:DataDirectory"] = dataDirectory,
-                ["Archive:SyncIntervalMinutes"] = syncIntervalMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                ["Archive:SyncIntervalMinutes"] = syncIntervalMinutes?.ToString(System.Globalization.CultureInfo.InvariantCulture)
             };
             if (showThrowVisualizationPreviews is { } enabled)
             {

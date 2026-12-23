@@ -1,0 +1,36 @@
+@page
+@model WitseeCompanion.Web.Pages.Admin.ArchiveSyncModel
+@{
+    ViewData["Title"] = "Archive sync";
+}
+
+<a class="back-link" asp-page="/Admin/Index">Administration</a>
+<section class="workspace" aria-labelledby="archive-sync-heading">
+    <header class="workspace-heading">
+        <h1 id="archive-sync-heading">Archive sync</h1>
+    </header>
+
+    @if (Model.StatusMessage is { } status)
+    {
+        <p class="workspace-status" role="status">@status</p>
+    }
+    <form method="post">
+        <div asp-validation-summary="ModelOnly" class="form-errors" role="alert"></div>
+        <section class="preference-section" aria-labelledby="archive-polling-heading">
+            <div class="preference-description">
+                <h2 id="archive-polling-heading">Automatic Witsee sync</h2>
+                <p>Applies to every connected account.</p>
+            </div>
+            <div class="preference-form">
+                <div class="form-field">
+                    <label asp-for="IntervalMinutes"></label>
+                    <input asp-for="IntervalMinutes" type="number" min="0" step="1" inputmode="numeric" required
+                           aria-describedby="archive-interval-error archive-interval-help" />
+                    <span asp-validation-for="IntervalMinutes" id="archive-interval-error"></span>
+                    <small id="archive-interval-help">Set to 0 to turn off automatic sync. Users can still select Sync now.</small>
+                </div>
+                <button type="submit">Save polling interval</button>
+            </div>
+        </section>
+    </form>
+</section>
