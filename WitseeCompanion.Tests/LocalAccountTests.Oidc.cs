@@ -234,6 +234,34 @@ public sealed partial class LocalAccountTests
         Assert.Contains("recovery setting.", await recoveredAdmin.GetStringAsync(ProviderPage));
     }
 
+    [Fact]
+    public async Task RejectedPushedAuthorizationShowsAnErrorOnLinkAndSignIn()
+    {
+        using var provider = new TestOidcProvider { RejectPushedAuthorization = true };
+        using (var initial = CreateOidcApp(provider))
+        using (var admin = CreateClient(initial))
+        {
+            await CreateAndSignInAdminAsync(admin);
+            using var saved = await SaveOidcAsync(admin, enabled: true, TestSecret);
+            Assert.Equal(ProviderPage, GetLocalRedirect(saved));
+        }
+
+        using var active = CreateOidcApp(provider);
+        using var administrator = CreateClient(active);
+        using var local = await SignInAsync(administrator, "localAdmin", "/Admin");
+        Assert.Equal("/Admin", GetLocalRedirect(local));
+
+        using var link = await SubmitLinkStartAsync(administrator);
+        Assert.Equal(HttpStatusCode.OK, link.StatusCode);
+        var error = await link.Content.ReadAsStringAsync();
+        Assert.Contains("Check that the callback URL shown in OpenID Connect settings is registered for this client.", error);
+        Assert.DoesNotContain("fixture-provider-error", error);
+
+        using var visitor = CreateClient(active);
+        using var signIn = await StartOidcAsync(visitor);
+        Assert.Equal("/Account/Login?oidcError=True", GetLocalRedirect(signIn), ignoreCase: true);
+    }
+
     private static async Task<HttpResponseMessage> ConfirmLinkAsync(HttpClient client, string confirmationPage)
     {
         var confirmationId = Regex.Match(confirmationPage, "name=\"confirmationId\" value=\"([^\"]+)\"");
@@ -247,7 +275,7 @@ public sealed partial class LocalAccountTests
         return await client.PostAsync(LinkPage + "?handler=Confirm", form);
     }
 
-    private static async Task<string> StartLinkAsync(HttpClient client, TestOidcProvider provider)
+    private static async Task<HttpResponseMessage> SubmitLinkStartAsync(HttpClient client)
     {
         var token = await ReadFormTokenAsync(client, LinkPage);
         using var fields = new FormUrlEncodedContent(new Dictionary<string, string>
@@ -255,7 +283,12 @@ public sealed partial class LocalAccountTests
             ["__RequestVerificationToken"] = token,
             ["password"] = Password
         });
-        using var challenge = await client.PostAsync(LinkPage + "?handler=Start", fields);
+        return await client.PostAsync(LinkPage + "?handler=Start", fields);
+    }
+
+    private static async Task<string> StartLinkAsync(HttpClient client, TestOidcProvider provider)
+    {
+        using var challenge = await SubmitLinkStartAsync(client);
         var callback = PrepareOidcCallback(challenge, provider);
         Assert.Equal("query", QueryHelpers.ParseQuery(challenge.Headers.Location!.Query)["response_mode"].ToString());
         return callback;
@@ -349,6 +382,7 @@ public sealed partial class LocalAccountTests
         private readonly ConcurrentDictionary<string, (string Nonce, string Challenge)> _codes = new();
 
         public bool DiscoveryUnavailable { get; init; }
+        public bool RejectPushedAuthorization { get; init; }
 
         public string Authorize(string nonce, string challenge)
         {
@@ -368,12 +402,20 @@ public sealed partial class LocalAccountTests
                     {
                         issuer = TestIssuer,
                         authorization_endpoint = TestIssuer + "/authorize",
+                        pushed_authorization_request_endpoint = RejectPushedAuthorization ? TestIssuer + "/par" : null,
                         token_endpoint = TestIssuer + "/token",
                         jwks_uri = TestIssuer + "/keys",
                         response_types_supported = new[] { "code" },
                         subject_types_supported = new[] { "public" },
                         id_token_signing_alg_values_supported = new[] { "RS256" }
                     });
+
+                case TestIssuer + "/par":
+                    Assert.True(RejectPushedAuthorization);
+                    Assert.Equal(HttpMethod.Post, request.Method);
+                    var pushedRequest = QueryHelpers.ParseQuery(await request.Content!.ReadAsStringAsync(cancellationToken));
+                    Assert.Equal(Callback, pushedRequest["redirect_uri"].ToString());
+                    return WitseeReply(HttpStatusCode.BadRequest, """{"error":"invalid_request","error_description":"fixture-provider-error"}""");
 
                 case TestIssuer + "/keys":
                     var key = _rsa.ExportParameters(false);

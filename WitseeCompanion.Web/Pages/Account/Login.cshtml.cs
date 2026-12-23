@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using WitseeCompanion.Web.Accounts;
 using WitseeCompanion.Web.Accounts.Oidc;
 
@@ -100,7 +101,7 @@ public sealed class LoginModel(
             await HttpContext.ChallengeAsync(OidcHost.Scheme, properties);
             return new EmptyResult();
         }
-        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException ||
+        catch (Exception exception) when (exception is OpenIdConnectProtocolException or HttpRequestException or InvalidOperationException ||
             exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)
         {
             return RedirectToPage("/Account/Login", new { returnUrl = ReturnUrl, oidcError = true });

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using WitseeCompanion.Web.Accounts;
 using WitseeCompanion.Web.Accounts.Oidc;
 
@@ -83,6 +84,12 @@ public sealed class LinkOpenIdConnectModel(
         {
             await HttpContext.ChallengeAsync(OidcHost.Scheme, attempt);
             return new EmptyResult();
+        }
+        catch (OpenIdConnectProtocolException)
+        {
+            ModelState.AddModelError(string.Empty,
+                "The provider rejected the sign-in request. Check that the callback URL shown in OpenID Connect settings is registered for this client.");
+            return Page();
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException ||
             exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)
