@@ -19,7 +19,7 @@ Usage: bash install-proxmox.sh [options]
 Installs Witsee Companion and the ASP.NET Core runtime inside an existing
 Debian 13 amd64 guest. Run as root in the guest console.
 
-  --address IP         IPv4 address to bind on port 5080 (default: 127.0.0.1)
+  --address IP         IPv4 address to bind on port 5080 (default: 0.0.0.0, all IPv4 interfaces)
   --archive FILE       Use a local copy of this exact release package
   -h, --help           Show this help
 HELP
@@ -35,7 +35,7 @@ valid_ipv4() {
     done
 }
 
-address=127.0.0.1
+address=0.0.0.0
 local_archive=
 while (($#)); do
     case "$1" in
@@ -67,9 +67,7 @@ systemctl show --property=Version --value >/dev/null 2>&1 ||
 [[ $repository =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && $release_tag =~ ^v[A-Za-z0-9._-]+$ &&
    $package_sha256 =~ ^[a-f0-9]{64}$ ]] || die 'Use the installer attached to a Witsee Companion GitHub release.'
 
-if ! valid_ipv4 "$address" || [[ $address == 0.0.0.0 ]]; then
-    die 'Use --address with the IPv4 address of a specific guest interface.'
-fi
+valid_ipv4 "$address" || die 'Use --address with a valid IPv4 address.'
 
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
@@ -92,6 +90,10 @@ fi
 tar --no-same-owner --no-same-permissions -xzf "$scratch/$asset" -C "$scratch"
 bash "$scratch/install-in-guest.sh" "$scratch" "$address" "$release_tag"
 
-printf '\nWitsee Companion is listening at http://%s:5080.\n' "$address"
-printf 'Point your HTTPS reverse proxy or Cloudflare Tunnel at this origin.\n'
+if [[ $address == 0.0.0.0 ]]; then
+    printf '\nWitsee Companion is listening on port 5080 on all IPv4 interfaces.\n'
+    printf 'Use http://<LXC_IP>:5080 as the upstream for your proxy or tunnel.\n'
+else
+    printf '\nWitsee Companion is listening at http://%s:5080.\n' "$address"
+fi
 printf 'Set the public hostname and trusted proxy in /etc/witsee-companion/service.env before opening the setup page via HTTPS.\n'

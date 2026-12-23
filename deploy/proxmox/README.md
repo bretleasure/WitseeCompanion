@@ -12,7 +12,7 @@ curl -fsSL -o "$installer" https://github.com/OWNER/REPOSITORY/releases/latest/d
   && bash "$installer"
 ```
 
-The installer verifies the archive, installs the ASP.NET Core runtime, and enables the Companion service. By default the HTTP origin is `http://127.0.0.1:5080`. If the proxy or tunnel connector runs outside the guest, use `--address LXC_IP` to bind to the guest's private IPv4 address, or change the bind address later in `/etc/witsee-companion/service.env`. Follow [Connect your proxy](#connect-your-proxy) to configure the public HTTPS hostname and open setup.
+The installer verifies the archive, installs the ASP.NET Core runtime, and enables the Companion service. Companion listens on port 5080 on all IPv4 interfaces by default. Use `http://<LXC_IP>:5080` as the origin for a proxy or tunnel connector outside the guest. To listen on a specific interface, pass `--address IP` or edit `ASPNETCORE_URLS` in `/etc/witsee-companion/service.env`. Follow [Connect your proxy](#connect-your-proxy) to configure the public HTTPS hostname and open setup.
 
 ### Publish the installer on GitHub
 
@@ -130,12 +130,12 @@ systemctl status witsee-companion --no-pager
 
 Edit `/etc/witsee-companion/service.env` inside the LXC. Use your browser-facing hostname for `AllowedHosts`, without a scheme or port.
 
-| Where the proxy or connector runs | `ASPNETCORE_URLS` and upstream | `Proxy__KnownProxies__0` |
+| Where the proxy or connector runs | Proxy upstream | `Proxy__KnownProxies__0` |
 | --- | --- | --- |
 | Inside the LXC | `http://127.0.0.1:5080` | `127.0.0.1` |
 | On another machine or guest | `http://192.0.2.30:5080` with your LXC's private IP | The source IP of the proxy or `cloudflared` connector |
 
-For a remote proxy, restrict TCP port 5080 to the proxy or connector at the guest firewall. Restart Companion after editing the environment file with `systemctl restart witsee-companion`. The browser uses the HTTPS address served by your proxy. [ASP.NET Core forwarded headers](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0)
+For a remote proxy, restrict TCP port 5080 to the proxy or connector at the guest firewall. To switch an existing install to the default bind, set `ASPNETCORE_URLS=http://0.0.0.0:5080`. Apply environment changes with `systemctl restart witsee-companion`. The browser uses the HTTPS address served by your proxy. [ASP.NET Core forwarded headers](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0)
 
 ### Existing Nginx
 
