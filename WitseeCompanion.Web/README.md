@@ -29,8 +29,8 @@ Open http://localhost:5152 and choose a username and a password of at least 8 ch
 
 Companion supports one OIDC issuer using discovery, a confidential client, authorization code flow, PKCE, and client-secret POST authentication. The local username and password form stays available.
 
-1. Sign in as the local admin and open **Administration → OpenID Connect settings**. **Public base URL** defaults to the address Companion sees for this request. Set it to the public HTTPS origin, such as `https://companion.example.com`, and save. If a reverse proxy terminates HTTPS and the form shows an internal address, enter the external HTTPS address.
-2. Copy the displayed callback URL into your provider’s client settings. The callback path is `/signin-oidc`.
+1. Sign in as the local admin and open **Administration → OpenID Connect settings**. **Public base URL** defaults to the address Companion sees for this request. Set it to the public HTTPS origin, such as `https://companion.example.com`. If a reverse proxy terminates HTTPS and the form shows an internal address, enter the external HTTPS address.
+2. Copy **Callback URL for your provider** into your provider’s redirect URI settings. The value updates as you edit the public base URL and ends with `/signin-oidc`.
 3. Assign users to the client in your provider. In Companion, enter the exact issuer, client ID, and secret. Enable OpenID Connect and save.
 4. Restart Companion to activate the settings. Standard users can choose **Sign in with OpenID Connect**. The provider’s issuer and subject identify the same local account on subsequent sign-ins.
 

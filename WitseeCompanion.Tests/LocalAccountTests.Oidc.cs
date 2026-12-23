@@ -37,13 +37,20 @@ public sealed partial class LocalAccountTests
             await CreateAndSignInAdminAsync(admin);
             var defaults = await admin.GetStringAsync(ProviderPage);
             Assert.Contains("name=\"Input.PublicBaseUrl\" value=\"https://localhost\"", defaults);
-            Assert.Contains("https://localhost/signin-oidc", defaults);
+            Assert.Contains("id=\"oidc-callback\" value=\"https://localhost/signin-oidc\" readonly", defaults);
+            Assert.Contains("Register this exact URL as the redirect URI", defaults);
+
+            var previewPath = ProviderPage + "?handler=CallbackPreview";
+            var previewUrl = QueryHelpers.AddQueryString(previewPath, "publicBaseUrl", PublicBaseUrl + "/");
+            using var preview = JsonDocument.Parse(await admin.GetStringAsync(previewUrl));
+            Assert.Equal(Callback, preview.RootElement.GetProperty("callbackUrl").GetString());
 
             using var insecure = await SaveOidcAsync(admin, enabled: true, TestSecret, "http://localhost:5152");
             Assert.Equal(HttpStatusCode.OK, insecure.StatusCode);
             var validation = await insecure.Content.ReadAsStringAsync();
             Assert.Contains("class=\"field-validation-error\" data-valmsg-for=\"Input.PublicBaseUrl\"", validation);
             Assert.Contains("OpenID Connect needs an HTTPS base URL.", validation);
+            Assert.Contains("id=\"oidc-callback\" value=\"\" readonly", validation);
 
             using var saved = await SaveOidcAsync(admin, enabled: true, TestSecret);
             Assert.Equal(ProviderPage, GetLocalRedirect(saved));

@@ -10,6 +10,8 @@ namespace WitseeCompanion.Web.Pages.Admin;
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime runtime, OidcHost host) : PageModel
 {
+    private const int PublicBaseUrlMaxLength = 512;
+
     [BindProperty]
     public ProviderInput Input { get; set; } = new();
 
@@ -17,8 +19,7 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
     public string? StatusMessage { get; set; }
 
     public OidcSettingsView Saved { get; private set; } = new(false, null, null, null, false, null);
-    public string? CallbackUrl => OidcHost.BuildCallbackUrl(
-        string.IsNullOrWhiteSpace(Input.PublicBaseUrl) ? host.ConfiguredPublicBaseUrl : Input.PublicBaseUrl.Trim());
+    public string? CallbackUrl => GetCallbackUrl(Input.PublicBaseUrl);
     public bool IsActive => Saved.Enabled && Saved.Revision is not null && Saved.Revision == runtime.ActiveRevision;
     public bool RestartPending => Saved.Revision != runtime.ActiveRevision && (Saved.Enabled || runtime.ActiveRevision is not null);
 
@@ -34,6 +35,9 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
                 $"{Request.Scheme}://{Request.Host.ToUriComponent()}"
         };
     }
+
+    public JsonResult OnGetCallbackPreview(string? publicBaseUrl) =>
+        new(new { callbackUrl = GetCallbackUrl(publicBaseUrl) });
 
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
@@ -61,6 +65,17 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
         return Page();
     }
 
+    private string? GetCallbackUrl(string? publicBaseUrl)
+    {
+        if (publicBaseUrl is { Length: > PublicBaseUrlMaxLength })
+        {
+            return null;
+        }
+
+        return OidcHost.BuildCallbackUrl(
+            string.IsNullOrWhiteSpace(publicBaseUrl) ? host.ConfiguredPublicBaseUrl : publicBaseUrl.Trim());
+    }
+
     public sealed class ProviderInput
     {
         public bool Enabled { get; set; }
@@ -72,7 +87,7 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
         [Display(Name = "Client ID")]
         public string? ClientId { get; set; }
 
-        [StringLength(512)]
+        [StringLength(PublicBaseUrlMaxLength)]
         [Display(Name = "Public base URL")]
         public string? PublicBaseUrl { get; set; }
 

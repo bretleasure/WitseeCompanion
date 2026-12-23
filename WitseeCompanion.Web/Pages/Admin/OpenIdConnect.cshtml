@@ -31,15 +31,16 @@
             <input asp-for="Input.PublicBaseUrl" type="url" autocomplete="off"
                    aria-describedby="oidc-public-url-error oidc-public-url-help" />
             <span asp-validation-for="Input.PublicBaseUrl" id="oidc-public-url-error"></span>
-            <small id="oidc-public-url-help">Use the public HTTPS address without a path. Save to update the callback URL.</small>
+            <small id="oidc-public-url-help">Use the public HTTPS address without a path.</small>
         </div>
-        @if (Model.CallbackUrl is { } callback)
-        {
-            <div class="form-field">
-                <label for="oidc-callback">Callback URL</label>
-                <input id="oidc-callback" value="@callback" readonly />
-            </div>
-        }
+        <div class="form-field">
+            <label for="oidc-callback">Callback URL for your provider</label>
+            <input id="oidc-callback" value="@(Model.CallbackUrl ?? "")" readonly
+                   placeholder="Enter a public HTTPS base URL"
+                   data-preview-url="@Url.Page("/Admin/OpenIdConnect", "CallbackPreview")"
+                   aria-describedby="oidc-callback-help" />
+            <small id="oidc-callback-help">Register this exact URL as the redirect URI in your OpenID Connect provider.</small>
+        </div>
         <div class="form-field">
             <label asp-for="Input.Issuer"></label>
             <input asp-for="Input.Issuer" type="url" autocomplete="off" aria-describedby="oidc-issuer-error" />
@@ -62,3 +63,4 @@
         <button type="submit">Save OpenID Connect settings</button>
     </form>
 </section>
+<script src="~/js/oidc-callback.js" asp-append-version="true" defer></script>
