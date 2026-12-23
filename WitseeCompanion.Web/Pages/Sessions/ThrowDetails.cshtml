@@ -2,7 +2,7 @@
 @model WitseeCompanion.Web.Pages.Sessions.ThrowDetailsModel
 @using WitseeCompanion.Web.Sessions
 @{
-    ViewData["Title"] = Model.Throw is { ThrowNumber: > 0 } item ? $"Throw {item.ThrowNumber}" : "Throw details";
+    ViewData["Title"] = Model.Details?.Summary is { ThrowNumber: > 0 } item ? $"Throw {item.ThrowNumber}" : "Throw details";
 }
 
 @if (Model.Issue is { } issue)
@@ -11,29 +11,60 @@
     <h1>Throw details</h1>
     <partial name="_SessionIssue" model="issue" />
 }
-else if (Model.Session is { } session && Model.Throw is { } selectedThrow)
+else if (Model.Details is { } details)
 {
+    var session = details.Session;
+    var summary = details.Summary;
+    var calculation = details.Calculation ?? summary;
+    var ball = new[] { calculation.UserBallName, summary.UserBallName }.FirstOrDefault(name => !string.IsNullOrWhiteSpace(name))
+        ?? ThrowColumns.Ball.DisplayValue(calculation, Model.Units) ?? ThrowColumns.Ball.DisplayValue(summary, Model.Units);
     <a class="back-link" asp-page="/Sessions/Details" asp-route-id="@session.Id">Back to @session.Name</a>
-    <h1>@(selectedThrow.ThrowNumber > 0 ? $"Throw #{selectedThrow.ThrowNumber}" : $"Throw ID {selectedThrow.Id}")</h1>
+    <header class="throw-detail-heading">
+        <h1>@(summary.ThrowNumber > 0 ? $"Throw #{summary.ThrowNumber}" : $"Throw ID {summary.Id}")</h1>
+        <p>@(string.IsNullOrWhiteSpace(ball) ? "Ball unavailable" : ball)</p>
+    </header>
 
-    var measurements = ThrowColumns.Available
-        .Select(column => new { Column = column, Value = column.DisplayValue(selectedThrow, Model.Units) })
-        .Where(item => item.Value is not null)
-        .ToList();
-    if (measurements.Count == 0)
+    @if (Model.Trajectory is { } trajectory)
     {
-        <p>No throw measurements are available.</p>
+        <partial name="_ThrowTrajectory" model="trajectory" />
     }
     else
     {
-        <dl class="throw-metrics">
-            @foreach (var metric in measurements)
-            {
-                <div>
-                    <dt>@metric.Column.Heading(Model.Units)</dt>
-                    <dd>@metric.Value</dd>
-                </div>
-            }
-        </dl>
+        <section class="throw-trajectories">
+            <h2>Ball path</h2>
+            <p>There are too few usable position samples to draw the top and side views.</p>
+        </section>
     }
+
+    var measurements = ThrowColumns.Available
+        .Where(column => column.Measure is not null)
+        .Select(column => new
+        {
+            Column = column,
+            Value = column.DisplayValue(calculation, Model.Units) ?? column.DisplayValue(summary, Model.Units)
+        })
+        .Where(item => item.Value is not null)
+        .GroupBy(item => item.Column.Group)
+        .ToList();
+
+    <section class="throw-measurements" aria-labelledby="throw-measurements-heading">
+        <h2 id="throw-measurements-heading">Measurements</h2>
+        @if (measurements.Count == 0)
+        {
+            <p>No throw measurements are available.</p>
+        }
+        @foreach (var group in measurements)
+        {
+            <h3>@group.Key</h3>
+            <dl class="throw-metrics">
+                @foreach (var metric in group)
+                {
+                    <div>
+                        <dt>@metric.Column.Heading(Model.Units)</dt>
+                        <dd>@metric.Value</dd>
+                    </div>
+                }
+            </dl>
+        }
+    </section>
 }

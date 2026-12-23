@@ -43,6 +43,18 @@ public class WitseeCompanionService(WitseeService witseeService)
 		return witseeService.GetThrowsBySession(sessionId, accessToken, cancellationToken);
 	}
 
+	public Task<CalculationDto> GetThrowCalculation(
+		long throwId, string accessToken, CancellationToken cancellationToken = default)
+	{
+		return witseeService.GetCalculationByThrowId(throwId, accessToken, cancellationToken);
+	}
+
+	public Task<VisualizationDto> GetThrowVisualization(
+		long throwId, string accessToken, CancellationToken cancellationToken = default)
+	{
+		return witseeService.GetVisualizationByThrowId(throwId, accessToken, cancellationToken);
+	}
+
 	public async Task<List<Session>> GetSessions(string accessToken, CancellationToken cancellationToken = default)
 	{
 		var sessionDtos = await GetSessionSummaries(accessToken, cancellationToken);
@@ -64,7 +76,7 @@ public class WitseeCompanionService(WitseeService witseeService)
 
 		foreach (var item in throws)
 		{
-			item.Visualization = await witseeService.GetVisualizationByThrowId(item.Id, accessToken, cancellationToken);
+			item.Visualization = await GetThrowVisualization(item.Id, accessToken, cancellationToken);
 		}
 
 		return throws;

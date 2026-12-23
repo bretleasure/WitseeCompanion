@@ -13,7 +13,7 @@ public readonly record struct BallKey(bool IsUserBall, long Id)
         _ => null
     };
 
-    internal static BallKey? FromThrow(ThrowDto item)
+    internal static BallKey? FromThrow(CalculationDto item)
     {
         if (item.UserBallId is > 0)
         {

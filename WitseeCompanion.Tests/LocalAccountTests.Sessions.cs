@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
+using WitseeCompanion.Web.Sessions;
 using Xunit;
 
 namespace WitseeCompanion.Tests;
@@ -62,8 +63,29 @@ public sealed partial class LocalAccountTests
         Assert.Contains("250", throwPage);
         Assert.Contains("Axis rotation", throwPage);
         Assert.DoesNotContain("Axis tilt", throwPage);
+        Assert.Contains("<h3>Approach and swing</h3>", throwPage);
+        Assert.Contains("<h3>Top view</h3>", throwPage);
+        Assert.Contains("Height relative to lane contact (ft)", throwPage);
+        var chartData = Regex.Match(throwPage, "data-trajectory=\"([^\"]+)\"").Groups[1].Value;
+        var points = JsonSerializer.Deserialize<TrajectoryPoint[]>(WebUtility.HtmlDecode(chartData), JsonSerializerOptions.Web)!;
+        Assert.Equal(7, points.Length);
+        Assert.Equal(0.18 / 0.3048, points[0].Height, precision: 4);
+        Assert.Equal(4.2 / 0.3048, points[^1].DownLane, precision: 4);
+        Assert.Equal(0.45 / 0.3048, points[^1].Lateral, precision: 4);
+        Assert.Equal(0, points[^1].Height, precision: 4);
+
+        var missingVisualization = await admin.GetStringAsync("/Sessions/101/Throws/2");
+        Assert.Contains("Spare Ball", missingVisualization);
+        Assert.Contains("too few usable position samples", missingVisualization);
+        Assert.DoesNotContain("Top view", missingVisualization);
+
+        var unscaled = await admin.GetStringAsync("/Sessions/101/Throws/3");
+        Assert.Contains("raw position units", unscaled);
+        Assert.Contains("Height relative to starting point", unscaled);
+
         using var otherSessionThrow = await admin.GetAsync("/Sessions/101/Throws/4");
         Assert.Equal(HttpStatusCode.NotFound, otherSessionThrow.StatusCode);
+        Assert.DoesNotContain(requests, path => path.Contains("/integrations/v1/throws/4", StringComparison.Ordinal));
 
         using var missing = await admin.GetAsync("/Sessions/999");
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
@@ -91,6 +113,10 @@ public sealed partial class LocalAccountTests
 
                 case sessionPath:
                     return Task.FromResult(WitseeReply(HttpStatusCode.OK, summary));
+
+                case "/api/integrations/v1/throws/12":
+                case "/api/integrations/v1/throws/12/visualisation":
+                    return Task.FromResult(WitseeReply(HttpStatusCode.NotFound));
 
                 case sessionPath + "/throws":
                     var secondPage = uri.Query.Length > 0;
@@ -255,6 +281,7 @@ public sealed partial class LocalAccountTests
             Assert.Contains("<td>30.24</td>", metric);
             var metricThrow = await admin.GetStringAsync("/Sessions/101/Throws/1");
             Assert.Contains("<dt>Loft (m)</dt>", metricThrow);
+        Assert.Contains("Height relative to lane contact (m)", metricThrow);
             Assert.Contains("<dd>1.25</dd>", metricThrow);
             Assert.Contains("<dt>PAP right (mm)</dt>", metricThrow);
 
@@ -366,7 +393,31 @@ public sealed partial class LocalAccountTests
             "/api/integrations/v1/bowling-sessions/103/throws" => WitseeReply(HttpStatusCode.OK, """
                 {"items":[{"id":5,"bowlingSessionId":103}]}
                 """),
-            "/api/integrations/v1/bowling-sessions/999" => WitseeReply(HttpStatusCode.NotFound),
+            "/api/integrations/v1/throws/1" => WitseeReply(HttpStatusCode.OK, """
+                {"id":1,"bowlingSessionId":101,"throwNumber":1,"releasePoint":0,"firstTouchDown":2,"impactPoint":7,
+                 "releaseRpm":250,"loft":1.25,"swingHeight":0.95}
+                """),
+            "/api/integrations/v1/throws/1/visualisation" => WitseeReply(HttpStatusCode.OK, """
+                {"id":111,"bowlingSessionId":101,"calculationsOutputId":1,"throwNumber":1,"values":[
+                    {"positionX":0,"positionY":0.18,"positionZ":0},
+                    {"positionX":0.01,"positionY":0.1,"positionZ":0.6},
+                    {"positionX":0.02,"positionY":0,"positionZ":1.25},
+                    {"positionX":0.04,"positionY":0.01,"positionZ":1.8},
+                    {"positionX":0.08,"positionZ":2},
+                    {"positionX":0.13,"positionY":0,"positionZ":2.6},
+                    {"positionX":0.25,"positionY":0,"positionZ":3.2},
+                    {"positionX":0.45,"positionY":0,"positionZ":4.2}
+                ]}
+                """),
+            "/api/integrations/v1/throws/3/visualisation" => WitseeReply(HttpStatusCode.OK, """
+                {"id":113,"bowlingSessionId":101,"calculationsOutputId":3,"values":[
+                    {"positionX":0,"positionY":0,"positionZ":0},
+                    {"positionX":1,"positionY":2,"positionZ":3}
+                ]}
+                """),
+            "/api/integrations/v1/throws/2" or "/api/integrations/v1/throws/2/visualisation" or
+                "/api/integrations/v1/throws/3" or
+                "/api/integrations/v1/bowling-sessions/999" => WitseeReply(HttpStatusCode.NotFound),
             _ => throw new InvalidOperationException($"Unexpected Witsee session-card request {request.RequestUri?.AbsolutePath}.")
         };
     }

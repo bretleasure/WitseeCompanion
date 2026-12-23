@@ -1,0 +1,40 @@
+@model WitseeCompanion.Web.Sessions.ThrowTrajectory
+@using System.Text.Json
+@{
+    var points = JsonSerializer.Serialize(Model.Points, JsonSerializerOptions.Web);
+    var downLane = Model.Points.Max(point => point.DownLane) - Model.Points.Min(point => point.DownLane);
+    var lateral = Model.Points.Max(point => point.Lateral) - Model.Points.Min(point => point.Lateral);
+    var peak = Model.Points.Max(point => point.Height);
+    var axisUnit = Model.Unit.Symbol is { } symbol ? $" ({symbol})" : "";
+    var heightReference = Model.HasLaneReference ? "lane contact" : "starting point";
+}
+<section class="throw-trajectories" aria-labelledby="throw-trajectory-heading"
+         data-trajectory="@points">
+    <h2 id="throw-trajectory-heading">Estimated ball path</h2>
+    <p>@(Model.StartsAtRelease ? "Positions from release toward the pins." : "Positions from the first recorded point toward the pins.")</p>
+    @if (Model.Unit.Symbol is null)
+    {
+        <p>The charts use Witsee’s raw position units because the distance scale could not be determined.</p>
+    }
+    <div class="trajectory-grid">
+        <figure class="trajectory-panel">
+            <h3>Top view</h3>
+            <div class="trajectory-axis">Lateral displacement@(axisUnit)</div>
+            <canvas class="trajectory-chart" data-trajectory-axis="lateral" aria-hidden="true"></canvas>
+            <div class="trajectory-axis trajectory-x-axis">Down-lane distance@(axisUnit) →</div>
+            <figcaption>
+                Down-lane travel @Model.FormatDistance(downLane) · Lateral span @Model.FormatDistance(lateral)
+            </figcaption>
+        </figure>
+        <figure class="trajectory-panel">
+            <h3>Side view</h3>
+            <div class="trajectory-axis">Height relative to @(heightReference)@(axisUnit)</div>
+            <canvas class="trajectory-chart" data-trajectory-axis="height" aria-hidden="true"></canvas>
+            <div class="trajectory-axis trajectory-x-axis">Down-lane distance@(axisUnit) →</div>
+            <figcaption>
+                Peak height above @heightReference @Model.FormatDistance(peak)
+            </figcaption>
+        </figure>
+    </div>
+</section>
+<script src="~/js/throw-trajectory.js" asp-append-version="true" defer></script>

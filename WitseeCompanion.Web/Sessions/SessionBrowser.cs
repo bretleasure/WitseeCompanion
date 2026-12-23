@@ -35,21 +35,64 @@ public sealed class SessionBrowser(
 
     public Task<SessionReadResult<SessionOverview>> FindAsync(string userId, long sessionId, CancellationToken cancellationToken)
     {
-        return ReadAsync<SessionOverview>(userId, async credential =>
+        return ReadAsync(userId, credential => LoadSessionAsync(userId, sessionId, credential, cancellationToken), cancellationToken);
+    }
+
+    public Task<SessionReadResult<ThrowOverview>> FindThrowAsync(
+        string userId, long sessionId, long throwId, CancellationToken cancellationToken)
+    {
+        return ReadAsync<ThrowOverview>(userId, async credential =>
         {
-            var session = await companionService.GetSessionSummary(sessionId, credential.Token, cancellationToken);
-            if (session?.Id != sessionId)
+            var overview = await LoadSessionAsync(userId, sessionId, credential, cancellationToken);
+            if (overview is null)
             {
                 return null;
             }
 
-            var throws = await throwsReader.ReadAsync(userId, credential, sessionId, companionService, cancellationToken);
-            return new SessionOverview(SessionSummary.FromWitsee(session), SessionBall.FromWitsee(session, throws.Items))
+            var item = overview.Throws.FirstOrDefault(item => item.Id == throwId);
+            if (item is null)
             {
-                Throws = throws.Items,
-                Partial = throws.Partial || session.ThrowsCount > throws.Items.Count
-            };
+                return overview.Partial
+                    ? throw new InvalidDataException("Witsee did not provide the complete throw list for this session.")
+                    : null;
+            }
+
+            var calculationRequest = ReadWitseeAsync<CalculationDto>(async () =>
+            {
+                var result = await companionService.GetThrowCalculation(throwId, credential.Token, cancellationToken);
+                return result?.Id == throwId && BelongsToSession(result.BowlingSessionId, sessionId) ? result : null;
+            }, cancellationToken);
+            var visualizationRequest = ReadWitseeAsync<VisualizationDto>(async () =>
+            {
+                var result = await companionService.GetThrowVisualization(throwId, credential.Token, cancellationToken);
+                return result is not null &&
+                    BelongsToSession(result.BowlingSessionId, sessionId) &&
+                    (result.CalculationsOutputId is null or 0 || result.CalculationsOutputId == throwId) &&
+                    (result.ThrowNumber == 0 || item.ThrowNumber == 0 || result.ThrowNumber == item.ThrowNumber)
+                    ? result
+                    : null;
+            }, cancellationToken);
+
+            await Task.WhenAll(calculationRequest, visualizationRequest);
+            return new ThrowOverview(overview.Summary, item, (await calculationRequest).Value, (await visualizationRequest).Value);
         }, cancellationToken);
+    }
+
+    private async Task<SessionOverview?> LoadSessionAsync(
+        string userId, long sessionId, WitseeTokenSnapshot credential, CancellationToken cancellationToken)
+    {
+        var session = await companionService.GetSessionSummary(sessionId, credential.Token, cancellationToken);
+        if (session?.Id != sessionId)
+        {
+            return null;
+        }
+
+        var throws = await throwsReader.ReadAsync(userId, credential, sessionId, companionService, cancellationToken);
+        return new SessionOverview(SessionSummary.FromWitsee(session), SessionBall.FromWitsee(session, throws.Items))
+        {
+            Throws = throws.Items,
+            Partial = throws.Partial || session.ThrowsCount > throws.Items.Count
+        };
     }
 
     public Task<SessionReadResult<BaselineDashboard>> ReadBaselineAsync(string userId, CancellationToken cancellationToken)
@@ -95,6 +138,9 @@ public sealed class SessionBrowser(
             return BaselineDashboard.ForHistory(available, included.Count, partial);
         }, cancellationToken);
     }
+
+    private static bool BelongsToSession(long reportedSessionId, long sessionId) =>
+        reportedSessionId == 0 || reportedSessionId == sessionId;
 
     private async Task<SessionReadResult<T>> ReadAsync<T>(
         string userId, Func<WitseeTokenSnapshot, Task<T?>> read, CancellationToken cancellationToken) where T : class
@@ -166,6 +212,9 @@ public sealed record SessionSummary(long Id, string Name, DateTimeOffset? Date, 
         session.CreatedAt ?? session.EndedAt,
         session.ThrowsCount);
 }
+
+public sealed record ThrowOverview(
+    SessionSummary Session, ThrowDto Summary, CalculationDto? Calculation, VisualizationDto? Visualization);
 
 public sealed record SessionListOverview(IReadOnlyList<SessionSummary> Sessions, bool Partial);
 

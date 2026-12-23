@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 
 namespace WitseeCompanion.Models;
 
@@ -46,14 +46,35 @@ public class VisualizationDto
 
 public class VisualizationData
 {
-    [JsonProperty("positionX")]
-    public double PositionX { get; set; }
+    [JsonProperty("positionX", NullValueHandling = NullValueHandling.Ignore)]
+    public double PositionX
+    {
+        get => ReportedPositionX.GetValueOrDefault();
+        set => ReportedPositionX = value;
+    }
 
-    [JsonProperty("positionY")]
-    public double PositionY { get; set; }
+    [JsonIgnore]
+    public double? ReportedPositionX { get; private set; }
 
-    [JsonProperty("positionZ")]
-    public double PositionZ { get; set; }
+    [JsonProperty("positionY", NullValueHandling = NullValueHandling.Ignore)]
+    public double PositionY
+    {
+        get => ReportedPositionY.GetValueOrDefault();
+        set => ReportedPositionY = value;
+    }
+
+    [JsonIgnore]
+    public double? ReportedPositionY { get; private set; }
+
+    [JsonProperty("positionZ", NullValueHandling = NullValueHandling.Ignore)]
+    public double PositionZ
+    {
+        get => ReportedPositionZ.GetValueOrDefault();
+        set => ReportedPositionZ = value;
+    }
+
+    [JsonIgnore]
+    public double? ReportedPositionZ { get; private set; }
 
     [JsonProperty("gyroLaneX")]
     public double GyroLaneX { get; set; }
