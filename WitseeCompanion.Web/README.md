@@ -39,6 +39,7 @@ Provide the following through the service's configuration or environment. Use a 
 | `Storage__DataDirectory` | Absolute path outside the web root. The service writes `witsee-companion.db` and the `keys` folder here. |
 | `Storage__KeyProtectionCertificatePath` | Absolute path to a PKCS#12 certificate file outside the web root. The certificate must include its RSA private key and be readable by the service account. |
 | `Storage__KeyProtectionCertificatePassword` | Certificate password, when required. Supply it through the host's secret configuration. |
+| `Features__ThrowVisualizationPreviews` | Defaults to `false`. Set to `true` to enable the experimental top and side views on throw details. |
 
 ## Database creation and upgrades
 

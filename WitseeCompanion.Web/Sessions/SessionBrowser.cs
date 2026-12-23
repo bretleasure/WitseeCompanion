@@ -39,7 +39,7 @@ public sealed class SessionBrowser(
     }
 
     public Task<SessionReadResult<ThrowOverview>> FindThrowAsync(
-        string userId, long sessionId, long throwId, CancellationToken cancellationToken)
+        string userId, long sessionId, long throwId, bool includeVisualization, CancellationToken cancellationToken)
     {
         return ReadAsync<ThrowOverview>(userId, async credential =>
         {
@@ -62,6 +62,11 @@ public sealed class SessionBrowser(
                 var result = await companionService.GetThrowCalculation(throwId, credential.Token, cancellationToken);
                 return result?.Id == throwId && BelongsToSession(result.BowlingSessionId, sessionId) ? result : null;
             }, cancellationToken);
+            if (!includeVisualization)
+            {
+                return new ThrowOverview(overview.Summary, item, (await calculationRequest).Value, null);
+            }
+
             var visualizationRequest = ReadWitseeAsync<VisualizationDto>(async () =>
             {
                 var result = await companionService.GetThrowVisualization(throwId, credential.Token, cancellationToken);

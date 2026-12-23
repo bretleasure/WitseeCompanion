@@ -8,10 +8,12 @@ namespace WitseeCompanion.Web.Pages.Sessions;
 
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class ThrowDetailsModel(
-    SessionBrowser sessions, MeasurementPreferences measurements, UserManager<IdentityUser> users) : PageModel
+    SessionBrowser sessions, MeasurementPreferences measurements, UserManager<IdentityUser> users,
+    IConfiguration configuration) : PageModel
 {
     public UnitSystem Units { get; private set; }
     public ThrowOverview? Details { get; private set; }
+    public bool ShowVisualizationPreviews { get; private set; }
     public ThrowTrajectory? Trajectory { get; private set; }
     public SessionReadIssue? Issue { get; private set; }
 
@@ -22,7 +24,8 @@ public sealed class ThrowDetailsModel(
             return Unauthorized();
         }
 
-        var result = await sessions.FindThrowAsync(userId, id, throwId, cancellationToken);
+        ShowVisualizationPreviews = configuration.GetValue<bool?>("Features:ThrowVisualizationPreviews") == true;
+        var result = await sessions.FindThrowAsync(userId, id, throwId, ShowVisualizationPreviews, cancellationToken);
         Issue = result.Issue;
         Details = result.Value;
         if (Details is null)
@@ -31,7 +34,11 @@ public sealed class ThrowDetailsModel(
         }
 
         Units = await measurements.ReadAsync(userId, cancellationToken);
-        Trajectory = ThrowTrajectory.Create(Details, Units);
+        if (ShowVisualizationPreviews)
+        {
+            Trajectory = ThrowTrajectory.Create(Details, Units);
+        }
+
         return Page();
     }
 }

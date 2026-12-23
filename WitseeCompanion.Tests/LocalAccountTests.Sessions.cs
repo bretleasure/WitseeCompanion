@@ -23,7 +23,7 @@ public sealed partial class LocalAccountTests
         {
             requests.Enqueue(request.RequestUri!.AbsolutePath);
             return Task.FromResult(SessionFixtureReply(request));
-        });
+        }, showThrowVisualizationPreviews: true);
         using var admin = CreateClient(app);
         await CreateAndSignInAdminAsync(admin);
         using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
@@ -100,6 +100,30 @@ public sealed partial class LocalAccountTests
 
         using var missing = await admin.GetAsync("/Sessions/999");
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    [Fact]
+    public async Task ThrowDetailsSkipVisualizationPreviewsByDefault()
+    {
+        var requests = new ConcurrentQueue<string>();
+        using var app = new AccountApp(_storage.FullName, (request, _) =>
+        {
+            requests.Enqueue(request.RequestUri!.AbsolutePath);
+            return Task.FromResult(SessionFixtureReply(request));
+        });
+        using var admin = CreateClient(app);
+        await CreateAndSignInAdminAsync(admin);
+        using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
+        Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+
+        var details = await admin.GetStringAsync("/Sessions/101/Throws/1");
+        Assert.Contains("<h2 id=\"throw-measurements-heading\">Measurements</h2>", details);
+        Assert.Contains("<dt>Swing height</dt>", details);
+        Assert.Contains("/api/integrations/v1/throws/1", requests);
+        Assert.DoesNotContain("/api/integrations/v1/throws/1/visualisation", requests);
+        Assert.DoesNotContain("data-trajectory", details);
+        Assert.DoesNotContain("throw-trajectory.js", details);
+        Assert.DoesNotContain("Ball path", details);
     }
 
     [Theory]
@@ -292,7 +316,6 @@ public sealed partial class LocalAccountTests
             Assert.Contains("<td>30.24</td>", metric);
             var metricThrow = await admin.GetStringAsync("/Sessions/101/Throws/1");
             Assert.Contains("<dt>Loft (m)</dt>", metricThrow);
-        Assert.Contains("Height relative to lane contact (m)", metricThrow);
             Assert.Contains("<dd>1.25</dd>", metricThrow);
             Assert.Contains("<dt>PAP right (mm)</dt>", metricThrow);
 

@@ -24,16 +24,19 @@ else if (Model.Details is { } details)
         <p>@(string.IsNullOrWhiteSpace(ball) ? "Ball unavailable" : ball)</p>
     </header>
 
-    @if (Model.Trajectory is { } trajectory)
+    @if (Model.ShowVisualizationPreviews)
     {
-        <partial name="_ThrowTrajectory" model="trajectory" />
-    }
-    else
-    {
-        <section class="throw-trajectories">
-            <h2>Ball path</h2>
-            <p>There are too few usable position samples to draw the top and side views.</p>
-        </section>
+        if (Model.Trajectory is { } trajectory)
+        {
+            <partial name="_ThrowTrajectory" model="trajectory" />
+        }
+        else
+        {
+            <section class="throw-trajectories">
+                <h2>Ball path</h2>
+                <p>There are too few usable position samples to draw the top and side views.</p>
+            </section>
+        }
     }
 
     var measurements = ThrowColumns.Available

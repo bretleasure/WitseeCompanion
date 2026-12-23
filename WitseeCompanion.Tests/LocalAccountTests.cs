@@ -214,7 +214,8 @@ public sealed partial class LocalAccountTests : IDisposable
 
     private sealed class AccountApp(
         string dataDirectory,
-        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? witseeTransport = null)
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? witseeTransport = null,
+        bool? showThrowVisualizationPreviews = null)
         : WebApplicationFactory<CompanionDbContext>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -228,11 +229,13 @@ public sealed partial class LocalAccountTests : IDisposable
 
         protected override IHost CreateHost(IHostBuilder builder)
         {
-            builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    ["Storage:DataDirectory"] = dataDirectory
-                }));
+            var settings = new Dictionary<string, string?> { ["Storage:DataDirectory"] = dataDirectory };
+            if (showThrowVisualizationPreviews is { } enabled)
+            {
+                settings["Features:ThrowVisualizationPreviews"] = enabled.ToString();
+            }
+
+            builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(settings));
             return base.CreateHost(builder);
         }
     }
