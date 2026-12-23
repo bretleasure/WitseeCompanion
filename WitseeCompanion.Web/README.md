@@ -20,9 +20,9 @@ After signing in, open **Settings** and enter your Witsee API token. Companion v
 
 ## Import Witsee history
 
-Open **Settings** and select **Import history now** to store accessible sessions, throws, calculations, and available visualization data in SQLite. Later imports add new records and retry incomplete ones. Select **Recheck previously imported sessions** to check for edits the session list may omit.
+Saving a Witsee token queues an initial sync. Companion refreshes connected accounts in the background every 15 minutes by default. In **Settings**, use **Sync now** to request an immediate refresh or **Recheck previously imported sessions** to look for edits the session list may omit. Refresh Settings to see the current status and saved counts.
 
-Imported history stays in the archive when a token is removed or a record disappears from Witsee. Settings shows the saved counts and import status. The session pages continue to read live data until the archive-backed views are implemented.
+Sessions, throws, calculations, and available visualization data are stored in SQLite. The session pages and baseline read the local archive. Imported history stays available when Witsee is offline, a token is removed, or Witsee stops returning a record.
 
 ## Browse sessions and add a ball photo
 
@@ -34,7 +34,7 @@ The current integration client reads session ball IDs and throw-level ball IDs a
 
 The home baseline gives each included session equal weight. Open a session and use **Include in baseline** to change whether it counts toward your home averages. Each session still shows its own averages and throw-by-throw progression. Use **Progression metric** to switch charts, or expand the values table for the individual data points.
 
-If Witsee returns a partial page or a session’s throws cannot be loaded, Companion marks the baseline as partial and uses the available measurements.
+If a session was only partially imported, its averages use the measurements Companion has saved.
 
 ## Configure a self-hosted instance
 
@@ -45,6 +45,7 @@ Provide the following through the service's configuration or environment. Use a 
 | `Storage__DataDirectory` | Absolute path outside the web root. The service writes `witsee-companion.db` and the `keys` folder here. |
 | `Storage__KeyProtectionCertificatePath` | Absolute path to a PKCS#12 certificate file outside the web root. The certificate must include its RSA private key and be readable by the service account. |
 | `Storage__KeyProtectionCertificatePassword` | Certificate password, when required. Supply it through the host's secret configuration. |
+| `Archive__SyncIntervalMinutes` | Background sync interval in minutes. Defaults to `15`. Set to `0` to use **Sync now** only. |
 | `Features__ThrowVisualizationPreviews` | Defaults to `false`. Set to `true` to enable the experimental top and side views on throw details. |
 
 ## Database creation and upgrades

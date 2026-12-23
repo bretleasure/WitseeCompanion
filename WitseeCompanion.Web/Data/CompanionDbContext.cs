@@ -41,13 +41,13 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
 
         builder.Entity<BallPhoto>(photo =>
         {
-            photo.HasKey(item => new { item.UserId, item.IsUserBall, item.BallId });
+            photo.HasKey(item => new { item.UserId, item.SourceId, item.IsUserBall, item.BallId });
             photo.HasOne<IdentityUser>().WithMany().HasForeignKey(item => item.UserId);
         });
 
         builder.Entity<BaselineExclusion>(exclusion =>
         {
-            exclusion.HasKey(item => new { item.UserId, item.SessionId });
+            exclusion.HasKey(item => new { item.UserId, item.SourceId, item.SessionId });
             exclusion.HasOne<IdentityUser>().WithMany().HasForeignKey(item => item.UserId);
         });
 

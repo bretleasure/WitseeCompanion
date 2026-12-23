@@ -16,7 +16,7 @@ public sealed partial class LocalAccountTests
     private const string BallPhotoUrl = "/Sessions/BallPhoto/library/301";
 
     [Fact]
-    public async Task SessionCardsLoadFromSummariesAndEnrichIndividualCardsWithoutVisualizations()
+    public async Task ArchivedSessionPagesAndSavedVisualizationsNeedNoWitseeRequests()
     {
         var requests = new ConcurrentQueue<string>();
         using var app = new AccountApp(_storage.FullName, (request, _) =>
@@ -28,6 +28,9 @@ public sealed partial class LocalAccountTests
         await CreateAndSignInAdminAsync(admin);
         using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
         Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+        await ImportArchiveAsync(admin);
+        using var disconnected = await PostWitseeSettingsAsync(admin, "Remove");
+        Assert.Equal(SettingsPath, GetLocalRedirect(disconnected));
         requests.Clear();
 
         var index = await admin.GetStringAsync("/");
@@ -38,18 +41,13 @@ public sealed partial class LocalAccountTests
         Assert.Contains("Session without ball metadata", index);
         Assert.True(index.IndexOf("Saturday league", StringComparison.Ordinal) <
             index.IndexOf("Back-up ball practice", StringComparison.Ordinal));
-        Assert.Contains("/Sessions/101?handler=BallPreview", index);
-        Assert.Equal("/api/integrations/v1/bowling-sessions", Assert.Single(requests));
+        Assert.Contains("handler=BallPreview", index);
+        Assert.Empty(requests);
 
-        requests.Clear();
         var multiBall = await ReadBallPreviewAsync(admin, 101);
         Assert.Equal(new[] { "Phase II", "Spare Ball" }, multiBall.Select(ball => ball.Name));
         Assert.All(multiBall, ball => Assert.Null(ball.PhotoUrl));
-        Assert.Equal(new[]
-        {
-            "/api/integrations/v1/bowling-sessions/101",
-            "/api/integrations/v1/bowling-sessions/101/throws"
-        }, requests.ToArray());
+        Assert.Empty(requests);
 
         var detail = await admin.GetStringAsync("/Sessions/102");
         Assert.Contains("Back-up ball practice", detail);
@@ -96,7 +94,7 @@ public sealed partial class LocalAccountTests
 
         using var otherSessionThrow = await admin.GetAsync("/Sessions/101/Throws/4");
         Assert.Equal(HttpStatusCode.NotFound, otherSessionThrow.StatusCode);
-        Assert.DoesNotContain(requests, path => path.Contains("/integrations/v1/throws/4", StringComparison.Ordinal));
+        Assert.Empty(requests);
 
         using var missing = await admin.GetAsync("/Sessions/999");
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
@@ -115,12 +113,15 @@ public sealed partial class LocalAccountTests
         await CreateAndSignInAdminAsync(admin);
         using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
         Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+        await ImportArchiveAsync(admin);
 
         var details = await admin.GetStringAsync("/Sessions/101/Throws/1");
         Assert.Contains("<h2 id=\"throw-measurements-heading\">Measurements</h2>", details);
         Assert.Contains("<dt>Swing height</dt>", details);
-        Assert.Contains("/api/integrations/v1/throws/1", requests);
-        Assert.DoesNotContain("/api/integrations/v1/throws/1/visualisation", requests);
+        Assert.Contains("/api/integrations/v1/throws/1/visualisation", requests);
+        requests.Clear();
+        await admin.GetStringAsync("/Sessions/101/Throws/1");
+        Assert.Empty(requests);
         Assert.DoesNotContain("data-trajectory", details);
         Assert.DoesNotContain("throw-trajectory.js", details);
         Assert.DoesNotContain("Ball path", details);
@@ -149,10 +150,6 @@ public sealed partial class LocalAccountTests
                 case sessionPath:
                     return Task.FromResult(WitseeReply(HttpStatusCode.OK, summary));
 
-                case "/api/integrations/v1/throws/12":
-                case "/api/integrations/v1/throws/12/visualisation":
-                    return Task.FromResult(WitseeReply(HttpStatusCode.NotFound));
-
                 case sessionPath + "/throws":
                     var secondPage = uri.Query.Length > 0;
                     if (secondPage)
@@ -179,18 +176,20 @@ public sealed partial class LocalAccountTests
                     return Task.FromResult(WitseeReply(HttpStatusCode.OK, body));
 
                 default:
-                    throw new InvalidOperationException($"Unexpected Witsee pagination request {uri.AbsolutePath}.");
+                    Assert.StartsWith(ArchiveThrowsPath + "/", uri.AbsolutePath);
+                    return Task.FromResult(WitseeReply(HttpStatusCode.NotFound));
             }
         });
         using var admin = CreateClient(app);
         await CreateAndSignInAdminAsync(admin);
         using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
         Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+        await ImportArchiveAsync(admin);
 
         var details = await admin.GetStringAsync("/Sessions/501");
-        Assert.Equal(12, Regex.Matches(details, "/Sessions/501/Throws/\\d+\"").Count);
+        Assert.Equal(12, Regex.Matches(details, "/Sessions/501/Throws/\\d+\\?sourceId=").Count);
         Assert.Contains("<strong>150</strong>", BaselineRpmPanel(details));
-        Assert.Equal(repeatCursor, details.Contains("Some history is missing.", StringComparison.Ordinal));
+        Assert.Equal(repeatCursor, details.Contains("Some sessions are partially imported.", StringComparison.Ordinal));
 
         var throwPage = await admin.GetStringAsync("/Sessions/501/Throws/12");
         Assert.Contains("Throw #12", throwPage);
@@ -208,6 +207,7 @@ public sealed partial class LocalAccountTests
         await CreateAndSignInAdminAsync(admin);
         using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
         Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+        await ImportArchiveAsync(admin);
 
         using var invalid = await UploadBallPhotoAsync(admin, "301", Encoding.UTF8.GetBytes("not an image"));
         Assert.Equal(HttpStatusCode.OK, invalid.StatusCode);
@@ -221,7 +221,7 @@ public sealed partial class LocalAccountTests
         Assert.Contains("Ball photo saved.", await admin.GetStringAsync("/Sessions/101"));
 
         var otherSession = Assert.Single(await ReadBallPreviewAsync(admin, 102));
-        Assert.Equal(BallPhotoUrl, otherSession.PhotoUrl);
+        Assert.StartsWith(BallPhotoUrl + "?sourceId=", otherSession.PhotoUrl);
         using var image = await admin.GetAsync(BallPhotoUrl);
         Assert.Equal(HttpStatusCode.OK, image.StatusCode);
         Assert.Equal("image/jpeg", image.Content.Headers.ContentType?.MediaType);
@@ -239,6 +239,7 @@ public sealed partial class LocalAccountTests
         Assert.Equal("/", GetLocalRedirect(login));
         using var memberToken = await PostWitseeSettingsAsync(member, "Save", MemberWitseeToken);
         Assert.Equal(SettingsPath, GetLocalRedirect(memberToken));
+        await ImportArchiveAsync(member);
         Assert.Null(Assert.Single(await ReadBallPreviewAsync(member, 102)).PhotoUrl);
         using var memberPhoto = await member.GetAsync(BallPhotoUrl);
         Assert.Equal(HttpStatusCode.NotFound, memberPhoto.StatusCode);
@@ -253,6 +254,7 @@ public sealed partial class LocalAccountTests
         await CreateAndSignInAdminAsync(admin);
         using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
         Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+        await ImportArchiveAsync(admin);
 
         var defaults = new[] { "ball", "release-speed", "release-rpm", "axis-rotation", "axis-tilt" };
         var original = await admin.GetStringAsync("/Sessions/101");
@@ -278,6 +280,7 @@ public sealed partial class LocalAccountTests
         Assert.Equal("/", GetLocalRedirect(login));
         using var memberToken = await PostWitseeSettingsAsync(member, "Save", MemberWitseeToken);
         Assert.Equal(SettingsPath, GetLocalRedirect(memberToken));
+        await ImportArchiveAsync(member);
         Assert.Equal(defaults, ReadThrowHeaders(await member.GetStringAsync("/Sessions/101")));
 
         using var reset = await PostThrowColumnsAsync(admin, "ResetColumns");
@@ -296,6 +299,7 @@ public sealed partial class LocalAccountTests
             Assert.Contains("value=\"Imperial\" selected=\"selected\"", await admin.GetStringAsync(SettingsPath));
             using var token = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
             Assert.Equal(SettingsPath, GetLocalRedirect(token));
+            await ImportArchiveAsync(admin);
 
             var imperial = await admin.GetStringAsync("/Sessions/101");
             Assert.Contains("data-column=\"release-speed\">Release speed (mph)</th>", imperial);
@@ -308,6 +312,7 @@ public sealed partial class LocalAccountTests
 
             using var saved = await PostDisplayUnitsAsync(admin, "Metric");
             Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+        await ImportArchiveAsync(admin);
             using var invalid = await PostDisplayUnitsAsync(admin, "99");
             Assert.Contains("Choose Imperial or Metric units.", await invalid.Content.ReadAsStringAsync());
 
@@ -456,6 +461,7 @@ public sealed partial class LocalAccountTests
             "/api/integrations/v1/throws/2" or "/api/integrations/v1/throws/2/visualisation" or
                 "/api/integrations/v1/throws/3" or
                 "/api/integrations/v1/bowling-sessions/999" => WitseeReply(HttpStatusCode.NotFound),
+            string path when path.StartsWith(ArchiveThrowsPath + "/", StringComparison.Ordinal) => WitseeReply(HttpStatusCode.NotFound),
             _ => throw new InvalidOperationException($"Unexpected Witsee session-card request {request.RequestUri?.AbsolutePath}.")
         };
     }

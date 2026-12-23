@@ -5,20 +5,14 @@
     ViewData["Title"] = Model.Details?.Summary is { ThrowNumber: > 0 } item ? $"Throw {item.ThrowNumber}" : "Throw details";
 }
 
-@if (Model.Issue is { } issue)
-{
-    <a class="back-link" asp-page="/Index">All sessions</a>
-    <h1>Throw details</h1>
-    <partial name="_SessionIssue" model="issue" />
-}
-else if (Model.Details is { } details)
+@if (Model.Details is { } details)
 {
     var session = details.Session;
     var summary = details.Summary;
     var calculation = details.Calculation ?? summary;
     var ball = new[] { calculation.UserBallName, summary.UserBallName }.FirstOrDefault(name => !string.IsNullOrWhiteSpace(name))
         ?? ThrowColumns.Ball.DisplayValue(calculation, Model.Units) ?? ThrowColumns.Ball.DisplayValue(summary, Model.Units);
-    <a class="back-link" asp-page="/Sessions/Details" asp-route-id="@session.Id">Back to @session.Name</a>
+    <a class="back-link" asp-page="/Sessions/Details" asp-route-id="@session.Id" asp-route-sourceId="@session.SourceId">Back to @session.Name</a>
     <header class="throw-detail-heading">
         <h1>@(summary.ThrowNumber > 0 ? $"Throw #{summary.ThrowNumber}" : $"Throw ID {summary.Id}")</h1>
         <p>@(string.IsNullOrWhiteSpace(ball) ? "Ball unavailable" : ball)</p>

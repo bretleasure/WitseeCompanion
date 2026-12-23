@@ -8,7 +8,7 @@ namespace WitseeCompanion.Web.Pages.Sessions;
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class BallPhotoModel(BallPhotoStore photos, UserManager<IdentityUser> users) : PageModel
 {
-    public async Task<IActionResult> OnGetAsync(string kind, long ballId, CancellationToken cancellationToken)
+    public async Task<IActionResult> OnGetAsync(string kind, long ballId, string? sourceId, CancellationToken cancellationToken)
     {
         if (users.GetUserId(User) is not { } userId)
         {
@@ -20,7 +20,7 @@ public sealed class BallPhotoModel(BallPhotoStore photos, UserManager<IdentityUs
             return NotFound();
         }
 
-        var image = await photos.ReadAsync(userId, key, cancellationToken);
+        var image = await photos.ReadAsync(userId, sourceId, key, cancellationToken);
         Response.Headers["X-Content-Type-Options"] = "nosniff";
         return image is null ? NotFound() : File(image, "image/jpeg");
     }

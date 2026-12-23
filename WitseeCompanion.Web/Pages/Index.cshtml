@@ -12,16 +12,7 @@
     }
 </header>
 
-@if (Model.PartialHistory)
-{
-    <p class="baseline-notice">Witsee returned an incomplete session list.</p>
-}
-
-@if (Model.Issue is { } issue)
-{
-    <partial name="_SessionIssue" model="issue" />
-}
-else if (Model.Sessions.Count > 0)
+@if (Model.Sessions.Count > 0)
 {
     <div data-baseline-url="@Url.Page(null, "Baseline")">
         <h2>Baseline</h2>
@@ -33,7 +24,7 @@ else if (Model.Sessions.Count > 0)
         {
             <article class="session-card">
                 <a class="session-card-link" asp-page="/Sessions/Details" asp-route-id="@session.Id"
-                   aria-labelledby="session-title-@session.Id">
+                   asp-route-sourceId="@session.SourceId" aria-labelledby="session-title-@session.SourceId-@session.Id">
                     <div class="session-card-body">
                         <div class="session-meta">
                             @if (session.Date is { } date)
@@ -46,10 +37,10 @@ else if (Model.Sessions.Count > 0)
                             }
                             <span>@session.ThrowCountLabel</span>
                         </div>
-                        <h2 id="session-title-@session.Id">@session.Name</h2>
+                        <h2 id="session-title-@session.SourceId-@session.Id">@session.Name</h2>
                     </div>
                     <ul class="session-preview" aria-label="Bowling balls"
-                        data-preview-url="@Url.Page("/Sessions/Details", "BallPreview", new { id = session.Id })">
+                        data-preview-url="@Url.Page("/Sessions/Details", "BallPreview", new { id = session.Id, sourceId = session.SourceId })">
                         <li class="ball-preview">
                             <span class="ball-placeholder" aria-hidden="true"></span>
                             <span>Ball details in session</span>
@@ -62,10 +53,18 @@ else if (Model.Sessions.Count > 0)
     <script src="~/js/session-cards.js" asp-append-version="true" defer></script>
     <script src="~/js/baseline.js" asp-append-version="true" defer></script>
 }
-else if (!Model.PartialHistory)
+else
 {
     <section class="account-card">
-        <h2>No sessions yet</h2>
-        <p>Sessions will appear here after you record them in Witsee.</p>
+        <h2>No archived sessions yet</h2>
+        @if (Model.HasConnection)
+        {
+            <p>Sessions appear here after Companion syncs your Witsee history.</p>
+        }
+        else
+        {
+            <p>Connect your Witsee account to import your bowling history.</p>
+        }
+        <a asp-page="/Settings/Index">Witsee archive settings</a>
     </section>
 }

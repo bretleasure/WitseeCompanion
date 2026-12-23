@@ -67,7 +67,8 @@ public sealed class WitseeCredentialService(
         return token is null ? WitseeCredentialResult.Missing : await ValidateAsync(token, cancellationToken);
     }
 
-    public async Task<WitseeCredentialResult> SaveAsync(string userId, string token, CancellationToken cancellationToken)
+    public async Task<WitseeCredentialResult> SaveAsync(
+        string userId, string token, bool syncAutomatically, CancellationToken cancellationToken)
     {
         var existing = await database.WitseeCredentials.FindAsync([userId], cancellationToken);
         var validation = await ValidateAsync(token, cancellationToken);
@@ -87,14 +88,24 @@ public sealed class WitseeCredentialService(
                 {
                     UserId = userId,
                     ProtectedToken = protectedToken,
+                    SyncRequestedAtUtc = syncAutomatically ? updatedAtUtc : null,
                     UpdatedAtUtc = updatedAtUtc
                 });
             }
             else
             {
-                if (existing.ArchiveSourceId is not null && !MatchesSavedToken(existing, token))
+                if (!MatchesSavedToken(existing, token))
                 {
                     existing.ArchiveSourceId = null;
+                    existing.SyncRequestedAtUtc = syncAutomatically ? updatedAtUtc : null;
+                    existing.RecheckRequested = false;
+                    existing.LastSyncAttemptAtUtc = null;
+                    existing.LastSyncResult = null;
+                    var entry = database.Entry(existing);
+                    entry.Property(item => item.SyncRequestedAtUtc).IsModified = true;
+                    entry.Property(item => item.RecheckRequested).IsModified = true;
+                    entry.Property(item => item.LastSyncAttemptAtUtc).IsModified = true;
+                    entry.Property(item => item.LastSyncResult).IsModified = true;
                 }
 
                 existing.ProtectedToken = protectedToken;

@@ -13,7 +13,6 @@ public enum ArchiveImportResult
 {
     Complete,
     Partial,
-    Busy,
     MissingToken,
     UnreadableToken,
     RejectedToken,
@@ -25,21 +24,20 @@ public enum ArchiveImportResult
 public sealed class ArchiveImporter(
     CompanionDbContext database, WitseeCredentialService credentials, WitseeCompanionService witsee)
 {
-    private static readonly SemaphoreSlim ImportSlot = new(1, 1);
-
-    public async Task<ArchiveImportResult> ImportAsync(string userId, bool recheck, CancellationToken cancellationToken)
+    internal async Task<ArchiveImportResult> ImportAsync(
+        string userId, string expectedVersion, bool recheck, CancellationToken cancellationToken)
     {
-        if (!await ImportSlot.WaitAsync(0, cancellationToken))
-        {
-            return ArchiveImportResult.Busy;
-        }
-
         try
         {
             var credential = await credentials.ReadTokenAsync(userId, cancellationToken);
             if (credential is null)
             {
                 return ArchiveImportResult.MissingToken;
+            }
+
+            if (credential.Version != expectedVersion)
+            {
+                return ArchiveImportResult.ConnectionChanged;
             }
 
             var source = await GetSourceAsync(userId, credential.Version, cancellationToken);
@@ -72,10 +70,6 @@ public sealed class ArchiveImporter(
         {
             return ArchiveImportResult.StorageUnavailable;
         }
-        finally
-        {
-            ImportSlot.Release();
-        }
     }
 
     private async Task<ArchiveSource?> GetSourceAsync(string userId, string version, CancellationToken cancellationToken)
@@ -92,10 +86,22 @@ public sealed class ArchiveImporter(
             return await database.ArchiveSources.FindAsync([userId, sourceId], cancellationToken);
         }
 
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var firstSource = !await database.ArchiveSources.AnyAsync(item => item.UserId == userId, cancellationToken);
         var source = new ArchiveSource { UserId = userId, Id = Guid.NewGuid().ToString("N") };
         database.ArchiveSources.Add(source);
         saved.ArchiveSourceId = source.Id;
         await database.SaveChangesAsync(cancellationToken);
+
+        if (firstSource)
+        {
+            await database.BaselineExclusions.Where(item => item.UserId == userId && item.SourceId == "")
+                .ExecuteUpdateAsync(update => update.SetProperty(item => item.SourceId, source.Id), cancellationToken);
+            await database.BallPhotos.Where(item => item.UserId == userId && item.SourceId == "")
+                .ExecuteUpdateAsync(update => update.SetProperty(item => item.SourceId, source.Id), cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
         return source;
     }
 

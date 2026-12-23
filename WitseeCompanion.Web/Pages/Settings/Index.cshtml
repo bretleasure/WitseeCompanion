@@ -1,5 +1,6 @@
 @page
 @using WitseeCompanion.Web.Measurements
+@using WitseeCompanion.Web.Archive
 @model WitseeCompanion.Web.Pages.Settings.IndexModel
 @{
     ViewData["Title"] = "Settings";
@@ -47,15 +48,35 @@
     {
         <p>Last successful import <time datetime="@success.ToString("s", System.Globalization.CultureInfo.InvariantCulture)Z">@success.ToString("yyyy-MM-dd HH:mm") UTC</time></p>
     }
-    @if (Model.Archive.LastImportIncomplete)
+    @if (Model.Sync is { } sync)
     {
-        <p>The latest import was incomplete.</p>
+        if (sync.Running)
+        {
+            <p role="status">Sync in progress.</p>
+        }
+        else if (sync.Queued)
+        {
+            <p role="status">Sync queued.</p>
+        }
+        else if (sync.LastResult is { } result)
+        {
+            <p role="status">@(result switch
+            {
+                ArchiveImportResult.Complete => "Sync complete.",
+                ArchiveImportResult.Partial => "Sync saved the available history. Companion will retry missing data on the next sync.",
+                ArchiveImportResult.UnreadableToken or ArchiveImportResult.RejectedToken => "Check your Witsee token before syncing again.",
+                ArchiveImportResult.ConnectionChanged => "The Witsee connection changed during sync.",
+                ArchiveImportResult.StorageUnavailable => "Companion could not save the sync. Check the server storage.",
+                ArchiveImportResult.MissingToken => "Connect Witsee to continue syncing.",
+                _ => "Witsee is unavailable. Your saved history is still available."
+            })</p>
+        }
     }
     @if (Model.HasSavedToken)
     {
         <form method="post" asp-page-handler="Import" class="account-form">
             <label><input type="checkbox" name="recheck" value="true" /> Recheck previously imported sessions</label>
-            <button type="submit">Import history now</button>
+            <button type="submit">Sync now</button>
         </form>
     }
     else

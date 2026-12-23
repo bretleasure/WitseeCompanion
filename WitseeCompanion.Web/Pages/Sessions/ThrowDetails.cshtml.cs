@@ -15,9 +15,8 @@ public sealed class ThrowDetailsModel(
     public ThrowOverview? Details { get; private set; }
     public bool ShowVisualizationPreviews { get; private set; }
     public ThrowTrajectory? Trajectory { get; private set; }
-    public SessionReadIssue? Issue { get; private set; }
 
-    public async Task<IActionResult> OnGetAsync(long id, long throwId, CancellationToken cancellationToken)
+    public async Task<IActionResult> OnGetAsync(long id, long throwId, string? sourceId, CancellationToken cancellationToken)
     {
         if (users.GetUserId(User) is not { } userId)
         {
@@ -25,12 +24,10 @@ public sealed class ThrowDetailsModel(
         }
 
         ShowVisualizationPreviews = configuration.GetValue<bool?>("Features:ThrowVisualizationPreviews") == true;
-        var result = await sessions.FindThrowAsync(userId, id, throwId, ShowVisualizationPreviews, cancellationToken);
-        Issue = result.Issue;
-        Details = result.Value;
+        Details = await sessions.FindThrowAsync(userId, sourceId, id, throwId, ShowVisualizationPreviews, cancellationToken);
         if (Details is null)
         {
-            return Issue == SessionReadIssue.NotFound ? NotFound() : Page();
+            return NotFound();
         }
 
         Units = await measurements.ReadAsync(userId, cancellationToken);

@@ -12,10 +12,12 @@ internal static class ArchiveJson
     public static T Read<T>(string json) where T : class =>
         JsonConvert.DeserializeObject<T>(json) ?? throw new InvalidDataException("An archived Witsee record is invalid.");
 
-    public static string Merge<T>(string savedJson, T incoming)
+    public static string Merge<T>(string savedJson, T incoming) => MergePayloads(savedJson, Write(incoming));
+
+    public static string MergePayloads(string savedJson, string incomingJson)
     {
         var saved = JObject.Parse(savedJson);
-        var update = JObject.Parse(Write(incoming));
+        var update = JObject.Parse(incomingJson);
         // Empty DTO strings and omitted fields can come from a less detailed upstream response.
         foreach (var property in update.Properties().Where(property => property.Value.Type == JTokenType.String &&
             property.Value.Value<string>() is "").ToArray())

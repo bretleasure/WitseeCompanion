@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using WitseeCompanion.Web.Accounts;
 using WitseeCompanion.Web.Measurements;
 using WitseeCompanion.Web.Sessions;
 
@@ -8,11 +9,11 @@ namespace WitseeCompanion.Web.Pages;
 
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class IndexModel(
-    SessionBrowser sessions, MeasurementPreferences measurements, UserManager<IdentityUser> users) : PageModel
+    SessionBrowser sessions, MeasurementPreferences measurements, WitseeCredentialService credentials,
+    UserManager<IdentityUser> users) : PageModel
 {
     public IReadOnlyList<SessionSummary> Sessions { get; private set; } = [];
-    public bool PartialHistory { get; private set; }
-    public SessionReadIssue? Issue { get; private set; }
+    public bool HasConnection { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
@@ -21,10 +22,8 @@ public sealed class IndexModel(
             return Unauthorized();
         }
 
-        var result = await sessions.ListAsync(userId, cancellationToken);
-        Sessions = result.Value?.Sessions ?? [];
-        PartialHistory = result.Value?.Partial == true;
-        Issue = result.Issue;
+        Sessions = await sessions.ListAsync(userId, cancellationToken);
+        HasConnection = await credentials.HasTokenAsync(userId, cancellationToken);
         return Page();
     }
 
@@ -35,12 +34,7 @@ public sealed class IndexModel(
             return Unauthorized();
         }
 
-        var result = await sessions.ReadBaselineAsync(userId, cancellationToken);
-        if (result.Value is not { } dashboard)
-        {
-            return Partial("_SessionIssue", result.Issue ?? SessionReadIssue.Unavailable);
-        }
-
+        var dashboard = await sessions.ReadBaselineAsync(userId, cancellationToken);
         var units = await measurements.ReadAsync(userId, cancellationToken);
         return Partial("_BaselineDashboard", dashboard with { Units = units });
     }

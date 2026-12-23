@@ -304,6 +304,9 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.Property<string>("UserId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SourceId")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsUserBall")
                         .HasColumnType("INTEGER");
 
@@ -314,7 +317,7 @@ namespace WitseeCompanion.Web.Data.Migrations
                         .IsRequired()
                         .HasColumnType("BLOB");
 
-                    b.HasKey("UserId", "IsUserBall", "BallId");
+                    b.HasKey("UserId", "SourceId", "IsUserBall", "BallId");
 
                     b.ToTable("BallPhotos");
                 });
@@ -324,10 +327,13 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.Property<string>("UserId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SourceId")
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("SessionId")
                         .HasColumnType("INTEGER");
 
-                    b.HasKey("UserId", "SessionId");
+                    b.HasKey("UserId", "SourceId", "SessionId");
 
                     b.ToTable("BaselineExclusions");
                 });
@@ -378,9 +384,21 @@ namespace WitseeCompanion.Web.Data.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("LastSyncAttemptAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("LastSyncResult")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("ProtectedToken")
                         .IsConcurrencyToken()
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("RecheckRequested")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("SyncRequestedAtUtc")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("UpdatedAtUtc")

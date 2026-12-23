@@ -49,8 +49,18 @@ public sealed partial class LocalAccountTests
                 return Task.FromResult(WitseeReply(HttpStatusCode.OK, body));
             }
 
+            if (uri.AbsolutePath.StartsWith(ArchiveThrowsPath + "/", StringComparison.Ordinal))
+            {
+                return Task.FromResult(WitseeReply(HttpStatusCode.NotFound));
+            }
+
             Assert.StartsWith(BaselineSessionsPath + "/", uri.AbsolutePath);
-            Assert.EndsWith("/throws", uri.AbsolutePath);
+            if (!uri.AbsolutePath.EndsWith("/throws", StringComparison.Ordinal))
+            {
+                var id = int.Parse(uri.Segments[^1], CultureInfo.InvariantCulture);
+                return Task.FromResult(WitseeReply(HttpStatusCode.OK,
+                    JsonSerializer.Serialize(new { id, name = $"Practice #{id}", throwsCount = 1 })));
+            }
             var sessionId = int.Parse(uri.Segments[^2].TrimEnd('/'), CultureInfo.InvariantCulture);
             var rpm = sessionId < 3 ? 400 : 100;
             var throws = $$"""{"items":[{"id":{{sessionId}},"bowlingSessionId":{{sessionId}},"throwNumber":1,"releaseRpm":{{rpm}}}]}""";
@@ -63,22 +73,22 @@ public sealed partial class LocalAccountTests
         using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
         Assert.Equal(SettingsPath, GetLocalRedirect(saved));
         Assert.Equal(0, continuationRequests);
+        await ImportArchiveAsync(admin);
 
         var cards = await admin.GetStringAsync("/");
         Assert.Equal(12, Regex.Matches(cards, "class=\"session-card\"").Count);
         Assert.Contains(">Practice #1</h2>", cards);
         Assert.True(cards.IndexOf(">Practice #12</h2>", StringComparison.Ordinal) <
             cards.IndexOf(">Practice #1</h2>", StringComparison.Ordinal));
-        Assert.DoesNotContain("Witsee returned an incomplete session list.", cards);
         Assert.Equal(1, continuationRequests);
 
         var dashboard = await admin.GetStringAsync(BaselinePath);
         Assert.Contains("12 included sessions", dashboard);
-        Assert.DoesNotContain("Some history is missing.", dashboard);
+        Assert.DoesNotContain("Some sessions are partially imported.", dashboard);
         var rpmPanel = BaselineRpmPanel(dashboard);
         Assert.Contains("<strong>150</strong>", rpmPanel);
         Assert.Contains("Practice #1 ", rpmPanel);
-        Assert.Equal(2, continuationRequests);
+        Assert.Equal(1, continuationRequests);
     }
 
     [Fact]
@@ -114,6 +124,7 @@ public sealed partial class LocalAccountTests
                 BaselineSessionsPath + "/102/throws" => WitseeReply(HttpStatusCode.OK, """
                     {"items":[{"id":4,"bowlingSessionId":102,"throwNumber":1,"releaseRpm":250}]}
                     """),
+                _ when path.StartsWith(ArchiveThrowsPath + "/", StringComparison.Ordinal) => WitseeReply(HttpStatusCode.NotFound),
                 _ => throw new InvalidOperationException($"Unexpected baseline request {path}.")
             });
         }
@@ -125,16 +136,15 @@ public sealed partial class LocalAccountTests
             await CreateAndSignInAdminAsync(admin);
             using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
             Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+            await ImportArchiveAsync(admin);
             requests.Clear();
 
             var cards = await admin.GetStringAsync("/");
             Assert.Contains("League", cards);
             Assert.Contains("Practice", cards);
-            Assert.Contains("Witsee returned an incomplete session list.", cards);
-            Assert.Equal(BaselineSessionsPath, Assert.Single(requests).Path);
+            Assert.Empty(requests);
 
             var dashboard = await admin.GetStringAsync(BaselinePath);
-            Assert.Contains("Some history is missing.", dashboard);
             var rpm = BaselineRpmPanel(dashboard);
             Assert.Contains("<strong>150</strong>", rpm);
             Assert.True(rpm.IndexOf("Practice", StringComparison.Ordinal) < rpm.IndexOf("League", StringComparison.Ordinal));
@@ -146,7 +156,7 @@ public sealed partial class LocalAccountTests
             Assert.Contains("<strong>50</strong>", sessionRpm);
             Assert.Contains("data-point-value=\"0\"", sessionRpm);
             Assert.Contains("<td>Unavailable</td>", sessionRpm);
-            Assert.Equal(1, requests.Count(item => item.Path == BaselineSessionsPath + "/101/throws"));
+            Assert.Empty(requests);
 
             using var excluded = await SetBaselineInclusionAsync(admin, 101, false);
             Assert.Equal("/Sessions/101", GetLocalRedirect(excluded));
@@ -168,6 +178,7 @@ public sealed partial class LocalAccountTests
             Assert.Equal("/", GetLocalRedirect(memberLogin));
             using var memberToken = await PostWitseeSettingsAsync(member, "Save", MemberWitseeToken);
             Assert.Equal(SettingsPath, GetLocalRedirect(memberToken));
+            await ImportArchiveAsync(member);
             Assert.Contains("<strong>150</strong>", BaselineRpmPanel(await member.GetStringAsync(BaselinePath)));
             Assert.Contains(requests, item => item.Path == BaselineSessionsPath + "/101/throws" && item.Token == MemberWitseeToken);
         }

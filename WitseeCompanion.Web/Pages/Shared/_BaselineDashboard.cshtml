@@ -15,7 +15,7 @@
 
     @if (Model.Partial)
     {
-        <p class="baseline-notice">Some history is missing. Averages use the available measurements.</p>
+        <p class="baseline-notice">Some sessions are partially imported. Averages use the measurements saved so far.</p>
     }
 
     @if (Model.IncludedSessionCount == 0)
@@ -79,7 +79,7 @@
                                             <th scope="row">
                                                 @if (point.SessionId is { } sessionId)
                                                 {
-                                                    <a asp-page="/Sessions/Details" asp-route-id="@sessionId">@point.Label</a>
+                                                    <a asp-page="/Sessions/Details" asp-route-id="@sessionId" asp-route-sourceId="@point.SourceId">@point.Label</a>
                                                 }
                                                 else
                                                 {

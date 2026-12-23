@@ -86,7 +86,7 @@ public sealed partial class LocalAccountTests
             var settings = await admin.GetStringAsync(SettingsPath);
             Assert.Contains("2 sessions", settings);
             Assert.Contains("3 throws saved in Companion.", settings);
-            Assert.Contains("The latest import was incomplete.", settings);
+            Assert.Contains("Sync saved the available history.", settings);
 
             await using var scope = app.Services.CreateAsyncScope();
             var database = scope.ServiceProvider.GetRequiredService<CompanionDbContext>();
@@ -162,6 +162,7 @@ public sealed partial class LocalAccountTests
             });
         });
         using var admin = CreateClient(app);
+        using var member = CreateClient(app);
         await CreateAndSignInAdminAsync(admin);
 
         foreach (var token in new[] { AdminWitseeToken, AdminWitseeToken, replacementToken })
@@ -180,6 +181,94 @@ public sealed partial class LocalAccountTests
         var first = await store.ReadSessionAsync(sources[0].UserId, sources[0].Id, 101, default);
         var second = await store.ReadSessionAsync(sources[1].UserId, sources[1].Id, 101, default);
         Assert.Equal(new[] { "First source", "Second source" }, new[] { first!.Session.Name, second!.Session.Name }.Order());
+        Assert.Contains(first.Session.Name, await admin.GetStringAsync($"/Sessions/101?sourceId={sources[0].Id}"));
+        Assert.Contains(second.Session.Name, await admin.GetStringAsync($"/Sessions/101?sourceId={sources[1].Id}"));
+        using var ambiguous = await admin.GetAsync("/Sessions/101");
+        Assert.Equal(HttpStatusCode.NotFound, ambiguous.StatusCode);
+
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        Assert.True((await users.CreateAsync(new IdentityUser("member"), Password)).Succeeded);
+        using var memberLogin = await SignInAsync(member, "member", "/");
+        Assert.Equal("/", GetLocalRedirect(memberLogin));
+        Assert.DoesNotContain(first.Session.Name, await member.GetStringAsync("/"));
+        using var forbidden = await member.GetAsync($"/Sessions/101?sourceId={sources[0].Id}");
+        Assert.Equal(HttpStatusCode.NotFound, forbidden.StatusCode);
+    }
+
+    [Fact]
+    public async Task ConnectingQueuesTheFirstSyncAndRestartRefreshesAConnectedArchive()
+    {
+        var scheduledStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finishScheduled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var later = false;
+        var listRequests = 0;
+        async Task<HttpResponseMessage> Reply(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal(AdminWitseeToken, request.Headers.Authorization?.Parameter);
+            var path = request.RequestUri!.AbsolutePath;
+            var id = later ? 302 : 301;
+            var title = later ? "Newly synced practice" : "Saved practice";
+            var session = $$"""{"id":{{id}},"name":"{{title}}","throwsCount":0}""";
+            if (path == ArchiveSessionsPath)
+            {
+                Interlocked.Increment(ref listRequests);
+                if (later)
+                {
+                    scheduledStarted.TrySetResult();
+                    await finishScheduled.Task.WaitAsync(cancellationToken);
+                }
+
+                return WitseeReply(HttpStatusCode.OK, $$"""{"items":[{{session}}]}""");
+            }
+
+            return path switch
+            {
+                var summary when summary == $"{ArchiveSessionsPath}/{id}" => WitseeReply(HttpStatusCode.OK, session),
+                var throws when throws == $"{ArchiveSessionsPath}/{id}/throws" => WitseeReply(HttpStatusCode.OK),
+                _ => throw new InvalidOperationException($"Unexpected automatic sync path {path}.")
+            };
+        }
+
+        using (var app = new AccountApp(_storage.FullName, Reply, syncIntervalMinutes: 1))
+        using (var admin = CreateClient(app))
+        {
+            await CreateAndSignInAdminAsync(admin);
+            using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
+            Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+            await WaitForArchiveSyncAsync(admin);
+            Assert.Equal(2, listRequests);
+            Assert.Contains("Saved practice", await admin.GetStringAsync("/"));
+
+            await using var scope = app.Services.CreateAsyncScope();
+            var database = scope.ServiceProvider.GetRequiredService<CompanionDbContext>();
+            await database.WitseeCredentials.ExecuteUpdateAsync(update =>
+                update.SetProperty(item => item.LastSyncAttemptAtUtc, DateTime.UtcNow.AddMinutes(-2)));
+        }
+
+        later = true;
+        using var restarted = new AccountApp(_storage.FullName, Reply, syncIntervalMinutes: 1);
+        using var returning = CreateClient(restarted);
+        using var login = await SignInAsync(returning, "localAdmin", "/");
+        Assert.Equal("/", GetLocalRedirect(login));
+
+        try
+        {
+            await scheduledStarted.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            Assert.Contains("Sync in progress.", await returning.GetStringAsync(SettingsPath));
+            var current = await returning.GetStringAsync("/");
+            Assert.Contains("Saved practice", current);
+            Assert.DoesNotContain("Newly synced practice", current);
+        }
+        finally
+        {
+            finishScheduled.TrySetResult();
+        }
+
+        await WaitForArchiveSyncAsync(returning);
+        var refreshed = await returning.GetStringAsync("/");
+        Assert.Contains("Saved practice", refreshed);
+        Assert.Contains("Newly synced practice", refreshed);
+        Assert.Equal(3, listRequests);
     }
 
     private static HttpResponseMessage ArchiveVisualization(int sessionId, int throwId) =>
@@ -194,6 +283,34 @@ public sealed partial class LocalAccountTests
             ["__RequestVerificationToken"] = token,
             ["recheck"] = recheck ? "true" : "false"
         });
-        return await client.PostAsync(SettingsPath + "?handler=Import", form);
+        var response = await client.PostAsync(SettingsPath + "?handler=Import", form);
+        if (response.StatusCode == HttpStatusCode.Redirect)
+        {
+            await WaitForArchiveSyncAsync(client);
+        }
+
+        return response;
+    }
+
+    private static async Task WaitForArchiveSyncAsync(HttpClient client)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        while (true)
+        {
+            var settings = await client.GetStringAsync(SettingsPath, timeout.Token);
+            if (!settings.Contains("Sync queued.", StringComparison.Ordinal) &&
+                !settings.Contains("Sync in progress.", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            await Task.Delay(25, timeout.Token);
+        }
+    }
+
+    private static async Task ImportArchiveAsync(HttpClient client)
+    {
+        using var response = await PostArchiveImportAsync(client);
+        Assert.Equal(SettingsPath, GetLocalRedirect(response));
     }
 }

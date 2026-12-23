@@ -3,7 +3,7 @@ using WitseeCompanion.Web.Measurements;
 
 namespace WitseeCompanion.Web.Sessions;
 
-public sealed record BaselinePoint(string Label, string AxisLabel, double? Value, long? SessionId = null);
+public sealed record BaselinePoint(string Label, string AxisLabel, double? Value, long? SessionId = null, string? SourceId = null);
 
 public sealed record BaselineSeries(ThrowColumn Metric, double? Average, IReadOnlyList<BaselinePoint> Points);
 
@@ -30,7 +30,7 @@ public sealed record BaselineDashboard(
                 var date = session.Summary.Date?.ToString("MMM d, yyyy");
                 var axisLabel = session.Summary.Date?.ToString("MMM d") ?? $"Session {session.Summary.Id}";
                 var label = date is null ? session.Summary.Name : $"{session.Summary.Name} · {date}";
-                return new BaselinePoint(label, axisLabel, Mean(session.Throws.Select(metric.ReadMeasurement)), session.Summary.Id);
+                return new BaselinePoint(label, axisLabel, Mean(session.Throws.Select(metric.ReadMeasurement)), session.Summary.Id, session.Summary.SourceId);
             }).ToList();
             return new BaselineSeries(metric, Mean(points.Select(point => point.Value)), points);
         }).ToList(), included, partial);

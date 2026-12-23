@@ -16,7 +16,6 @@ public sealed class DetailsModel(
 {
     public SessionOverview? Overview { get; private set; }
     public HashSet<BallKey> PhotoKeys { get; private set; } = [];
-    public SessionReadIssue? Issue { get; private set; }
     public string? UploadError { get; private set; }
     public UnitSystem Units { get; private set; }
     public bool IncludeInBaseline { get; private set; } = true;
@@ -27,46 +26,47 @@ public sealed class DetailsModel(
     [TempData]
     public string? StatusMessage { get; set; }
 
-    public async Task<IActionResult> OnGetAsync(long id, CancellationToken cancellationToken)
+    public async Task<IActionResult> OnGetAsync(long id, string? sourceId, CancellationToken cancellationToken)
     {
         if (users.GetUserId(User) is not { } userId)
         {
             return Unauthorized();
         }
 
-        await LoadAsync(userId, id, cancellationToken);
-        if (Overview is not null)
+        await LoadAsync(userId, sourceId, id, cancellationToken);
+        if (Overview is not { } overview)
         {
-            await LoadDisplayPreferencesAsync(userId, id, cancellationToken);
+            return NotFound();
         }
 
-        return Issue == SessionReadIssue.NotFound ? NotFound() : Page();
+        await LoadDisplayPreferencesAsync(userId, overview.Summary, cancellationToken);
+        return Page();
     }
 
-    public async Task<IActionResult> OnGetBallPreviewAsync(long id, CancellationToken cancellationToken)
+    public async Task<IActionResult> OnGetBallPreviewAsync(long id, string? sourceId, CancellationToken cancellationToken)
     {
         if (users.GetUserId(User) is not { } userId)
         {
             return Unauthorized();
         }
 
-        await LoadAsync(userId, id, cancellationToken);
+        await LoadAsync(userId, sourceId, id, cancellationToken);
         if (Overview is null)
         {
-            return Issue == SessionReadIssue.NotFound ? NotFound() : StatusCode(StatusCodes.Status503ServiceUnavailable);
+            return NotFound();
         }
 
         return new JsonResult(Overview.Balls.Select(ball => new
         {
             ball.Name,
             PhotoUrl = ball.Key is { } key && PhotoKeys.Contains(key)
-                ? Url.Page("/Sessions/BallPhoto", new { kind = key.Kind, ballId = key.Id })
+                ? Url.Page("/Sessions/BallPhoto", new { kind = key.Kind, ballId = key.Id, sourceId = Overview.Summary.SourceId })
                 : null
         }));
     }
 
     public async Task<IActionResult> OnPostBallPhotoAsync(
-        long id, [FromForm] string kind, [FromForm] long ballId, [FromForm] IFormFile? photo,
+        long id, string? sourceId, [FromForm] string kind, [FromForm] long ballId, [FromForm] IFormFile? photo,
         CancellationToken cancellationToken)
     {
         if (users.GetUserId(User) is not { } userId)
@@ -80,10 +80,10 @@ public sealed class DetailsModel(
             return NotFound();
         }
 
-        await LoadAsync(userId, id, cancellationToken);
+        await LoadAsync(userId, sourceId, id, cancellationToken);
         if (Overview is not { } overview)
         {
-            return Issue == SessionReadIssue.NotFound ? NotFound() : Page();
+            return NotFound();
         }
 
         if (!overview.Balls.Any(ball => ball.Key == key))
@@ -94,17 +94,17 @@ public sealed class DetailsModel(
         var thumbnail = BallPhotoThumbnail.Create(photo);
         if (thumbnail is null)
         {
-            await LoadDisplayPreferencesAsync(userId, id, cancellationToken);
+            await LoadDisplayPreferencesAsync(userId, overview.Summary, cancellationToken);
             UploadError = "Choose a valid JPEG, PNG, or WebP photo up to 8 MB and 24 megapixels.";
             return Page();
         }
 
-        await photos.SaveAsync(userId, key.Value, thumbnail, cancellationToken);
+        await photos.SaveAsync(userId, overview.Summary.SourceId, key.Value, thumbnail, cancellationToken);
         StatusMessage = "Ball photo saved.";
-        return RedirectToPage("/Sessions/Details", new { id });
+        return RedirectToPage("/Sessions/Details", new { id, sourceId });
     }
 
-    public async Task<IActionResult> OnPostSaveColumnsAsync(long id, [FromForm] string[]? columns, CancellationToken cancellationToken)
+    public async Task<IActionResult> OnPostSaveColumnsAsync(long id, string? sourceId, [FromForm] string[]? columns, CancellationToken cancellationToken)
     {
         if (users.GetUserId(User) is not { } userId)
         {
@@ -112,10 +112,10 @@ public sealed class DetailsModel(
         }
 
         await preferences.SaveAsync(userId, columns ?? [], cancellationToken);
-        return RedirectToPage("/Sessions/Details", null, new { id }, "throws");
+        return RedirectToPage("/Sessions/Details", null, new { id, sourceId }, "throws");
     }
 
-    public async Task<IActionResult> OnPostResetColumnsAsync(long id, CancellationToken cancellationToken)
+    public async Task<IActionResult> OnPostResetColumnsAsync(long id, string? sourceId, CancellationToken cancellationToken)
     {
         if (users.GetUserId(User) is not { } userId)
         {
@@ -123,10 +123,10 @@ public sealed class DetailsModel(
         }
 
         await preferences.ResetAsync(userId, cancellationToken);
-        return RedirectToPage("/Sessions/Details", null, new { id }, "throws");
+        return RedirectToPage("/Sessions/Details", null, new { id, sourceId }, "throws");
     }
 
-    public async Task<IActionResult> OnPostBaselineAsync(long id, [FromForm] bool? included, CancellationToken cancellationToken)
+    public async Task<IActionResult> OnPostBaselineAsync(long id, string? sourceId, [FromForm] bool? included, CancellationToken cancellationToken)
     {
         if (users.GetUserId(User) is not { } userId)
         {
@@ -138,32 +138,29 @@ public sealed class DetailsModel(
             return BadRequest();
         }
 
-        var access = await sessions.FindSummaryAsync(userId, id, cancellationToken);
-        if (access.Value is null)
+        var session = await sessions.FindSummaryAsync(userId, sourceId, id, cancellationToken);
+        if (session is null)
         {
-            Issue = access.Issue;
-            return Issue == SessionReadIssue.NotFound ? NotFound() : Page();
+            return NotFound();
         }
 
-        await baselinePreferences.SetIncludedAsync(userId, id, included.Value, cancellationToken);
-        return RedirectToPage("/Sessions/Details", new { id });
+        await baselinePreferences.SetIncludedAsync(userId, session.SourceId, id, included.Value, cancellationToken);
+        return RedirectToPage("/Sessions/Details", new { id, sourceId });
     }
 
-    private async Task LoadDisplayPreferencesAsync(string userId, long id, CancellationToken cancellationToken)
+    private async Task LoadDisplayPreferencesAsync(string userId, SessionSummary session, CancellationToken cancellationToken)
     {
         Columns = await preferences.ReadAsync(userId, cancellationToken);
-        IncludeInBaseline = !await baselinePreferences.IsExcludedAsync(userId, id, cancellationToken);
+        IncludeInBaseline = !await baselinePreferences.IsExcludedAsync(userId, session.SourceId, session.Id, cancellationToken);
         Units = await measurements.ReadAsync(userId, cancellationToken);
     }
 
-    private async Task LoadAsync(string userId, long id, CancellationToken cancellationToken)
+    private async Task LoadAsync(string userId, string? sourceId, long id, CancellationToken cancellationToken)
     {
-        var result = await sessions.FindAsync(userId, id, cancellationToken);
-        Overview = result.Value;
-        Issue = result.Issue;
+        Overview = await sessions.FindAsync(userId, sourceId, id, cancellationToken);
         if (Overview is not null)
         {
-            PhotoKeys = await photos.FindKeysAsync(userId, Overview.Balls, cancellationToken);
+            PhotoKeys = await photos.FindKeysAsync(userId, Overview.Summary.SourceId, Overview.Balls, cancellationToken);
         }
     }
 }
