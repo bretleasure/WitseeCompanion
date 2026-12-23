@@ -27,7 +27,10 @@ source /etc/os-release
    -f $package_dir/witsee-companion.env.example && -f $package_dir/witsee-companion.nginx.conf &&
    -f $package_dir/update-witsee-companion.sh ]] ||
     die 'The release package is missing deployment files.'
-[[ ! -e /opt/witsee-companion && ! -e $configuration && ! -e /var/lib/witsee-companion ]] ||
+[[ ! -e /opt/witsee-companion && ! -e $configuration && ! -e /var/lib/witsee-companion &&
+   ! -e /etc/systemd/system/witsee-companion.service &&
+   ! -e /etc/nginx/sites-available/witsee-companion &&
+   ! -e /etc/nginx/sites-enabled/witsee-companion && ! -L /etc/nginx/sites-enabled/witsee-companion ]] ||
     die 'Companion already has deployment files in this guest. Use the upgrade or recovery guide to preserve them.'
 
 scratch=$(mktemp -d)
@@ -90,7 +93,6 @@ sed -e 's|/etc/letsencrypt/live/companion.example.com|/etc/witsee-companion/tls|
     "$package_dir/witsee-companion.nginx.conf" > "$scratch/witsee-companion"
 install -m 0644 "$scratch/witsee-companion" /etc/nginx/sites-available/witsee-companion
 ln -s /etc/nginx/sites-available/witsee-companion /etc/nginx/sites-enabled/witsee-companion
-rm -f /etc/nginx/sites-enabled/default
 nginx -t
 
 systemctl daemon-reload

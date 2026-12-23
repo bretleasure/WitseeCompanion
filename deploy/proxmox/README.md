@@ -4,7 +4,7 @@ The reference deployment uses an unprivileged Debian 13 x64 system container. It
 
 ## Install from a GitHub release
 
-From a **root shell on the Proxmox host**, download the installer from your GitHub repository and run it. Replace `OWNER/REPOSITORY` and the example workstation IP. The installer uses the release it came from and checks the package against the checksum embedded in that installer before creating the LXC.
+Start your existing Debian 13 amd64 LXC and open a **root shell inside the guest**. Download the installer from your GitHub repository. Replace `OWNER/REPOSITORY` and the example workstation IP. If you need the download tools, run `apt-get update && apt-get install -y ca-certificates curl` in the guest first.
 
 ```sh
 installer=$(mktemp)
@@ -12,20 +12,20 @@ curl -fsSL -o "$installer" https://github.com/OWNER/REPOSITORY/releases/latest/d
   && bash "$installer" --allow 192.0.2.20
 ```
 
-The defaults are an unprivileged Debian 13 LXC, DHCP on `vmbr0`, 2 cores, 1 GiB RAM, and 8 GiB of disk. The installer chooses an available container ID and storage when you omit those options. Run `bash "$installer" --help` to see the container, storage, bridge, and resource overrides. If you connect to the Proxmox host over SSH from your workstation, the installer can use that client's IPv4 address for setup. Use `--allow` when you open the site from a different machine or use the Proxmox web shell. Give the guest a DHCP reservation so its HTTPS address stays consistent.
+The installer verifies the release archive against its embedded checksum, installs the ASP.NET Core runtime and Nginx, and starts Companion. It uses the guest's existing IPv4 address. Pass `--address IP` if the guest has multiple IPv4 addresses. If you connect directly to the guest over SSH from your workstation, the installer can use that client's IPv4 address for the allowlist. Use `--allow` when opening the site from another machine or running the installer from the Proxmox console. Assign the guest a stable IP address so its setup certificate stays valid.
 
-The installer prints the guest HTTPS URL and the command to export its public setup CA certificate. Copy that certificate to your workstation and trust it before opening the site to create your first administrator. The bootstrap HTTPS site allows the specified management address or CIDR. For a permanent hostname or a different reverse proxy, follow the HTTPS configuration section below.
+The installer prints the guest HTTPS URL and the path to the public setup CA certificate. Copy `/etc/witsee-companion/tls/ca.crt` from the guest to your workstation and trust it before opening the site to create your first administrator. The setup site allows the specified management address or CIDR. For a permanent hostname or a different reverse proxy, follow the HTTPS configuration section below.
 
 ### Publish the installer on GitHub
 
-Push this repository to GitHub and enable Actions. Push a tag starting with `v`, for example `v0.1.0`. The **Publish Proxmox release** workflow runs the offline tests, builds and checks the package, and publishes the Linux x64 archive, its SHA-256 file, the installer, and the updater. The installer takes its repository and version from the workflow. A public release lets Proxmox download the assets without a token. [GitHub Releases CLI](https://cli.github.com/manual/gh_release_create)
+Push this repository to GitHub and enable Actions. Push a tag starting with `v`, for example `v0.1.0`. The **Publish Proxmox release** workflow runs the offline tests, builds and checks the package, and publishes the Linux x64 archive, its SHA-256 file, the installer, and the updater. The installer takes its repository and version from the workflow. A public release lets the guest download the assets without a token. [GitHub Releases CLI](https://cli.github.com/manual/gh_release_create)
 
 ```sh
 git tag v0.1.0
 git push <github-remote> v0.1.0
 ```
 
-Use your GitHub remote name in the push command. For a private repository, download both the installer and its matching archive using authenticated GitHub access on your workstation, copy them to the Proxmox host, and pass `--archive /path/to/witsee-companion-linux-x64.tar.gz`. The same checksum check applies.
+Use your GitHub remote name in the push command. For a private repository, download both the installer and its matching archive using authenticated GitHub access on your workstation, copy them into the Debian guest, and pass `--archive /path/to/witsee-companion-linux-x64.tar.gz`. The same checksum check applies.
 
 You can also build the release assets yourself from the repository root with the .NET 10 SDK.
 
@@ -238,7 +238,7 @@ Verify a local administrator can sign in, the saved Witsee token still verifies,
 ## Proxmox acceptance checks
 
 - [ ] Record the Proxmox version and Debian guest version from `pveversion` and `/etc/os-release`.
-- [ ] Install in a fresh unprivileged LXC, complete setup over HTTPS, and import and browse a Witsee session and throw.
+- [ ] Run the release installer inside an existing unprivileged Debian 13 LXC, complete setup over HTTPS, and import and browse a Witsee session and throw.
 - [ ] Configure an OIDC provider through the proxy, link the local administrator, and sign in to that account through the provider.
 - [ ] Reboot the LXC and confirm `systemctl is-active witsee-companion` reports `active`. Verify the saved token.
 - [ ] Run `update` inside the guest after publishing a newer stable release. Verify the release, pre-upgrade backup, and archived data after startup.
