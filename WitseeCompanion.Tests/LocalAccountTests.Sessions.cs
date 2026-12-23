@@ -69,6 +69,75 @@ public sealed partial class LocalAccountTests
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SessionViewsIncludeThrowsFromTheNextPage(bool repeatCursor)
+    {
+        const string sessionsPath = "/api/integrations/v1/bowling-sessions";
+        const string sessionPath = sessionsPath + "/501";
+        const string cursor = "next+10/==";
+        const string summary = """{"id":501,"name":"League night","throwsCount":12}""";
+        var continuationRequests = 0;
+
+        using var app = new AccountApp(_storage.FullName, (request, _) =>
+        {
+            Assert.Equal(AdminWitseeToken, request.Headers.Authorization?.Parameter);
+            var uri = request.RequestUri!;
+            switch (uri.AbsolutePath)
+            {
+                case sessionsPath:
+                    return Task.FromResult(WitseeReply(HttpStatusCode.OK, $$"""{"items":[{{summary}}]}"""));
+
+                case sessionPath:
+                    return Task.FromResult(WitseeReply(HttpStatusCode.OK, summary));
+
+                case sessionPath + "/throws":
+                    var secondPage = uri.Query.Length > 0;
+                    if (secondPage)
+                    {
+                        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+                        Assert.Equal(cursor, query["cursor"].ToString());
+                        Assert.Equal(1, Interlocked.Increment(ref continuationRequests));
+                    }
+
+                    var items = (secondPage ? Enumerable.Range(10, 3) : Enumerable.Range(1, 10))
+                        .Select(number => new
+                        {
+                            id = number,
+                            bowlingSessionId = 501,
+                            throwNumber = number,
+                            releaseRpm = number > 10 ? 400 : 100
+                        });
+                    var body = JsonSerializer.Serialize(new
+                    {
+                        items,
+                        totalCount = 12,
+                        nextCursor = !secondPage || repeatCursor ? cursor : null
+                    });
+                    return Task.FromResult(WitseeReply(HttpStatusCode.OK, body));
+
+                default:
+                    throw new InvalidOperationException($"Unexpected Witsee pagination request {uri.AbsolutePath}.");
+            }
+        });
+        using var admin = CreateClient(app);
+        await CreateAndSignInAdminAsync(admin);
+        using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
+        Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+
+        var details = await admin.GetStringAsync("/Sessions/501");
+        Assert.Equal(12, Regex.Matches(details, "/Sessions/501/Throws/\\d+\"").Count);
+        Assert.Contains("<strong>150</strong>", BaselineRpmPanel(details));
+        Assert.Equal(repeatCursor, details.Contains("Some history is missing.", StringComparison.Ordinal));
+
+        var throwPage = await admin.GetStringAsync("/Sessions/501/Throws/12");
+        Assert.Contains("Throw #12", throwPage);
+        var baseline = await admin.GetStringAsync(BaselinePath);
+        Assert.Contains("<strong>150</strong>", BaselineRpmPanel(baseline));
+        Assert.Equal(1, continuationRequests);
+    }
+
     [Fact]
     public async Task BallPhotosAreValidatedPrivateAndReusedAcrossSessions()
     {

@@ -13,7 +13,8 @@ public interface IWitseeApi
 
 	[Get("/api/integrations/v1/bowling-sessions/{sessionId}/throws")]
 	public Task<ItemsList<ThrowDto>> GetThrowsBySessionId(
-		long sessionId, [Authorize] string accessToken, CancellationToken cancellationToken = default);
+		long sessionId, [Authorize] string accessToken, CancellationToken cancellationToken = default,
+		[AliasAs("cursor")] string? cursor = null);
 
 	[Get("/api/integrations/v1/throws/{throwId}")]
 	public Task<CalculationDto> GetCalculationByThrowId(

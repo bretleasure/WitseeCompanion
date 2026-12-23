@@ -43,12 +43,11 @@ public sealed class SessionThrowReader(IHostApplicationLifetime lifetime) : IDis
                 await _requests.WaitAsync(timeout.Token);
                 try
                 {
-                    var page = await companionService.GetSessionThrowPage(sessionId, credential.Token, timeout.Token);
-                    var throws = page.Items
+                    var listing = await companionService.GetSessionThrowList(sessionId, credential.Token, timeout.Token);
+                    var throws = listing.Items
                         .Where(item => item.Id > 0 && (item.BowlingSessionId == 0 || item.BowlingSessionId == sessionId))
                         .OrderBy(item => item.ThrowNumber).ThenBy(item => item.Id).ToList();
-                    var result = new SessionThrows(throws,
-                        !string.IsNullOrEmpty(page.NextCursor) || page.TotalCount > throws.Count || page.Items.Count != throws.Count);
+                    var result = new SessionThrows(throws, listing.Partial || listing.Items.Count != throws.Count);
                     var size = Math.Max(1, throws.Count);
                     if (size <= MaxCachedThrows && !timeout.IsCancellationRequested)
                     {

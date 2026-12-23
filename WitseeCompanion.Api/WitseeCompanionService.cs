@@ -21,6 +21,12 @@ public class WitseeCompanionService(WitseeService witseeService)
 		return witseeService.GetThrowPage(sessionId, accessToken, cancellationToken);
 	}
 
+	public Task<SessionThrowList> GetSessionThrowList(
+		long sessionId, string accessToken, CancellationToken cancellationToken = default)
+	{
+		return witseeService.GetSessionThrowList(sessionId, accessToken, cancellationToken);
+	}
+
 	public Task<SessionDto> GetSessionSummary(long sessionId, string accessToken, CancellationToken cancellationToken = default)
 	{
 		return witseeService.GetSessionById(sessionId, accessToken, cancellationToken);
