@@ -71,7 +71,7 @@ jobs:
           else
             notes="$RUNNER_TEMP/proxmox-release-notes.md"
             {
-              printf '%s\n\n' '### Proxmox LXC' 'Run as root in an existing Debian 13 amd64 LXC. Make sure curl and ca-certificates are installed.'
+              printf '%s\n\n' '### Proxmox LXC' 'Run as root in an existing Debian 13 amd64 LXC. Make sure curl and ca-certificates are installed. Enter your public hostname at the installer prompt.'
               printf '%s\n' '```sh' 'installer=$(mktemp)'
               printf 'curl -fsSL -o "$installer" https://github.com/%s/releases/download/%s/install-proxmox.sh && bash "$installer"\n' "$GITHUB_REPOSITORY" "$tag"
               printf '%s\n\n' '```'

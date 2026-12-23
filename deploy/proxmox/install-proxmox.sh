@@ -19,6 +19,7 @@ Usage: bash install-proxmox.sh [options]
 Installs Witsee Companion and the ASP.NET Core runtime inside an existing
 Debian 13 amd64 guest. Run as root in the guest console.
 
+  --hostname NAME      Public hostname used by the proxy (prompted when omitted)
   --address IP         IPv4 address to bind on port 5080 (default: 0.0.0.0, all IPv4 interfaces)
   --archive FILE       Use a local copy of this exact release package
   -h, --help           Show this help
@@ -35,16 +36,23 @@ valid_ipv4() {
     done
 }
 
+valid_hostname() {
+    local label='[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
+    [[ ${#1} -le 253 && $1 =~ ^$label(\.$label)*$ ]]
+}
+
 address=0.0.0.0
+public_hostname=
 local_archive=
 while (($#)); do
     case "$1" in
         -h|--help) usage; exit 0 ;;
-        --address|--archive)
+        --hostname|--address|--archive)
             if (($# < 2)) || [[ -z $2 || $2 == --* ]]; then
                 die "Missing value for $1."
             fi
             case "$1" in
+                --hostname) public_hostname=$2 ;;
                 --address) address=$2 ;;
                 --archive) local_archive=$2 ;;
             esac
@@ -69,6 +77,19 @@ systemctl show --property=Version --value >/dev/null 2>&1 ||
 
 valid_ipv4 "$address" || die 'Use --address with a valid IPv4 address.'
 
+if [[ -z $public_hostname && -t 0 ]]; then
+    while :; do
+        read -r -p 'Public hostname used by your proxy (for example bowling.example.com) ' public_hostname ||
+            die 'Pass --hostname NAME to specify the public hostname.'
+        if valid_hostname "$public_hostname"; then
+            break
+        fi
+        printf 'Enter a hostname without a scheme, port, or path.\n' >&2
+    done
+fi
+valid_hostname "$public_hostname" ||
+    die 'Use --hostname NAME with a hostname such as bowling.example.com, without a scheme, port, or path.'
+
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 
@@ -88,7 +109,7 @@ fi
     die 'The release package checksum did not match this installer.'
 
 tar --no-same-owner --no-same-permissions -xzf "$scratch/$asset" -C "$scratch"
-bash "$scratch/install-in-guest.sh" "$scratch" "$address" "$release_tag"
+bash "$scratch/install-in-guest.sh" "$scratch" "$address" "$release_tag" "$public_hostname"
 
 if [[ $address == 0.0.0.0 ]]; then
     printf '\nWitsee Companion is listening on port 5080 on all IPv4 interfaces.\n'
@@ -96,4 +117,4 @@ if [[ $address == 0.0.0.0 ]]; then
 else
     printf '\nWitsee Companion is listening at http://%s:5080.\n' "$address"
 fi
-printf 'Set the public hostname and trusted proxy in /etc/witsee-companion/service.env before opening the setup page via HTTPS.\n'
+printf 'Configure the trusted proxy in /etc/witsee-companion/service.env, then open https://%s/ to finish setup.\n' "$public_hostname"

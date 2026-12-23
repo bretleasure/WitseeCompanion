@@ -12,6 +12,8 @@ curl -fsSL -o "$installer" https://github.com/OWNER/REPOSITORY/releases/latest/d
   && bash "$installer"
 ```
 
+Enter the hostname you will open in your browser, such as `bowling.example.com`, without a scheme, port, or path. The installer saves it as `AllowedHosts`. For an unattended install, run `bash "$installer" --hostname bowling.example.com`.
+
 The installer verifies the archive, installs the ASP.NET Core runtime, and enables the Companion service. Companion listens on port 5080 on all IPv4 interfaces by default. Use `http://<LXC_IP>:5080` as the origin for a proxy or tunnel connector outside the guest. To listen on a specific interface, pass `--address IP` or edit `ASPNETCORE_URLS` in `/etc/witsee-companion/service.env`. Follow [Connect your proxy](#connect-your-proxy) to configure the public HTTPS hostname and open setup.
 
 ### Publish the installer on GitHub
@@ -128,7 +130,7 @@ systemctl status witsee-companion --no-pager
 
 ## Connect your proxy
 
-Edit `/etc/witsee-companion/service.env` inside the LXC. Use your browser-facing hostname for `AllowedHosts`, without a scheme or port.
+Edit `/etc/witsee-companion/service.env` inside the LXC to configure the trusted proxy. The release installer sets `AllowedHosts` from the hostname you enter. For a manual install or hostname change, use your browser-facing hostname without a scheme or port.
 
 | Where the proxy or connector runs | Proxy upstream | `Proxy__KnownProxies__0` |
 | --- | --- | --- |

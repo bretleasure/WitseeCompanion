@@ -7,10 +7,11 @@ die() {
     exit 1
 }
 
-(( $# == 3 )) || die 'Pass the extracted release directory, bind address, and release tag.'
+(( $# == 4 )) || die 'Pass the extracted release directory, bind address, release tag, and public hostname.'
 package_dir=$1
 address=$2
 release_tag=$3
+public_hostname=$4
 readonly service=witsee-companion
 readonly configuration=/etc/witsee-companion
 
@@ -20,7 +21,8 @@ source /etc/os-release
 [[ $ID == debian && $VERSION_ID == 13 && $(dpkg --print-architecture) == amd64 ]] ||
     die 'The package requires Debian 13 amd64.'
 [[ $address =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ &&
-   $release_tag =~ ^v[A-Za-z0-9._-]+$ ]] || die 'Invalid bind address or release tag.'
+   $release_tag =~ ^v[A-Za-z0-9._-]+$ && $public_hostname =~ ^[A-Za-z0-9.-]+$ ]] ||
+    die 'Invalid bind address, release tag, or public hostname.'
 [[ -f $package_dir/app/WitseeCompanion.Web.dll && -f $package_dir/witsee-companion.service &&
    -f $package_dir/witsee-companion.env.example &&
    -f $package_dir/update-witsee-companion.sh ]] ||
@@ -62,7 +64,8 @@ cp -a "$package_dir/app/." "$release_dir/"
 chmod -R go-w "$release_dir"
 ln -s "$release_dir" /opt/witsee-companion/current
 install -m 0644 "$package_dir/witsee-companion.service" /etc/systemd/system/witsee-companion.service
-sed "s|^ASPNETCORE_URLS=.*|ASPNETCORE_URLS=http://$address:5080|" \
+sed -e "s|^ASPNETCORE_URLS=.*|ASPNETCORE_URLS=http://$address:5080|" \
+    -e "s|^AllowedHosts=.*|AllowedHosts=$public_hostname|" \
     "$package_dir/witsee-companion.env.example" > "$scratch/service.env"
 install -m 0600 "$scratch/service.env" "$configuration/service.env"
 
