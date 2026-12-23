@@ -66,6 +66,7 @@ ln -s "$release_dir" /opt/witsee-companion/current
 install -m 0644 "$package_dir/witsee-companion.service" /etc/systemd/system/witsee-companion.service
 sed -e "s|^ASPNETCORE_URLS=.*|ASPNETCORE_URLS=http://$address:5080|" \
     -e "s|^AllowedHosts=.*|AllowedHosts=$public_hostname|" \
+    -e "s|^Oidc__PublicBaseUrl=.*|Oidc__PublicBaseUrl=https://$public_hostname|" \
     "$package_dir/witsee-companion.env.example" > "$scratch/service.env"
 install -m 0600 "$scratch/service.env" "$configuration/service.env"
 

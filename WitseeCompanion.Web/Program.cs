@@ -1,5 +1,7 @@
 using System.Net;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -61,15 +63,18 @@ builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
 })
     .AddEntityFrameworkStores<CompanionDbContext>();
 
-var cookieSecurity = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+var allowHttp = builder.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Hosting:AllowHttp");
+builder.Services.Configure<CookiePolicyOptions>(options =>
+    options.Secure = allowHttp ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always);
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";
     options.AccessDeniedPath = "/Account/AccessDenied";
     options.Cookie.Name = "WitseeCompanion.Session";
     options.Cookie.HttpOnly = true;
-    options.Cookie.SecurePolicy = cookieSecurity;
     options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Events.OnRedirectToLogin = UseRelativeRedirect(options.Events.OnRedirectToLogin);
+    options.Events.OnRedirectToAccessDenied = UseRelativeRedirect(options.Events.OnRedirectToAccessDenied);
     options.Events.OnSigningIn = context =>
     {
         context.Properties.Items.TryAdd(OidcHost.ApplicationSession, Guid.NewGuid().ToString("N"));
@@ -78,7 +83,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Events.OnValidatePrincipal = OidcRegistration.ValidateApplicationCookieAsync;
 });
 builder.Services.AddCompanionOidc();
-builder.Services.AddAntiforgery(options => options.Cookie.SecurePolicy = cookieSecurity);
+// Cookie policy marks the antiforgery cookie Secure at issuance even on an HTTP origin behind HTTPS.
+builder.Services.AddAntiforgery();
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
     .AddPolicy(AccountAccess.Administrator, policy => policy.RequireRole(AccountAccess.Administrator));
@@ -143,6 +149,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 
 app.UseForwardedHeaders();
+app.UseCookiePolicy();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -152,3 +159,11 @@ app.MapStaticAssets().AllowAnonymous();
 app.MapRazorPages();
 
 await app.RunAsync();
+
+static Func<RedirectContext<CookieAuthenticationOptions>, Task> UseRelativeRedirect(
+    Func<RedirectContext<CookieAuthenticationOptions>, Task> redirect) => context =>
+{
+    // Keep the browser's scheme and hostname when the proxy uses HTTP for the origin connection.
+    context.RedirectUri = new Uri(context.RedirectUri, UriKind.Absolute).PathAndQuery;
+    return redirect(context);
+};

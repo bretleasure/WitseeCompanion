@@ -130,14 +130,14 @@ systemctl status witsee-companion --no-pager
 
 ## Connect your proxy
 
-Edit `/etc/witsee-companion/service.env` inside the LXC to configure the trusted proxy. The release installer sets `AllowedHosts` from the hostname you enter. For a manual install or hostname change, use your browser-facing hostname without a scheme or port.
+The release installer sets `AllowedHosts` from the browser-facing hostname you enter. For a manual install or hostname change, edit the value in `/etc/witsee-companion/service.env`. Use the hostname without a scheme or port.
 
-| Where the proxy or connector runs | Proxy upstream | `Proxy__KnownProxies__0` |
-| --- | --- | --- |
-| Inside the LXC | `http://127.0.0.1:5080` | `127.0.0.1` |
-| On another machine or guest | `http://192.0.2.30:5080` with your LXC's private IP | The source IP of the proxy or `cloudflared` connector |
+| Where the proxy or connector runs | Proxy upstream |
+| --- | --- |
+| Inside the LXC | `http://127.0.0.1:5080` |
+| On another machine or guest | `http://192.0.2.30:5080` with your LXC's private IP |
 
-For a remote proxy, restrict TCP port 5080 to the proxy or connector at the guest firewall. To switch an existing install to the default bind, set `ASPNETCORE_URLS=http://0.0.0.0:5080`. Apply environment changes with `systemctl restart witsee-companion`. The browser uses the HTTPS address served by your proxy. [ASP.NET Core forwarded headers](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0)
+The proxy serves HTTPS to the browser. Companion issues secure cookies and uses relative sign-in redirects so the browser keeps its HTTPS URL. You can optionally set `Proxy__KnownProxies__0` to report forwarded client addresses for per-client rate limits. For a remote proxy, restrict TCP port 5080 to the proxy or connector at the guest firewall. Apply any environment changes with `systemctl restart witsee-companion`. [ASP.NET Core forwarded headers](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0)
 
 ### Existing Nginx
 
@@ -145,7 +145,11 @@ Point your Nginx upstream at the HTTP origin from the table. Preserve the public
 
 ### Cloudflare Tunnel
 
-Create a published application route for your public hostname with the HTTP origin from the table as its service URL. If you configure an HTTP Host Header override, set it to the same public hostname. Set `Proxy__ForwardedForHeaderName=CF-Connecting-IP` in the guest's environment file so Companion uses Cloudflare's single client IP alongside `X-Forwarded-Proto`. Configure Companion to trust the connector's source IP as shown in the table. Apply a Cloudflare Access policy for your account before opening setup. [Published application routes](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/routing-to-tunnel/) · [Origin parameters](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) · [Cloudflare request headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/)
+Create a published application route for your public hostname with the HTTP origin from the table as its service URL. If you configure an HTTP Host Header override, set it to the same public hostname. If you configure forwarded client IP reporting, set `Proxy__ForwardedForHeaderName=CF-Connecting-IP` and use the connector's source IP as the optional trusted proxy. Apply a Cloudflare Access policy for your account before opening setup. [Published application routes](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/routing-to-tunnel/) · [Origin parameters](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) · [Cloudflare request headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/)
+
+### Direct HTTP on a private LAN
+
+To sign in directly over HTTP, set `Hosting__AllowHttp=true` in `/etc/witsee-companion/service.env` and add the LXC IP to `AllowedHosts` as a second entry, separated by a semicolon. For example, use `AllowedHosts=bowling.example.com;192.0.2.30`. Restart the service, then use port 5080 from your private network. Leave this option disabled for a public HTTPS deployment.
 
 ### Create the administrator
 

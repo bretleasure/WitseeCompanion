@@ -117,4 +117,4 @@ if [[ $address == 0.0.0.0 ]]; then
 else
     printf '\nWitsee Companion is listening at http://%s:5080.\n' "$address"
 fi
-printf 'Configure the trusted proxy in /etc/witsee-companion/service.env, then open https://%s/ to finish setup.\n' "$public_hostname"
+printf 'Open https://%s/ through your proxy to finish setup.\n' "$public_hostname"

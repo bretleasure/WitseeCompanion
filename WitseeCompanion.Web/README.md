@@ -98,7 +98,8 @@ Provide the following through the service's configuration or environment. Use a 
 | `Storage__KeyProtectionCertificatePath` | Absolute path to a PKCS#12 certificate file outside the web root. The certificate must include its RSA private key and be readable by the service account. |
 | `Storage__KeyProtectionCertificatePassword` | Certificate password, when required. Supply it through the host's secret configuration. |
 | `Storage__KeyProtectionCertificatePasswordFile` | Absolute path to a private password file. It takes precedence over the inline certificate password setting. |
-| `Proxy__KnownProxies__0` | IP of a trusted reverse proxy that supplies the public scheme and client address. Use successive array indexes for additional proxy addresses. |
+| `Hosting__AllowHttp` | Set to `true` to permit direct browser sign-in over HTTP on a private LAN. Production defaults to secure cookies. |
+| `Proxy__KnownProxies__0` | Optional trusted proxy address for forwarded client IP reporting and per-client rate limits. Use successive array indexes for additional proxy addresses. |
 | `Proxy__ForwardedForHeaderName` | Client IP header accepted from a configured trusted proxy. Defaults to `X-Forwarded-For`. Use `CF-Connecting-IP` for a trusted Cloudflare Tunnel connector. |
 | `AllowedHosts` | Public hostname allowed in incoming Host headers. The reverse proxy preserves that header. |
 | `Oidc__PublicBaseUrl` | Optional public HTTPS origin used when no public base URL has been saved in Administration. |

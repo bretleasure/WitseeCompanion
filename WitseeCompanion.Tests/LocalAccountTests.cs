@@ -216,7 +216,7 @@ public sealed partial class LocalAccountTests : IDisposable
         string dataDirectory,
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? witseeTransport = null,
         bool? showThrowVisualizationPreviews = null, int? syncIntervalMinutes = 0,
-        Action<IWebHostBuilder>? configure = null)
+        Action<IWebHostBuilder>? configure = null, IReadOnlyDictionary<string, string?>? hostSettings = null)
         : WebApplicationFactory<CompanionDbContext>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -242,7 +242,14 @@ public sealed partial class LocalAccountTests : IDisposable
                 settings["Features:ThrowVisualizationPreviews"] = enabled.ToString();
             }
 
-            builder.ConfigureHostConfiguration(configuration => configuration.AddInMemoryCollection(settings));
+            builder.ConfigureHostConfiguration(configuration =>
+            {
+                configuration.AddInMemoryCollection(settings);
+                if (hostSettings is not null)
+                {
+                    configuration.AddInMemoryCollection(hostSettings);
+                }
+            });
             return base.CreateHost(builder);
         }
     }
