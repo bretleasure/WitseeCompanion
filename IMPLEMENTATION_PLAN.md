@@ -124,7 +124,7 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 
 ### 12. Configure OpenID Connect and sign-in
 
-- [ ] Complete. Commit SHA pending.
+- [x] Complete. Commit `dedc7fe19dc240fcd7076d02f73c777e406b8f4f`.
 - **Depends on** Task 2. Follow the bowling UI tasks in the proposed release order so newly provisioned users can immediately configure and use Witsee.
 - **Deliverable** Add an admin-only settings page for the enabled state, issuer, client ID, and client secret. Store the secret with Data Protection under a purpose distinct from Witsee tokens. Show the exact callback URL using the configured public HTTPS base URL, for example `https://companion.example.com/signin-oidc`. Display saved and active status so operators can tell when a restart is pending. Keep the local sign-in path available if the provider is disabled, unreachable, or misconfigured.
 - **Provider integration** Use an OIDC confidential client, discovery, and the ASP.NET Core OIDC middleware with authorization code flow and PKCE. Keep issuer, audience, signature, lifetime, state, and nonce validation enabled. Request only claims needed for sign-in and issue the app's own Identity cookie. Constrain discovery and back-channel requests to trusted HTTPS origins, disable redirects, and require explicit host configuration for any additional provider origin. Keep credentials and protocol tokens out of logs and app cookies.
