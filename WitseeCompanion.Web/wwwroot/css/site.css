@@ -53,7 +53,6 @@ a {
 }
 
 .site-header {
-    border-block-start: 0.1875rem solid var(--highlight);
     border-block-end: 1px solid var(--border);
     background: #0a101cdd;
 }

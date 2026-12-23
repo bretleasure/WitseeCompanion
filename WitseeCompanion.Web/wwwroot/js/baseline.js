@@ -21,7 +21,7 @@ function drawChart(panel) {
     context.scale(scale, scale);
 
     const colors = getComputedStyle(panel);
-    const accent = colors.getPropertyValue("--accent").trim();
+    const seriesColor = colors.getPropertyValue("--highlight").trim();
     const ink = colors.getPropertyValue("--muted-text").trim();
     const border = colors.getPropertyValue("--border").trim();
     const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
@@ -69,8 +69,8 @@ function drawChart(panel) {
         context.fillText(points.at(-1).label, right, height - 10, (right - left) / 2);
     }
 
-    context.strokeStyle = accent;
-    context.fillStyle = accent;
+    context.strokeStyle = seriesColor;
+    context.fillStyle = seriesColor;
     context.lineWidth = 2;
     context.lineJoin = "round";
     context.beginPath();
