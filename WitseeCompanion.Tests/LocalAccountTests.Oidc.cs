@@ -205,6 +205,14 @@ public sealed partial class LocalAccountTests
             Assert.Equal(ProviderPage, GetLocalRedirect(disabled));
             Assert.Contains("sign-in is active.", await oidcAdmin.GetStringAsync(ProviderPage));
 
+            var otherAdminId = await CreateManagedMemberAsync(restarted);
+            var roleToken = await ReadFormTokenAsync(oidcAdmin, AdminUsersPath);
+            using var promoted = await PostUserRoleAsync(oidcAdmin, otherAdminId, true, roleToken);
+            Assert.Equal(AdminUsersPath, GetLocalRedirect(promoted));
+            using var protectedRole = await PostUserRoleAsync(oidcAdmin, administratorId, false, roleToken);
+            Assert.Contains("Keep an administrator linked to the active provider",
+                await protectedRole.Content.ReadAsStringAsync());
+
             var login = await guest.GetStringAsync(LocalLoginPage);
             Assert.Contains("Sign in with " + TestProviderName, login);
             Assert.DoesNotContain("autocomplete=\"current-password\"", login);

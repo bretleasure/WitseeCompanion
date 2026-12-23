@@ -163,8 +163,8 @@ public sealed class ArchiveImporter(
         if (session is null)
         {
             // Persist discoveries even if one of the subsequent detail requests fails.
-            session = await SaveSessionAsync(source, summary, discoveryJson, null, null, refreshDetails: false, recheck: false,
-                cancellationToken);
+            session = await SaveSessionAsync(source, credential.Version, summary, discoveryJson, null, null,
+                refreshDetails: false, recheck: false, cancellationToken);
             if (session is null)
             {
                 return true;
@@ -179,7 +179,8 @@ public sealed class ArchiveImporter(
                 : null;
             var listing = await TryReadAsync(() => witsee.GetSessionThrowList(summary.Id, credential.Token, cancellationToken),
                 cancellationToken);
-            session = await SaveSessionAsync(source, summary, discoveryJson, detail, listing, refreshDetails, recheck, cancellationToken);
+            session = await SaveSessionAsync(source, credential.Version, summary, discoveryJson, detail, listing,
+                refreshDetails, recheck, cancellationToken);
             if (session is null)
             {
                 return true;
@@ -210,12 +211,13 @@ public sealed class ArchiveImporter(
     }
 
     private async Task<ArchivedSession?> SaveSessionAsync(
-        ArchiveSource source, SessionDto summary, string discoveryJson, SessionDto? detail, SessionThrowList? listing,
+        ArchiveSource source, string version, SessionDto summary, string discoveryJson, SessionDto? detail, SessionThrowList? listing,
         bool refreshDetails, bool recheck, CancellationToken cancellationToken)
     {
-        // Check deletion records under the same writer transaction that saves the archive rows.
+        // Recheck the connection and local deletions in the writer transaction before saving remote data.
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        if (await deletions.IsSessionDeletedAsync(source.UserId, source.Id, summary.Id, cancellationToken))
+        if (!await IsCurrentAsync(source, version, cancellationToken) ||
+            await deletions.IsSessionDeletedAsync(source.UserId, source.Id, summary.Id, cancellationToken))
         {
             return null;
         }

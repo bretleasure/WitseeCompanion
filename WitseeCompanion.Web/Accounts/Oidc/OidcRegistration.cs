@@ -93,6 +93,14 @@ internal static class OidcRegistration
             }
         }
 
+        var signIn = context.HttpContext.RequestServices.GetRequiredService<SignInManager<IdentityUser>>();
+        if (await signIn.ValidateSecurityStampAsync(context.Principal) is null)
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+            return;
+        }
+
         await SecurityStampValidator.ValidatePrincipalAsync(context);
     }
 }

@@ -51,6 +51,15 @@ In Pocket ID, open **Administration → Clients** and create a **Confidential** 
 
 For a provider that publishes token or signing-key endpoints on a separate HTTPS origin, explicitly list the trusted origins using `Oidc__TrustedOrigins__0`, `Oidc__TrustedOrigins__1`, and so on. Use exact origins, without paths. Pocket ID can publish separate internal endpoints when configured to do so. [Pocket ID discovery and endpoints](https://pocket-id.org/docs/reference/oidc)
 
+## Manage users
+
+Open **Administration → Users** to see Companion account names, sign-in methods, and roles. Save **User** or **Admin** to change a role. The affected user signs in again on their next request. Companion preserves at least one administrator with a local password. When password sign-in is disabled, it also preserves an administrator linked to the active provider.
+
+- **Clear data** removes the user's Witsee token, queued sync, saved sessions and throws, photos, and preferences. The account, role, and linked sign-ins stay available. Adding a Witsee token again can import sessions Witsee still provides.
+- **Delete user** removes the account, its linked sign-ins, and its saved Companion data. Its current sessions expire. If the identity provider still grants the user access, their next OIDC sign-in can create a new standard account.
+
+Both actions show the account name for confirmation and affect only Companion.
+
 ## Connect your Witsee account
 
 After signing in, open **Settings** and enter your Witsee API token. Companion verifies it with Witsee before saving it. Use **Verify saved token** to check the connection again or **Remove token** to disconnect this account. For self-hosting, use the HTTPS site when entering credentials.

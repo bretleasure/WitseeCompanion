@@ -1,0 +1,50 @@
+@page
+@model WitseeCompanion.Web.Pages.Admin.UsersModel
+@{
+    ViewData["Title"] = "Users";
+}
+
+<a class="back-link" asp-page="/Admin/Index">Administration</a>
+<section aria-labelledby="users-heading">
+    <h1 id="users-heading">Users</h1>
+    @if (Model.StatusMessage is { } status)
+    {
+        <p role="status">@status</p>
+    }
+    <div asp-validation-summary="All" class="form-errors" role="alert"></div>
+    <ul class="admin-users">
+        @foreach (var account in Model.Accounts)
+        {
+            var headingId = $"account-{account.Id}";
+            var roleId = $"role-{account.Id}";
+            <li class="session-card admin-user" aria-labelledby="@headingId">
+                <div class="admin-user-name">
+                    <h2 id="@headingId">@account.Name</h2>
+                    @if (account.Id == Model.CurrentUserId)
+                    {
+                        <span>(you)</span>
+                    }
+                    <p>@(account.HasPassword && account.HasProviderLogin ? "Password and OpenID Connect" :
+                          account.HasPassword ? "Password" : account.HasProviderLogin ? "OpenID Connect" : "No sign-in configured")</p>
+                </div>
+                <form method="post" asp-page-handler="Role" class="admin-user-role">
+                    <input type="hidden" name="userId" value="@account.Id" />
+                    <div class="form-field">
+                        <label for="@roleId">Role<span class="visually-hidden"> for @account.Name</span></label>
+                        <select id="@roleId" name="administrator">
+                            <option value="false" selected="@(!account.IsAdministrator)">User</option>
+                            <option value="true" selected="@account.IsAdministrator">Admin</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="sign-out" aria-label="Save role for @account.Name">Save role</button>
+                </form>
+                <div class="admin-user-actions">
+                    <a asp-page="/Admin/RemoveUser" asp-route-userId="@account.Id" asp-route-operation="clear-data"
+                       aria-label="Clear data for @account.Name">Clear data</a>
+                    <a asp-page="/Admin/RemoveUser" asp-route-userId="@account.Id" asp-route-operation="delete"
+                       class="archive-delete-link" aria-label="Delete user @account.Name">Delete user</a>
+                </div>
+            </li>
+        }
+    </ul>
+</section>

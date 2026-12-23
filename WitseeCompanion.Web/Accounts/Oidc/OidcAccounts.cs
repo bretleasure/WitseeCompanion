@@ -62,5 +62,5 @@ public sealed class OidcAccounts(
         return user;
     }
 
-    private static string LoginProvider(string issuer) => "oidc:" + issuer;
+    internal static string LoginProvider(string issuer) => "oidc:" + issuer;
 }

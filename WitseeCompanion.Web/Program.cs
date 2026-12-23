@@ -58,6 +58,7 @@ builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
     .AddPolicy(AccountAccess.Administrator, policy => policy.RequireRole(AccountAccess.Administrator));
 builder.Services.AddScoped<InitialSetup>();
+builder.Services.AddScoped<AccountAdministration>();
 builder.Services.AddScoped<WitseeCredentialService>();
 builder.Services.AddScoped<ArchiveStore>();
 builder.Services.AddScoped<ArchiveDeletions>();
