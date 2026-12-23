@@ -28,10 +28,15 @@ internal static class LocalStorage
         }
 
         var fullPath = GetPrivatePath(path, "Storage:KeyProtectionCertificatePath", environment);
-        var certificate = X509CertificateLoader.LoadPkcs12FromFile(
-            fullPath,
-            configuration["Storage:KeyProtectionCertificatePassword"],
-            X509KeyStorageFlags.EphemeralKeySet);
+        var password = configuration["Storage:KeyProtectionCertificatePassword"];
+        var passwordFile = configuration["Storage:KeyProtectionCertificatePasswordFile"];
+        if (!string.IsNullOrWhiteSpace(passwordFile))
+        {
+            var passwordPath = GetPrivatePath(passwordFile, "Storage:KeyProtectionCertificatePasswordFile", environment);
+            password = File.ReadAllText(passwordPath).TrimEnd('\r', '\n');
+        }
+
+        var certificate = X509CertificateLoader.LoadPkcs12FromFile(fullPath, password, X509KeyStorageFlags.EphemeralKeySet);
 
         using var privateKey = certificate.GetRSAPrivateKey();
         if (privateKey is null)

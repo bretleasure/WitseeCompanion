@@ -88,6 +88,8 @@ If a session was only partially imported, its averages use the measurements Comp
 
 ## Configure a self-hosted instance
 
+For a native Debian 13 container with systemd and HTTPS, use the [Proxmox LXC deployment guide](../deploy/proxmox/README.md).
+
 Provide the following through the service's configuration or environment. Use a private, persistent location for the data directory and restrict it to the service account, for example with mode `0700` on Linux or service-account ACLs on Windows. Deploy the certificate separately from the application and the data directory.
 
 | Environment variable | Value |
@@ -95,6 +97,9 @@ Provide the following through the service's configuration or environment. Use a 
 | `Storage__DataDirectory` | Absolute path outside the web root. The service writes `witsee-companion.db` and the `keys` folder here. |
 | `Storage__KeyProtectionCertificatePath` | Absolute path to a PKCS#12 certificate file outside the web root. The certificate must include its RSA private key and be readable by the service account. |
 | `Storage__KeyProtectionCertificatePassword` | Certificate password, when required. Supply it through the host's secret configuration. |
+| `Storage__KeyProtectionCertificatePasswordFile` | Absolute path to a private password file. It takes precedence over the inline certificate password setting. |
+| `Proxy__KnownProxies__0` | IP of a trusted reverse proxy that supplies the public scheme and client address. Use successive array indexes for additional proxy addresses. |
+| `AllowedHosts` | Public hostname allowed in incoming Host headers. The reverse proxy preserves that header. |
 | `Oidc__PublicBaseUrl` | Optional public HTTPS origin used when no public base URL has been saved in Administration. |
 | `Oidc__TrustedOrigins__0` | Optional additional trusted provider HTTPS origin. Use successive array indexes for additional origins. |
 | `Oidc__AllowPasswordRecovery` | Defaults to `false`. Set to `true` to temporarily enable username and password sign-in for recovery. |

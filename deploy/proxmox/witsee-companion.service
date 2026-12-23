@@ -1,0 +1,23 @@
+[Unit]
+Description=Witsee Companion
+After=network.target
+
+[Service]
+Type=simple
+User=witsee-companion
+Group=witsee-companion
+WorkingDirectory=/opt/witsee-companion/current
+ExecStart=/usr/bin/dotnet /opt/witsee-companion/current/WitseeCompanion.Web.dll
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=Storage__DataDirectory=/var/lib/witsee-companion
+EnvironmentFile=/etc/witsee-companion/service.env
+StateDirectory=witsee-companion
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=45s
+
+[Install]
+WantedBy=multi-user.target

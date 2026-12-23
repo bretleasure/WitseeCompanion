@@ -1,6 +1,8 @@
+using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +18,24 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Logging.AddFilter("Microsoft.AspNetCore.Authentication.OpenIdConnect", LogLevel.None);
 // OIDC linking returns an authorization code in the callback query string.
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+
+builder.Services.AddOptions<ForwardedHeadersOptions>().Configure<IConfiguration>((options, configuration) =>
+{
+    var proxyAddresses = configuration.GetSection("Proxy:KnownProxies").Get<string[]>() ?? [];
+    if (proxyAddresses.Length == 0)
+    {
+        return;
+    }
+
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.RequireHeaderSymmetry = true;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    foreach (var address in proxyAddresses)
+    {
+        options.KnownProxies.Add(IPAddress.Parse(address));
+    }
+});
 
 using var keyProtectionCertificate = LocalStorage.LoadKeyProtectionCertificate(builder.Configuration, builder.Environment);
 var dataDirectory = LocalStorage.GetDataDirectory(builder.Configuration, builder.Environment);
@@ -117,6 +137,7 @@ await using (var scope = app.Services.CreateAsyncScope())
         scope.ServiceProvider.GetRequiredService<OidcSettingsStore>(), app.Lifetime.ApplicationStopping);
 }
 
+app.UseForwardedHeaders();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
