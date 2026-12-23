@@ -115,7 +115,7 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 
 ### 11. Delete archived sessions and throws from Companion
 
-- [ ] Complete. Commit SHA pending.
+- [x] Complete. Commit `b0c8af23ed913b17035a91dfdd8c72550a531fd4`.
 - **Depends on** Tasks 9 and 10.
 - **Deliverable** Offer **Delete from Companion** for an archived session or throw. Confirm the named item and explain that deletion removes Companion's stored copy. A session deletion removes its archived throws, calculations, and visualization. A throw deletion updates counts, charts, and averages without renumbering the remaining throws. Preserve the original in Witsee.
 - **Prevent re-import** In the same database transaction, store the minimum source and item identifiers needed to skip the deleted record during later imports. Apply a session deletion to all its throws and scope the record to the local owner and source.
