@@ -97,7 +97,7 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 
 ### 9. Store and import Witsee history in SQLite
 
-- [ ] Complete. Commit SHA pending.
+- [x] Complete. Commit `98b6d74d31ddde8c6d9b30c09a19e6a8243b1933`.
 - **Depends on** Tasks 1, 3, 4, and the existing paginated read operations. Visualization previews may stay disabled during import.
 - **Archive ownership** Store each imported session and throw against the local app account and a stable local Witsee source. Reuse the source when the credential is unchanged. Match a replacement credential to an existing source only when the upstream account identity is verified. Preserve existing sources when credentials are removed or replaced. Use stable upstream IDs within a source for deduplication and verify throw membership.
 - **Initial import** Read all accessible session and throw pages through `WitseeCompanionService`. Persist session metadata, throw measurements, and available detailed calculations and visualization samples in their original units. Record which parts were imported so an unavailable calculation or visualization can be retried independently. Import only authorized data the API exposes at the time of the run.
