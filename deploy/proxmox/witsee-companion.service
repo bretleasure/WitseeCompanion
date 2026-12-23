@@ -3,7 +3,7 @@ Description=Witsee Companion
 After=network.target
 
 [Service]
-Type=simple
+Type=notify
 User=witsee-companion
 Group=witsee-companion
 WorkingDirectory=/opt/witsee-companion/current
@@ -17,6 +17,7 @@ UMask=0077
 NoNewPrivileges=true
 Restart=on-failure
 RestartSec=5s
+TimeoutStartSec=300s
 TimeoutStopSec=45s
 
 [Install]

@@ -37,6 +37,7 @@ jobs:
         run: |
           bash deploy/proxmox/package-release.sh "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$RUNNER_TEMP/release"
           bash -n "$RUNNER_TEMP/release/install-proxmox.sh"
+          bash -n "$RUNNER_TEMP/release/update-witsee-companion.sh"
           cd "$RUNNER_TEMP/release"
           sha256sum --check witsee-companion-linux-x64.tar.gz.sha256
 
@@ -74,6 +75,7 @@ jobs:
               printf '%s\n' '```sh' 'installer=$(mktemp)'
               printf 'curl -fsSL -o "$installer" https://github.com/%s/releases/download/%s/install-proxmox.sh && bash "$installer" --allow 192.0.2.20\n' "$GITHUB_REPOSITORY" "$tag"
               printf '%s\n\n' '```'
+              printf '%s\n\n' 'For future updates, run **update** as root inside the LXC.'
               printf '[Install and setup guide](https://github.com/%s/blob/%s/deploy/proxmox/README.md)\n' "$GITHUB_REPOSITORY" "$tag"
             } > "$notes"
             options=(--draft --verify-tag --generate-notes --notes-file "$notes")
@@ -84,6 +86,7 @@ jobs:
           fi
           gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber \
             release/install-proxmox.sh \
+            release/update-witsee-companion.sh \
             release/witsee-companion-linux-x64.tar.gz \
             release/witsee-companion-linux-x64.tar.gz.sha256
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false

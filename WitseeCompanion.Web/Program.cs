@@ -15,6 +15,7 @@ using WitseeCompanion.Web.Measurements;
 using WitseeCompanion.Web.Sessions;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Host.UseSystemd();
 builder.Logging.AddFilter("Microsoft.AspNetCore.Authentication.OpenIdConnect", LogLevel.None);
 // OIDC linking returns an authorization code in the callback query string.
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);

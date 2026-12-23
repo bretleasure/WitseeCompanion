@@ -18,7 +18,7 @@ The installer prints the guest HTTPS URL and the command to export its public se
 
 ### Publish the installer on GitHub
 
-Push this repository to GitHub and enable Actions. Push a tag starting with `v`, for example `v0.1.0`. The **Publish Proxmox release** workflow runs the offline tests, builds and checks the package, and publishes the Linux x64 archive, its SHA-256 file, and the installer. The installer takes its repository and version from the workflow. A public release lets Proxmox download the assets without a token. [GitHub Releases CLI](https://cli.github.com/manual/gh_release_create)
+Push this repository to GitHub and enable Actions. Push a tag starting with `v`, for example `v0.1.0`. The **Publish Proxmox release** workflow runs the offline tests, builds and checks the package, and publishes the Linux x64 archive, its SHA-256 file, the installer, and the updater. The installer takes its repository and version from the workflow. A public release lets Proxmox download the assets without a token. [GitHub Releases CLI](https://cli.github.com/manual/gh_release_create)
 
 ```sh
 git tag v0.1.0
@@ -27,7 +27,7 @@ git push <github-remote> v0.1.0
 
 Use your GitHub remote name in the push command. For a private repository, download both the installer and its matching archive using authenticated GitHub access on your workstation, copy them to the Proxmox host, and pass `--archive /path/to/witsee-companion-linux-x64.tar.gz`. The same checksum check applies.
 
-You can also build the installer and archive yourself from the repository root with the .NET 10 SDK.
+You can also build the release assets yourself from the repository root with the .NET 10 SDK.
 
 ```sh
 bash deploy/proxmox/package-release.sh OWNER/REPOSITORY v0.1.0 WitseeCompanion.Web/bin/Proxmox
@@ -48,8 +48,7 @@ Skip this step if you already have the `witsee-companion-linux-x64.tar.gz` packa
   dotnet publish WitseeCompanion.Web/WitseeCompanion.Web.csproj \
     -c Release -r linux-x64 --self-contained false -p:UseAppHost=false -o "$build_dir/app"
   cp deploy/proxmox/README.md deploy/proxmox/witsee-companion.service \
-    deploy/proxmox/witsee-companion.env.example deploy/proxmox/witsee-companion.nginx.conf \
-    deploy/proxmox/install-in-guest.sh "$build_dir/"
+    deploy/proxmox/witsee-companion.env.example deploy/proxmox/witsee-companion.nginx.conf "$build_dir/"
   tar -czf witsee-companion-linux-x64.tar.gz -C "$build_dir" .
 )
 ```
@@ -155,6 +154,26 @@ Open **Administration → OpenID Connect settings** and confirm the **Public bas
 
 If you later disable password sign-in and need to recover from a provider outage, add `Oidc__AllowPasswordRecovery=true` to `service.env` and restart. Sign in with the local administrator password, restore password sign-in in the UI, then remove the recovery flag and restart.
 
+## Update from the LXC console
+
+Inside the installed guest, run as root.
+
+```sh
+update
+```
+
+The command checks GitHub for the latest stable release and exits if that version is already installed. For a new release, it verifies the archive against the published SHA-256 checksum, updates the ASP.NET Core runtime through APT, and stops Companion long enough to back up its state and switch releases. The new process runs the SQLite migrations at startup. The updater waits for systemd readiness and restores the previous release and state if startup fails. [GitHub latest release links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) · [ASP.NET Core systemd readiness](https://learn.microsoft.com/dotnet/api/microsoft.extensions.hosting.systemdhostbuilderextensions.usesystemd)
+
+Backups are kept in root-only directories under `/var/backups` and contain the database, key ring, configuration, and previous service unit. The updater replaces the packaged service unit. Put local systemd overrides in `/etc/systemd/system/witsee-companion.service.d/`. The updater works with the standard guest-disk layout above. Use the manual upgrade instructions if your instance stores state on a custom mount or uses a custom service layout.
+
+For a guest that predates the updater, download `update-witsee-companion.sh` from the new release and run `bash update-witsee-companion.sh --install` in the guest as root. Use `witsee-companion-update` if your guest already has another `update` command.
+
+For a private release, copy the archive and its matching `.sha256` file into the same directory in the guest and run the updater with the archive path.
+
+```sh
+update --archive /tmp/witsee-companion-linux-x64.tar.gz
+```
+
 ## Back up, upgrade, and restore
 
 ### Back up
@@ -175,7 +194,7 @@ Stop Companion before copying its state. Include the whole state directory so th
 )
 ```
 
-### Upgrade
+### Manual upgrade
 
 Take a backup before upgrading. Copy the new package into the guest, choose a new release directory, and keep the earlier release. The service applies the new release's SQLite migrations when it starts.
 
@@ -190,6 +209,8 @@ Take a backup before upgrading. Copy the new package into the guest, choose a ne
   chmod -R go-w "$next_release"
   systemctl stop witsee-companion
   ln -sfn "$next_release" /opt/witsee-companion/current
+  install -m 0644 "$package_dir/witsee-companion.service" /etc/systemd/system/witsee-companion.service
+  systemctl daemon-reload
   systemctl start witsee-companion
   journalctl -u witsee-companion -n 50 --no-pager
 )
@@ -220,6 +241,7 @@ Verify a local administrator can sign in, the saved Witsee token still verifies,
 - [ ] Install in a fresh unprivileged LXC, complete setup over HTTPS, and import and browse a Witsee session and throw.
 - [ ] Configure an OIDC provider through the proxy, link the local administrator, and sign in to that account through the provider.
 - [ ] Reboot the LXC and confirm `systemctl is-active witsee-companion` reports `active`. Verify the saved token.
+- [ ] Run `update` inside the guest after publishing a newer stable release. Verify the release, pre-upgrade backup, and archived data after startup.
 - [ ] Restore a backup in a test guest and verify that the saved credentials and a previously imported session that Witsee no longer returns are still available.
 
 Run the last two checks on a test guest before relying on the backup for a production instance.

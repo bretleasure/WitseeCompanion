@@ -24,7 +24,8 @@ source /etc/os-release
    $allowed =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}(/[1-9][0-9]?)?$ &&
    $release_tag =~ ^v[A-Za-z0-9._-]+$ ]] || die 'Invalid HTTPS address, management source, or release tag.'
 [[ -f $package_dir/app/WitseeCompanion.Web.dll && -f $package_dir/witsee-companion.service &&
-   -f $package_dir/witsee-companion.env.example && -f $package_dir/witsee-companion.nginx.conf ]] ||
+   -f $package_dir/witsee-companion.env.example && -f $package_dir/witsee-companion.nginx.conf &&
+   -f $package_dir/update-witsee-companion.sh ]] ||
     die 'The release package is missing deployment files.'
 [[ ! -e /opt/witsee-companion && ! -e $configuration && ! -e /var/lib/witsee-companion ]] ||
     die 'Companion already has deployment files in this guest. Use the upgrade or recovery guide to preserve them.'
@@ -99,6 +100,7 @@ for _ in {1..40}; do
     if curl --fail --silent --noproxy '*' --max-time 2 --cacert "$configuration/tls/ca.crt" \
         --output "$scratch/setup.html" --connect-to "$address:443:127.0.0.1:443" "https://$address/Setup" &&
         grep -q 'Create the administrator' "$scratch/setup.html"; then
+        bash "$package_dir/update-witsee-companion.sh" --install
         exit 0
     fi
     sleep 1

@@ -24,6 +24,11 @@ trap 'rm -rf -- "$stage"' EXIT
 dotnet publish "$source_dir/WitseeCompanion.Web/WitseeCompanion.Web.csproj" -c Release -r linux-x64 \
     --self-contained false -p:UseAppHost=false -o "$stage/app"
 cp "$script_dir"/{README.md,install-in-guest.sh,witsee-companion.service,witsee-companion.env.example,witsee-companion.nginx.conf} "$stage/"
+printf '%s\n' "$tag" > "$stage/release-tag"
+sed "s|@RELEASE_REPOSITORY@|$repository|g" \
+    "$script_dir/update-witsee-companion.sh" > "$stage/update-witsee-companion.sh"
+chmod 0755 "$stage/update-witsee-companion.sh"
+cp "$stage/update-witsee-companion.sh" "$output/"
 asset=witsee-companion-linux-x64.tar.gz
 tar -czf "$output/$asset" -C "$stage" .
 (cd "$output" && sha256sum "$asset" > "$asset.sha256")
