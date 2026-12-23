@@ -20,7 +20,7 @@
                         <li>
                             <label>
                                 <input type="checkbox" name="columns" value="@column.Key" checked="@Model.Columns.Contains(column)" />
-                                @column.Heading
+                                @column.Heading(Model.Units)
                             </label>
                             <div class="column-moves">
                                 <button type="button" data-column-move="up" aria-label="Move @column.Label up">↑</button>
@@ -43,7 +43,7 @@
                         <th scope="col">Throw</th>
                         @foreach (var column in Model.Columns)
                         {
-                            <th scope="col" data-column="@column.Key">@column.Heading</th>
+                            <th scope="col" data-column="@column.Key">@column.Heading(Model.Units)</th>
                         }
                     </tr>
                 </thead>
@@ -58,7 +58,7 @@
                             </th>
                             @foreach (var column in Model.Columns)
                             {
-                                @if (column.DisplayValue(item) is { } value)
+                                @if (column.DisplayValue(item, Model.Units) is { } value)
                                 {
                                     <td>@value</td>
                                 }

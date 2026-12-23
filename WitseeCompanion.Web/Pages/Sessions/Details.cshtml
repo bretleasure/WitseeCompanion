@@ -34,7 +34,8 @@ else if (Model.Overview is { } overview)
         </form>
     </header>
 
-    <partial name="_BaselineDashboard" model="WitseeCompanion.Web.Sessions.BaselineDashboard.ForSession(overview)" />
+    var dashboard = WitseeCompanion.Web.Sessions.BaselineDashboard.ForSession(overview) with { Units = Model.Units };
+    <partial name="_BaselineDashboard" model="dashboard" />
     <script src="~/js/baseline.js" asp-append-version="true" defer></script>
     <partial name="_ThrowTable" model="Model" />
 

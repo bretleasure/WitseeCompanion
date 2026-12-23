@@ -2,12 +2,15 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using WitseeCompanion.Web.Accounts;
+using WitseeCompanion.Web.Measurements;
 
 namespace WitseeCompanion.Web.Pages.Settings;
 
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class IndexModel(WitseeCredentialService credentials, UserManager<IdentityUser> users) : PageModel
+public sealed class IndexModel(
+    WitseeCredentialService credentials, MeasurementPreferences measurements, UserManager<IdentityUser> users) : PageModel
 {
+    public UnitSystem Units { get; private set; }
     public bool HasSavedToken { get; private set; }
     public string? ErrorMessage { get; private set; }
 
@@ -21,8 +24,25 @@ public sealed class IndexModel(WitseeCredentialService credentials, UserManager<
             return Unauthorized();
         }
 
-        HasSavedToken = await credentials.HasTokenAsync(userId, cancellationToken);
+        await LoadSettingsAsync(userId, cancellationToken);
         return Page();
+    }
+
+    public async Task<IActionResult> OnPostSaveUnitsAsync([FromForm] UnitSystem? unitSystem, CancellationToken cancellationToken)
+    {
+        if (users.GetUserId(User) is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        if (unitSystem is null || !Enum.IsDefined(unitSystem.Value))
+        {
+            return await ShowErrorAsync(userId, "Choose Imperial or Metric units.", cancellationToken);
+        }
+
+        await measurements.SaveAsync(userId, unitSystem.Value, cancellationToken);
+        StatusMessage = "Display units saved.";
+        return RedirectToPage("/Settings/Index");
     }
 
     public async Task<IActionResult> OnPostSaveAsync([FromForm] string? token, CancellationToken cancellationToken)
@@ -89,8 +109,14 @@ public sealed class IndexModel(WitseeCredentialService credentials, UserManager<
 
     private async Task<IActionResult> ShowErrorAsync(string userId, string message, CancellationToken cancellationToken)
     {
-        HasSavedToken = await credentials.HasTokenAsync(userId, cancellationToken);
+        await LoadSettingsAsync(userId, cancellationToken);
         ErrorMessage = message;
         return Page();
+    }
+
+    private async Task LoadSettingsAsync(string userId, CancellationToken cancellationToken)
+    {
+        HasSavedToken = await credentials.HasTokenAsync(userId, cancellationToken);
+        Units = await measurements.ReadAsync(userId, cancellationToken);
     }
 }

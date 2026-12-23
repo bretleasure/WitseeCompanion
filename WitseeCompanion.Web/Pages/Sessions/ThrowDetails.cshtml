@@ -17,7 +17,7 @@ else if (Model.Session is { } session && Model.Throw is { } selectedThrow)
     <h1>@(selectedThrow.ThrowNumber > 0 ? $"Throw #{selectedThrow.ThrowNumber}" : $"Throw ID {selectedThrow.Id}")</h1>
 
     var measurements = ThrowColumns.Available
-        .Select(column => new { Column = column, Value = column.DisplayValue(selectedThrow) })
+        .Select(column => new { Column = column, Value = column.DisplayValue(selectedThrow, Model.Units) })
         .Where(item => item.Value is not null)
         .ToList();
     if (measurements.Count == 0)
@@ -30,7 +30,7 @@ else if (Model.Session is { } session && Model.Throw is { } selectedThrow)
             @foreach (var metric in measurements)
             {
                 <div>
-                    <dt>@metric.Column.Heading</dt>
+                    <dt>@metric.Column.Heading(Model.Units)</dt>
                     <dd>@metric.Value</dd>
                 </div>
             }

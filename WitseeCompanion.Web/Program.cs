@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using WitseeCompanion.Api;
 using WitseeCompanion.Web.Accounts;
 using WitseeCompanion.Web.Data;
+using WitseeCompanion.Web.Measurements;
 using WitseeCompanion.Web.Sessions;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -51,6 +52,7 @@ builder.Services.AddScoped<BaselinePreferences>();
 builder.Services.AddSingleton<SessionThrowReader>();
 builder.Services.AddScoped<BallPhotoStore>();
 builder.Services.AddScoped<ThrowColumnPreferences>();
+builder.Services.AddScoped<MeasurementPreferences>();
 builder.Services.AddWitseeCompanion(builder.Configuration);
 
 builder.Services.AddRateLimiter(options =>

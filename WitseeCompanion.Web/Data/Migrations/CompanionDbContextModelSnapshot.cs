@@ -242,6 +242,19 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.ToTable("BaselineExclusions");
                 });
 
+            modelBuilder.Entity("WitseeCompanion.Web.Data.MeasurementPreference", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UnitSystem")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("MeasurementPreferences");
+                });
+
             modelBuilder.Entity("WitseeCompanion.Web.Data.SetupState", b =>
                 {
                     b.Property<int>("Id")
@@ -349,6 +362,15 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WitseeCompanion.Web.Data.MeasurementPreference", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithOne()
+                        .HasForeignKey("WitseeCompanion.Web.Data.MeasurementPreference", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

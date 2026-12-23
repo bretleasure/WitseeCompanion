@@ -1,12 +1,16 @@
 using WitseeCompanion.Models;
+using WitseeCompanion.Web.Measurements;
 
 namespace WitseeCompanion.Web.Sessions;
 
-public sealed record ThrowColumn(string Key, string Label, string? Unit = null, Func<ThrowDto, double?>? Measure = null)
+public sealed record ThrowColumn(
+    string Key, string Label, MeasurementUnits? Units = null, Func<ThrowDto, double?>? Measure = null)
 {
-    public string Heading => Unit is null ? Label : $"{Label} ({Unit})";
+    public MeasurementUnit GetDisplayUnit(UnitSystem system) => Units?.For(system) ?? MeasurementUnit.Number;
 
-    public string? DisplayValue(ThrowDto item)
+    public string Heading(UnitSystem system) => GetDisplayUnit(system).Heading(Label);
+
+    public string? DisplayValue(ThrowDto item, UnitSystem system)
     {
         if (Measure is null)
         {
@@ -15,14 +19,11 @@ public sealed record ThrowColumn(string Key, string Label, string? Unit = null, 
                 : BallKey.FromThrow(item) is { } key ? $"Ball #{key.Id}" : null;
         }
 
-        return Format(ReadMeasurement(item));
+        return GetDisplayUnit(system).Format(ReadMeasurement(item));
     }
 
     public double? ReadMeasurement(ThrowDto item) =>
         Measure?.Invoke(item) is { } value && double.IsFinite(value) ? value : null;
-
-    public static string? Format(double? value) =>
-        value is { } measurement && double.IsFinite(measurement) ? measurement.ToString("0.##") : null;
 }
 
 public static class ThrowColumns
@@ -30,14 +31,14 @@ public static class ThrowColumns
     public static IReadOnlyList<ThrowColumn> Available { get; } =
     [
         new("ball", "Ball"),
-        new("release-speed", "Release speed", "m/s", item => item.ReportedBallReleaseSpeedMs),
+        new("release-speed", "Release speed", MeasurementUnits.Speed, item => item.ReportedBallReleaseSpeedMs),
         new("release-rpm", "Release RPM", Measure: item => item.ReportedReleaseRpm),
-        new("axis-rotation", "Axis rotation", "°", item => item.ReportedAxisRotate),
-        new("axis-tilt", "Axis tilt", "°", item => item.ReportedAxisTilt),
-        new("average-speed", "Average speed", "m/s", item => item.ReportedBallAverageSpeedMs),
-        new("loft", "Loft", Measure: item => item.Loft),
-        new("release-angle", "Release angle", "°", item => item.ReleaseAngle),
-        new("total-bounce", "Total bounce", Measure: item => item.TotalBounce),
+        new("axis-rotation", "Axis rotation", MeasurementUnits.Degrees, item => item.ReportedAxisRotate),
+        new("axis-tilt", "Axis tilt", MeasurementUnits.Degrees, item => item.ReportedAxisTilt),
+        new("average-speed", "Average speed", MeasurementUnits.Speed, item => item.ReportedBallAverageSpeedMs),
+        new("loft", "Loft", MeasurementUnits.Distance, item => item.Loft),
+        new("release-angle", "Release angle", MeasurementUnits.Degrees, item => item.ReleaseAngle),
+        new("total-bounce", "Total bounce", MeasurementUnits.Distance, item => item.TotalBounce),
         new("swing-height", "Swing height", Measure: item => item.SwingHeight),
         new("release-height", "Release height", Measure: item => item.ReleaseHeight),
         new("skid-distance", "Skid distance", Measure: item => item.SkidDistance),
@@ -50,10 +51,10 @@ public static class ThrowColumns
         new("approach-time", "Approach time", Measure: item => item.ApproachTime),
         new("pushaway-time", "Pushaway time", Measure: item => item.PushawayTime),
         new("backswing-time", "Backswing time", Measure: item => item.BackswingTime),
-        new("pap-right", "PAP right", "mm", item => item.PapRightMm),
-        new("pap-down", "PAP down", "mm", item => item.PapDownMm),
-        new("pap-horizontal", "PAP horizontal", "mm", item => item.PapHorizontalMm),
-        new("pap-vertical", "PAP vertical", "mm", item => item.PapVerticalMm),
+        new("pap-right", "PAP right", MeasurementUnits.Millimeters, item => item.PapRightMm),
+        new("pap-down", "PAP down", MeasurementUnits.Millimeters, item => item.PapDownMm),
+        new("pap-horizontal", "PAP horizontal", MeasurementUnits.Millimeters, item => item.PapHorizontalMm),
+        new("pap-vertical", "PAP vertical", MeasurementUnits.Millimeters, item => item.PapVerticalMm),
         new("end-bounce", "End bounce", Measure: item => item.EndBounce),
         new("approach-length", "Approach length", Measure: item => item.ReportedApproachLength)
     ];

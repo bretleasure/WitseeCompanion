@@ -9,6 +9,7 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
     public DbSet<SetupState> SetupStates => Set<SetupState>();
     public DbSet<BallPhoto> BallPhotos => Set<BallPhoto>();
     public DbSet<BaselineExclusion> BaselineExclusions => Set<BaselineExclusion>();
+    public DbSet<MeasurementPreference> MeasurementPreferences => Set<MeasurementPreference>();
     public DbSet<ThrowColumnPreference> ThrowColumnPreferences => Set<ThrowColumnPreference>();
     public DbSet<WitseeCredential> WitseeCredentials => Set<WitseeCredential>();
 
@@ -26,6 +27,12 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
         {
             exclusion.HasKey(item => new { item.UserId, item.SessionId });
             exclusion.HasOne<IdentityUser>().WithMany().HasForeignKey(item => item.UserId);
+        });
+
+        builder.Entity<MeasurementPreference>(preference =>
+        {
+            preference.HasKey(item => item.UserId);
+            preference.HasOne<IdentityUser>().WithOne().HasForeignKey<MeasurementPreference>(item => item.UserId);
         });
 
         builder.Entity<ThrowColumnPreference>(preference =>

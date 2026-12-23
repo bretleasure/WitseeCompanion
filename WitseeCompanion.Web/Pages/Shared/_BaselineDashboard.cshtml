@@ -1,7 +1,7 @@
 @model WitseeCompanion.Web.Sessions.BaselineDashboard
 @using System.Globalization
 @{
-    var current = Model.Featured.First().Key;
+    var current = Model.Featured.First().Metric.Key;
 }
 
 <section class="baseline-dashboard" data-baseline-dashboard aria-labelledby="baseline-heading">
@@ -32,8 +32,8 @@
             @foreach (var series in Model.Featured)
             {
                 <div class="baseline-card">
-                    <span>@series.Label</span>
-                    <strong>@series.FormattedAverage</strong>
+                    <span>@series.Metric.Heading(Model.Units)</span>
+                    <strong>@(series.Metric.GetDisplayUnit(Model.Units).Format(series.Average) ?? "Unavailable")</strong>
                 </div>
             }
         </div>
@@ -43,21 +43,26 @@
                 <select id="baseline-metric" data-baseline-select>
                     @foreach (var series in Model.Series)
                     {
-                        <option value="@series.Key" selected="@(series.Key == current)">@series.Label</option>
+                        <option value="@series.Metric.Key" selected="@(series.Metric.Key == current)">@series.Metric.Heading(Model.Units)</option>
                     }
                 </select>
             </div>
 
             @foreach (var series in Model.Series)
             {
-                <div data-baseline-metric="@series.Key" hidden="@(series.Key != current)">
-                    <p class="baseline-average">Average <strong>@series.FormattedAverage</strong></p>
+                var unit = series.Metric.GetDisplayUnit(Model.Units);
+                <div data-baseline-metric="@series.Metric.Key" hidden="@(series.Metric.Key != current)">
+                    <p class="baseline-average">Average <strong>@(unit.Format(series.Average) ?? "Unavailable")</strong></p>
                     @if (series.Average is null)
                     {
                         <p>No samples for this measurement.</p>
                     }
                     else
                     {
+                        @if (unit.UseFeetAndInches)
+                        {
+                            <p class="baseline-notice">Chart values in decimal feet</p>
+                        }
                         <canvas class="baseline-chart" aria-hidden="true"></canvas>
                     }
 
@@ -65,11 +70,11 @@
                         <summary>View @(Model.IsHome ? "session averages" : "throw values")</summary>
                         <div class="baseline-table">
                             <table>
-                                <thead><tr><th scope="col">@(Model.IsHome ? "Session" : "Throw")</th><th scope="col">@series.Label</th></tr></thead>
+                                <thead><tr><th scope="col">@(Model.IsHome ? "Session" : "Throw")</th><th scope="col">@unit.Heading(series.Metric.Label)</th></tr></thead>
                                 <tbody>
                                     @foreach (var point in series.Points)
                                     {
-                                        <tr data-point-value="@point.Value?.ToString("R", CultureInfo.InvariantCulture)"
+                                        <tr data-point-value="@unit.Convert(point.Value)?.ToString("R", CultureInfo.InvariantCulture)"
                                             data-point-label="@point.AxisLabel">
                                             <th scope="row">
                                                 @if (point.SessionId is { } sessionId)
@@ -81,7 +86,7 @@
                                                     @point.Label
                                                 }
                                             </th>
-                                            <td>@point.Formatted</td>
+                                            <td>@(unit.Format(point.Value) ?? "Unavailable")</td>
                                         </tr>
                                     }
                                 </tbody>

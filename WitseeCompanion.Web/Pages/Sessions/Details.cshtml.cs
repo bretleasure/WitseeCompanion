@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using WitseeCompanion.Web.Measurements;
 using WitseeCompanion.Web.Sessions;
 
 namespace WitseeCompanion.Web.Pages.Sessions;
@@ -10,12 +11,14 @@ namespace WitseeCompanion.Web.Pages.Sessions;
 [RequestFormLimits(MultipartBodyLengthLimit = BallPhotoThumbnail.MaxUploadBytes)]
 public sealed class DetailsModel(
     SessionBrowser sessions, BallPhotoStore photos, ThrowColumnPreferences preferences,
-    BaselinePreferences baselinePreferences, UserManager<IdentityUser> users) : PageModel
+    BaselinePreferences baselinePreferences, MeasurementPreferences measurements,
+    UserManager<IdentityUser> users) : PageModel
 {
     public SessionOverview? Overview { get; private set; }
     public HashSet<BallKey> PhotoKeys { get; private set; } = [];
     public SessionReadIssue? Issue { get; private set; }
     public string? UploadError { get; private set; }
+    public UnitSystem Units { get; private set; }
     public bool IncludeInBaseline { get; private set; } = true;
     public IReadOnlyList<ThrowColumn> Columns { get; private set; } = ThrowColumns.Defaults;
     public IEnumerable<ThrowColumn> ColumnOptions =>
@@ -34,8 +37,7 @@ public sealed class DetailsModel(
         await LoadAsync(userId, id, cancellationToken);
         if (Overview is not null)
         {
-            Columns = await preferences.ReadAsync(userId, cancellationToken);
-            IncludeInBaseline = !await baselinePreferences.IsExcludedAsync(userId, id, cancellationToken);
+            await LoadDisplayPreferencesAsync(userId, id, cancellationToken);
         }
 
         return Issue == SessionReadIssue.NotFound ? NotFound() : Page();
@@ -92,8 +94,7 @@ public sealed class DetailsModel(
         var thumbnail = BallPhotoThumbnail.Create(photo);
         if (thumbnail is null)
         {
-            Columns = await preferences.ReadAsync(userId, cancellationToken);
-            IncludeInBaseline = !await baselinePreferences.IsExcludedAsync(userId, id, cancellationToken);
+            await LoadDisplayPreferencesAsync(userId, id, cancellationToken);
             UploadError = "Choose a valid JPEG, PNG, or WebP photo up to 8 MB and 24 megapixels.";
             return Page();
         }
@@ -146,6 +147,13 @@ public sealed class DetailsModel(
 
         await baselinePreferences.SetIncludedAsync(userId, id, included.Value, cancellationToken);
         return RedirectToPage("/Sessions/Details", new { id });
+    }
+
+    private async Task LoadDisplayPreferencesAsync(string userId, long id, CancellationToken cancellationToken)
+    {
+        Columns = await preferences.ReadAsync(userId, cancellationToken);
+        IncludeInBaseline = !await baselinePreferences.IsExcludedAsync(userId, id, cancellationToken);
+        Units = await measurements.ReadAsync(userId, cancellationToken);
     }
 
     private async Task LoadAsync(string userId, long id, CancellationToken cancellationToken)

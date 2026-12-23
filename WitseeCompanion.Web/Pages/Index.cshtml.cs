@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using WitseeCompanion.Web.Measurements;
 using WitseeCompanion.Web.Sessions;
 
 namespace WitseeCompanion.Web.Pages;
 
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class IndexModel(SessionBrowser sessions, UserManager<IdentityUser> users) : PageModel
+public sealed class IndexModel(
+    SessionBrowser sessions, MeasurementPreferences measurements, UserManager<IdentityUser> users) : PageModel
 {
     public IReadOnlyList<SessionSummary> Sessions { get; private set; } = [];
     public SessionReadIssue? Issue { get; private set; }
@@ -32,8 +34,12 @@ public sealed class IndexModel(SessionBrowser sessions, UserManager<IdentityUser
         }
 
         var result = await sessions.ReadBaselineAsync(userId, cancellationToken);
-        return result.Value is { } dashboard
-            ? Partial("_BaselineDashboard", dashboard)
-            : Partial("_SessionIssue", result.Issue ?? SessionReadIssue.Unavailable);
+        if (result.Value is not { } dashboard)
+        {
+            return Partial("_SessionIssue", result.Issue ?? SessionReadIssue.Unavailable);
+        }
+
+        var units = await measurements.ReadAsync(userId, cancellationToken);
+        return Partial("_BaselineDashboard", dashboard with { Units = units });
     }
 }

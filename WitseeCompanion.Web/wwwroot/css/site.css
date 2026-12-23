@@ -163,6 +163,10 @@ p {
     margin-top: 1.5rem;
 }
 
+.settings-section {
+    margin-top: 1rem;
+}
+
 .credential-actions {
     display: flex;
     flex-wrap: wrap;
@@ -185,7 +189,8 @@ p {
     font-weight: 600;
 }
 
-.form-field input {
+.form-field input,
+.form-field select {
     width: 100%;
     min-height: 2.75rem;
     padding: 0.5rem 0.75rem;

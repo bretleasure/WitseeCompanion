@@ -2,13 +2,16 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using WitseeCompanion.Models;
+using WitseeCompanion.Web.Measurements;
 using WitseeCompanion.Web.Sessions;
 
 namespace WitseeCompanion.Web.Pages.Sessions;
 
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class ThrowDetailsModel(SessionBrowser sessions, UserManager<IdentityUser> users) : PageModel
+public sealed class ThrowDetailsModel(
+    SessionBrowser sessions, MeasurementPreferences measurements, UserManager<IdentityUser> users) : PageModel
 {
+    public UnitSystem Units { get; private set; }
     public SessionSummary? Session { get; private set; }
     public ThrowDto? Throw { get; private set; }
     public SessionReadIssue? Issue { get; private set; }
@@ -29,6 +32,12 @@ public sealed class ThrowDetailsModel(SessionBrowser sessions, UserManager<Ident
 
         Session = overview.Summary;
         Throw = overview.Throws.FirstOrDefault(item => item.Id == throwId);
-        return Throw is null ? NotFound() : Page();
+        if (Throw is null)
+        {
+            return NotFound();
+        }
+
+        Units = await measurements.ReadAsync(userId, cancellationToken);
+        return Page();
     }
 }

@@ -82,12 +82,14 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 - **Performance** Load the cards independently of the history calculation. Reuse throw summaries for ball metadata and aggregates, and bound concurrent upstream requests. Fetch visualization data only on a throw detail page. Provide readable chart labels and a text or tabular equivalent.
 - **Done when** The home averages and chart points reflect changes to the Companion setting. Preferences survive a restart, and two users can make different choices for the same session. The session dashboard still shows excluded sessions' own data. Verify equal weighting with sessions of different sizes, missing values and real zeros, and an empty baseline with no included sessions.
 
+- **Display units follow-up** Settings saves Imperial or Metric per account and defaults to Imperial. Companion calculates averages using Witsee values and applies display conversions in the dashboards, throw table, and throw details. The current mappings cover speed, PAP offsets, loft, and total bounce. [Witsee’s loft and total bounce examples](https://www.witsee.com/blog/loft-and-total-bounce-in-witsee/)
+
 ### 8. Add throw details with top and side trajectory views
 
 - [ ] Complete. Commit SHA pending.
 - **Depends on** Tasks 5 and 6.
 - **Deliverable** Expand the throw detail page to show the throw number, ball, and all available calculations grouped with their units. Use separate on-demand service calls for calculations and visualization. Verify that the throw belongs to the requested session before displaying either.
-- **Trajectory** Confirm the orientation and units of Witsee's position samples using documentation or known sample throws. Plot down-lane distance against lateral displacement for the top view and against vertical height for the side view. Keep both plots readable on a phone, with labeled axes, consistent direction of travel, and a brief text summary. Keep the measurements usable when visualization is absent or contains too few valid points.
+- **Trajectory** Confirm the orientation and units of Witsee's position samples using documentation or known sample throws. Plot down-lane distance against lateral displacement for the top view and against vertical height for the side view. Use the account's display-unit preference for trajectory distances and any weight data the integration supplies. Verify the integration's source units for remaining throw metrics such as release height, swing height, and skid distance before applying conversions. Keep both plots readable on a phone, with labeled axes, consistent direction of travel, and a brief text summary. Keep the measurements usable when visualization is absent or contains too few valid points.
 - **Done when** Opening one throw shows its measurements and both projections where available. A known sample verifies the lateral and vertical axes. Missing visualization and mismatched session/throw IDs are handled without affecting other views.
 
 ### 9. Add session and throw removal
@@ -121,7 +123,7 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 - [ ] Complete. Commit SHA pending.
 - **Depends on** Tasks 9–11.
 - **Deliverable** Add a user list under Administration. Show each account’s sign-in name and role. Let an administrator assign **User** or **Admin** using the app’s Identity roles and preserve independent controls for clearing data and deleting the account.
-- **Delete data** Clear the selected account’s saved Witsee token, ball photos, baseline choices, throw table preferences, and other account-specific Companion data. Retain the account, role, and linked sign-in. Route upstream Witsee deletion through the separately authorized session and throw actions in Task 9.
+- **Delete data** Clear the selected account’s saved Witsee token, ball photos, baseline choices, throw table preferences, display units, and other account-specific Companion data. Retain the account, role, and linked sign-in. Route upstream Witsee deletion through the separately authorized session and throw actions in Task 9.
 - **Delete user** Remove the selected account, its credentials and login links, and its related Companion data. Require confirmation that identifies the target for both delete actions.
 - **Access and recovery** Require the administrator role for reads and writes. Apply antiforgery, revoke affected sessions after role changes or account deletion, and protect the last administrator who can sign in locally. Clear cached account data after deletion.
 - **Done when** An administrator can change another account between User and Admin, clear data while retaining sign-in, or delete an account and its related data. A standard user cannot open or submit these actions. A second account keeps its data and the last local administrator remains usable.

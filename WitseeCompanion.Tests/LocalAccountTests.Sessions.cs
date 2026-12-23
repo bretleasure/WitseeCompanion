@@ -155,6 +155,71 @@ public sealed partial class LocalAccountTests
         Assert.Equal(defaults, ReadThrowHeaders(await admin.GetStringAsync("/Sessions/101")));
     }
 
+    [Fact]
+    public async Task DisplayUnitsDefaultToImperialAndFollowTheAccountAcrossViewsAndRestarts()
+    {
+        using (var app = new AccountApp(_storage.FullName, (request, _) => Task.FromResult(SessionFixtureReply(request))))
+        using (var admin = CreateClient(app))
+        using (var member = CreateClient(app))
+        {
+            await CreateAndSignInAdminAsync(admin);
+            Assert.Contains("value=\"Imperial\" selected=\"selected\"", await admin.GetStringAsync(SettingsPath));
+            using var token = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
+            Assert.Equal(SettingsPath, GetLocalRedirect(token));
+
+            var imperial = await admin.GetStringAsync("/Sessions/101");
+            Assert.Contains("data-column=\"release-speed\">Release speed (mph)</th>", imperial);
+            Assert.Contains("<td>18.79</td>", imperial);
+            Assert.Contains("data-point-value=\"18.79", imperial);
+            var imperialThrow = await admin.GetStringAsync("/Sessions/101/Throws/1");
+            Assert.Contains("<dt>Loft (ft/in)</dt>", imperialThrow);
+            Assert.Contains("<dd>4 ft 1.21 in</dd>", imperialThrow);
+            Assert.Contains("<dt>PAP right (in)</dt>", imperialThrow);
+
+            using var saved = await PostDisplayUnitsAsync(admin, "Metric");
+            Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+            using var invalid = await PostDisplayUnitsAsync(admin, "99");
+            Assert.Contains("Choose Imperial or Metric units.", await invalid.Content.ReadAsStringAsync());
+
+            var metric = await admin.GetStringAsync("/Sessions/101");
+            Assert.Contains("data-column=\"release-speed\">Release speed (km/h)</th>", metric);
+            Assert.Contains("<td>30.24</td>", metric);
+            var metricThrow = await admin.GetStringAsync("/Sessions/101/Throws/1");
+            Assert.Contains("<dt>Loft (m)</dt>", metricThrow);
+            Assert.Contains("<dd>1.25</dd>", metricThrow);
+            Assert.Contains("<dt>PAP right (mm)</dt>", metricThrow);
+
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+                Assert.True((await users.CreateAsync(new IdentityUser("member"), Password)).Succeeded);
+            }
+
+            using var login = await SignInAsync(member, "member", "/");
+            Assert.Equal("/", GetLocalRedirect(login));
+            Assert.Contains("value=\"Imperial\" selected=\"selected\"", await member.GetStringAsync(SettingsPath));
+        }
+
+        using var restarted = new AccountApp(_storage.FullName, (request, _) => Task.FromResult(SessionFixtureReply(request)));
+        using var returningAdmin = CreateClient(restarted);
+        using var returningLogin = await SignInAsync(returningAdmin, "localAdmin", "/");
+        Assert.Equal("/", GetLocalRedirect(returningLogin));
+        var baseline = await returningAdmin.GetStringAsync("/?handler=Baseline");
+        Assert.Contains("Release speed (km/h)", baseline);
+        Assert.Contains("<strong>30.24</strong>", baseline);
+    }
+
+    private static async Task<HttpResponseMessage> PostDisplayUnitsAsync(HttpClient client, string units)
+    {
+        var token = await ReadFormTokenAsync(client, SettingsPath);
+        using var fields = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token,
+            ["unitSystem"] = units
+        });
+        return await client.PostAsync(SettingsPath + "?handler=SaveUnits", fields);
+    }
+
     private static string[] ReadThrowHeaders(string page) =>
         Regex.Matches(page, "data-column=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ToArray();
 
@@ -215,7 +280,7 @@ public sealed partial class LocalAccountTests
                 """),
             "/api/integrations/v1/bowling-sessions/101/throws" => WitseeReply(HttpStatusCode.OK, """
                 {"items":[
-                    {"id":1,"bowlingSessionId":101,"throwNumber":1,"userBallId":301,"ballId":20,"userBallName":"Phase II","releaseRpm":250,"ballReleaseSpeedMs":8.4,"axisRotate":0,"axisTilt":null},
+                    {"id":1,"bowlingSessionId":101,"throwNumber":1,"userBallId":301,"ballId":20,"userBallName":"Phase II","releaseRpm":250,"ballReleaseSpeedMs":8.4,"loft":1.25,"papRightMm":50.8,"axisRotate":0,"axisTilt":null},
                     {"id":2,"bowlingSessionId":101,"throwNumber":2,"userBallId":302,"ballId":21,"userBallName":"Spare Ball"},
                     {"id":3,"bowlingSessionId":101,"throwNumber":3,"ballId":20}
                 ]}

@@ -1,16 +1,11 @@
 using WitseeCompanion.Models;
+using WitseeCompanion.Web.Measurements;
 
 namespace WitseeCompanion.Web.Sessions;
 
-public sealed record BaselinePoint(string Label, string AxisLabel, double? Value, long? SessionId = null)
-{
-    public string Formatted => ThrowColumn.Format(Value) ?? "Unavailable";
-}
+public sealed record BaselinePoint(string Label, string AxisLabel, double? Value, long? SessionId = null);
 
-public sealed record BaselineSeries(string Key, string Label, double? Average, IReadOnlyList<BaselinePoint> Points)
-{
-    public string FormattedAverage => ThrowColumn.Format(Average) ?? "Unavailable";
-}
+public sealed record BaselineSeries(ThrowColumn Metric, double? Average, IReadOnlyList<BaselinePoint> Points);
 
 public sealed record BaselineDashboard(
     IReadOnlyList<BaselineSeries> Series, int? IncludedSessionCount, bool Partial)
@@ -20,9 +15,10 @@ public sealed record BaselineDashboard(
     private static readonly HashSet<string> FeaturedKeys =
         ["release-speed", "release-rpm", "axis-rotation", "axis-tilt"];
 
+    public UnitSystem Units { get; init; }
     public bool IsHome => IncludedSessionCount.HasValue;
     public string Heading => IsHome ? "Baseline" : "Session averages";
-    public IEnumerable<BaselineSeries> Featured => Series.Where(series => FeaturedKeys.Contains(series.Key));
+    public IEnumerable<BaselineSeries> Featured => Series.Where(series => FeaturedKeys.Contains(series.Metric.Key));
 
     public static BaselineDashboard ForHistory(
         IReadOnlyList<(SessionSummary Summary, IReadOnlyList<ThrowDto> Throws)> sessions, int included, bool partial)
@@ -36,7 +32,7 @@ public sealed record BaselineDashboard(
                 var label = date is null ? session.Summary.Name : $"{session.Summary.Name} · {date}";
                 return new BaselinePoint(label, axisLabel, Mean(session.Throws.Select(metric.ReadMeasurement)), session.Summary.Id);
             }).ToList();
-            return new BaselineSeries(metric.Key, metric.Heading, Mean(points.Select(point => point.Value)), points);
+            return new BaselineSeries(metric, Mean(points.Select(point => point.Value)), points);
         }).ToList(), included, partial);
     }
 
@@ -50,7 +46,7 @@ public sealed record BaselineDashboard(
                 var axisLabel = item.ThrowNumber > 0 ? $"#{item.ThrowNumber}" : item.Id.ToString();
                 return new BaselinePoint(label, axisLabel, metric.ReadMeasurement(item));
             }).ToList();
-            return new BaselineSeries(metric.Key, metric.Heading, Mean(points.Select(point => point.Value)), points);
+            return new BaselineSeries(metric, Mean(points.Select(point => point.Value)), points);
         }).ToList(), null, session.Partial);
     }
 

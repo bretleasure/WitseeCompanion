@@ -1,4 +1,5 @@
 @page
+@using WitseeCompanion.Web.Measurements
 @model WitseeCompanion.Web.Pages.Settings.IndexModel
 @{
     ViewData["Title"] = "Settings";
@@ -6,9 +7,6 @@
 
 <section class="account-card" aria-labelledby="settings-heading">
     <h1 id="settings-heading">Settings</h1>
-    <h2>Witsee API token</h2>
-    <p>@(Model.HasSavedToken ? "A token is saved for your account." : "Add a token to connect your account to Witsee.")</p>
-
     @if (Model.StatusMessage is { } status)
     {
         <p role="status">@status</p>
@@ -19,6 +17,8 @@
         <p class="form-errors" role="alert">@error</p>
     }
 
+    <h2>Witsee API token</h2>
+    <p>@(Model.HasSavedToken ? "A token is saved for your account." : "Add a token to connect your account to Witsee.")</p>
     <form method="post" asp-page-handler="Save" class="account-form">
         <div class="form-field">
             <label for="witsee-token">@(Model.HasSavedToken ? "New API token" : "API token")</label>
@@ -38,4 +38,17 @@
             </form>
         </div>
     }
+</section>
+<section class="account-card settings-section" aria-labelledby="units-heading">
+    <h2 id="units-heading">Measurements</h2>
+    <form method="post" asp-page-handler="SaveUnits" class="account-form">
+        <div class="form-field">
+            <label for="unit-system">Display units</label>
+            <select id="unit-system" name="unitSystem">
+                <option value="@UnitSystem.Imperial" selected="@(Model.Units == UnitSystem.Imperial)">Imperial (ft/in, mph)</option>
+                <option value="@UnitSystem.Metric" selected="@(Model.Units == UnitSystem.Metric)">Metric (m/mm, km/h)</option>
+            </select>
+        </div>
+        <button type="submit">Save display units</button>
+    </form>
 </section>
