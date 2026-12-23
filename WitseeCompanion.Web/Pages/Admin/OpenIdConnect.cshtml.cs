@@ -16,15 +16,23 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
     [TempData]
     public string? StatusMessage { get; set; }
 
-    public OidcSettingsView Saved { get; private set; } = new(false, null, null, false, null);
-    public string? CallbackUrl => host.CallbackUrl;
+    public OidcSettingsView Saved { get; private set; } = new(false, null, null, null, false, null);
+    public string? CallbackUrl => OidcHost.BuildCallbackUrl(
+        string.IsNullOrWhiteSpace(Input.PublicBaseUrl) ? host.ConfiguredPublicBaseUrl : Input.PublicBaseUrl.Trim());
     public bool IsActive => Saved.Enabled && Saved.Revision is not null && Saved.Revision == runtime.ActiveRevision;
     public bool RestartPending => Saved.Revision != runtime.ActiveRevision && (Saved.Enabled || runtime.ActiveRevision is not null);
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         Saved = await settings.ReadAsync(cancellationToken);
-        Input = new ProviderInput { Enabled = Saved.Enabled, Issuer = Saved.Issuer, ClientId = Saved.ClientId };
+        Input = new ProviderInput
+        {
+            Enabled = Saved.Enabled,
+            Issuer = Saved.Issuer,
+            ClientId = Saved.ClientId,
+            PublicBaseUrl = Saved.PublicBaseUrl ?? host.ConfiguredPublicBaseUrl ??
+                $"{Request.Scheme}://{Request.Host.ToUriComponent()}"
+        };
     }
 
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
@@ -34,7 +42,8 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
             string? error;
             try
             {
-                error = await settings.SaveAsync(Input.Enabled, Input.Issuer, Input.ClientId, Input.ClientSecret, cancellationToken);
+                error = await settings.SaveAsync(
+                    Input.Enabled, Input.Issuer, Input.ClientId, Input.PublicBaseUrl, Input.ClientSecret, cancellationToken);
             }
             catch (Exception exception) when (exception is CryptographicException or DbUpdateException)
             {
@@ -64,6 +73,10 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
         [StringLength(256)]
         [Display(Name = "Client ID")]
         public string? ClientId { get; set; }
+
+        [StringLength(512)]
+        [Display(Name = "Public base URL")]
+        public string? PublicBaseUrl { get; set; }
 
         [StringLength(4096)]
         public string? ClientSecret { get; set; }

@@ -387,6 +387,9 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.Property<string>("ProtectedSecret")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PublicBaseUrl")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Revision")
                         .IsRequired()
                         .HasColumnType("TEXT");

@@ -23,21 +23,21 @@
     {
         <p>OpenID Connect sign-in is disabled.</p>
     }
-    @if (Model.CallbackUrl is { } callback)
-    {
-        <div class="form-field">
-            <label for="oidc-callback">Callback URL</label>
-            <input id="oidc-callback" value="@callback" readonly />
-        </div>
-    }
-    else
-    {
-        <p>Set <code>Oidc__PublicBaseUrl</code> to this instance’s public HTTPS origin to get its callback URL.</p>
-    }
-
     <form method="post" class="account-form">
         <div asp-validation-summary="All" class="form-errors" role="alert"></div>
         <label><input asp-for="Input.Enabled" /> Enable OpenID Connect sign-in</label>
+        <div class="form-field">
+            <label asp-for="Input.PublicBaseUrl"></label>
+            <input asp-for="Input.PublicBaseUrl" type="url" autocomplete="off" aria-describedby="oidc-public-url-help" />
+            <small id="oidc-public-url-help">Use the public HTTPS address without a path. Save to update the callback URL.</small>
+        </div>
+        @if (Model.CallbackUrl is { } callback)
+        {
+            <div class="form-field">
+                <label for="oidc-callback">Callback URL</label>
+                <input id="oidc-callback" value="@callback" readonly />
+            </div>
+        }
         <div class="form-field">
             <label asp-for="Input.Issuer"></label>
             <input asp-for="Input.Issuer" type="url" autocomplete="off" />

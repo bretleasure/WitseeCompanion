@@ -8,6 +8,7 @@ public sealed class OidcSettings
     public bool Enabled { get; set; }
     public string? Issuer { get; set; }
     public string? ClientId { get; set; }
+    public string? PublicBaseUrl { get; set; }
     public string? ProtectedSecret { get; set; }
     public string Revision { get; set; } = Guid.NewGuid().ToString("N");
 }

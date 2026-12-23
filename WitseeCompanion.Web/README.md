@@ -18,8 +18,8 @@ Open http://localhost:5152 and choose a username and a password of at least 8 ch
 
 Companion supports one OIDC issuer using discovery, a confidential client, authorization code flow, PKCE, and client-secret POST authentication. The local username and password form stays available.
 
-1. Set `Oidc__PublicBaseUrl` to the instance’s public HTTPS origin, such as `https://companion.example.com`, and start Companion.
-2. Sign in as the local admin and open **Administration → OpenID Connect settings**. Copy the displayed callback URL into your provider’s client settings. The callback path is `/signin-oidc`.
+1. Sign in as the local admin and open **Administration → OpenID Connect settings**. **Public base URL** defaults to the address Companion sees for this request. Set it to the public HTTPS origin, such as `https://companion.example.com`, and save. If a reverse proxy terminates HTTPS and the form shows an internal address, enter the external HTTPS address.
+2. Copy the displayed callback URL into your provider’s client settings. The callback path is `/signin-oidc`.
 3. Assign users to the client in your provider. In Companion, enter the exact issuer, client ID, and secret. Enable OpenID Connect and save.
 4. Restart Companion to activate the settings. Standard users can choose **Sign in with OpenID Connect**. The provider’s issuer and subject identify the same local account on subsequent sign-ins.
 
@@ -66,7 +66,7 @@ Provide the following through the service's configuration or environment. Use a 
 | `Storage__DataDirectory` | Absolute path outside the web root. The service writes `witsee-companion.db` and the `keys` folder here. |
 | `Storage__KeyProtectionCertificatePath` | Absolute path to a PKCS#12 certificate file outside the web root. The certificate must include its RSA private key and be readable by the service account. |
 | `Storage__KeyProtectionCertificatePassword` | Certificate password, when required. Supply it through the host's secret configuration. |
-| `Oidc__PublicBaseUrl` | Public HTTPS origin used to construct the callback URL. Required when OIDC is enabled. |
+| `Oidc__PublicBaseUrl` | Optional public HTTPS origin used when no public base URL has been saved in Administration. |
 | `Oidc__TrustedOrigins__0` | Optional additional trusted provider HTTPS origin. Use successive array indexes for additional origins. |
 | `Archive__SyncIntervalMinutes` | Background sync interval in minutes. Defaults to `15`. Set to `0` to use **Sync now** only. |
 | `Features__ThrowVisualizationPreviews` | Defaults to `false`. Set to `true` to enable the experimental top and side views on throw details. |

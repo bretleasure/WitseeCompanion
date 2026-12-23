@@ -9,9 +9,17 @@ public sealed class OidcHost(IConfiguration configuration)
     internal const string SessionRevision = "oidc.session-revision";
     internal const string SessionDeadline = "oidc.session-deadline";
 
-    public string? CallbackUrl { get; } = ReadOrigin(configuration["Oidc:PublicBaseUrl"]) is { } origin
-        ? origin.GetLeftPart(UriPartial.Authority) + CallbackPath
-        : null;
+    internal string? ConfiguredPublicBaseUrl { get; } =
+        ReadOrigin(configuration["Oidc:PublicBaseUrl"])?.GetLeftPart(UriPartial.Authority);
+
+    internal static string? BuildCallbackUrl(string? publicBaseUrl) =>
+        ReadOrigin(publicBaseUrl) is { } origin ? origin.GetLeftPart(UriPartial.Authority) + CallbackPath : null;
+
+    internal static string? NormalizePublicBaseUrl(string? address) =>
+        ReadAbsoluteUrl(address?.Trim()) is { AbsolutePath: "/", Query.Length: 0 } uri &&
+        (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+            ? uri.GetLeftPart(UriPartial.Authority)
+            : null;
 
     private readonly Uri[] _trustedOrigins = configuration.GetSection("Oidc:TrustedOrigins").GetChildren()
         .Select(item => ReadOrigin(item.Value)).OfType<Uri>().ToArray();
@@ -25,8 +33,11 @@ public sealed class OidcHost(IConfiguration configuration)
     }
 
     internal static Uri? ReadHttpsUrl(string? address) =>
+        ReadAbsoluteUrl(address) is { } uri && uri.Scheme == Uri.UriSchemeHttps ? uri : null;
+
+    private static Uri? ReadAbsoluteUrl(string? address) =>
         address is not null && Uri.IsWellFormedUriString(address, UriKind.Absolute) &&
-        Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
+        Uri.TryCreate(address, UriKind.Absolute, out var uri) &&
         uri.UserInfo.Length == 0 && uri.Host.Length > 0 && uri.Fragment.Length == 0
             ? uri
             : null;

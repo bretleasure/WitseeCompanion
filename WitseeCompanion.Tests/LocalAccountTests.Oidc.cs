@@ -20,7 +20,8 @@ public sealed partial class LocalAccountTests
 {
     private const string ProviderPage = "/Admin/OpenIdConnect";
     private const string LocalLoginPage = "/Account/Login";
-    private const string Callback = "https://localhost/signin-oidc";
+    private const string PublicBaseUrl = "https://companion.example.test:8443";
+    private const string Callback = PublicBaseUrl + "/signin-oidc";
     private const string TestIssuer = "https://identity.example.test/standard";
     private const string TestClientId = "fixture-companion-client";
     private const string TestSecret = "fixture-only-client-secret";
@@ -34,11 +35,19 @@ public sealed partial class LocalAccountTests
         using (var admin = CreateClient(initial))
         {
             await CreateAndSignInAdminAsync(admin);
-            Assert.Contains(Callback, await admin.GetStringAsync(ProviderPage));
+            var defaults = await admin.GetStringAsync(ProviderPage);
+            Assert.Contains("name=\"Input.PublicBaseUrl\" value=\"https://localhost\"", defaults);
+            Assert.Contains("https://localhost/signin-oidc", defaults);
+
+            using var insecure = await SaveOidcAsync(admin, enabled: true, TestSecret, "http://localhost:5152");
+            Assert.Equal(HttpStatusCode.OK, insecure.StatusCode);
+            Assert.Contains("a public HTTPS base URL", await insecure.Content.ReadAsStringAsync());
+
             using var saved = await SaveOidcAsync(admin, enabled: true, TestSecret);
             Assert.Equal(ProviderPage, GetLocalRedirect(saved));
 
             var settings = await admin.GetStringAsync(ProviderPage);
+            Assert.Contains(Callback, settings);
             Assert.Contains("Restart Companion", settings);
             Assert.DoesNotContain(TestSecret, settings);
             await using var scope = initial.Services.CreateAsyncScope();
@@ -54,7 +63,9 @@ public sealed partial class LocalAccountTests
         using var returning = CreateClient(restarted);
         using var local = await SignInAsync(administrator, "localAdmin", "/Admin");
         Assert.Equal("/Admin", GetLocalRedirect(local));
-        Assert.Contains("sign-in is active.", await administrator.GetStringAsync(ProviderPage));
+        var activeSettings = await administrator.GetStringAsync(ProviderPage);
+        Assert.Contains("name=\"Input.PublicBaseUrl\" value=\"" + PublicBaseUrl + "\"", activeSettings);
+        Assert.Contains("sign-in is active.", activeSettings);
 
         await Task.WhenAll(CompleteOidcAsync(member, provider), CompleteOidcAsync(returning, provider));
         using var home = await member.GetAsync("/");
@@ -95,15 +106,16 @@ public sealed partial class LocalAccountTests
     public async Task LocalAdministratorCanSignInWhenOidcDiscoveryFails()
     {
         using var provider = new TestOidcProvider { DiscoveryUnavailable = true };
-        using (var initial = CreateOidcApp(provider))
+        using (var initial = CreateOidcApp(provider, PublicBaseUrl))
         using (var admin = CreateClient(initial))
         {
             await CreateAndSignInAdminAsync(admin);
-            using var saved = await SaveOidcAsync(admin, enabled: true, TestSecret);
+            Assert.Contains(Callback, await admin.GetStringAsync(ProviderPage));
+            using var saved = await SaveOidcAsync(admin, enabled: true, TestSecret, publicBaseUrl: "");
             Assert.Equal(ProviderPage, GetLocalRedirect(saved));
         }
 
-        using var restarted = CreateOidcApp(provider);
+        using var restarted = CreateOidcApp(provider, PublicBaseUrl);
         using var guest = CreateClient(restarted);
         using var challenge = await StartOidcAsync(guest);
         var failurePage = GetLocalRedirect(challenge);
@@ -113,14 +125,16 @@ public sealed partial class LocalAccountTests
         Assert.Equal("/Admin", GetLocalRedirect(local));
     }
 
-    private AccountApp CreateOidcApp(TestOidcProvider provider) => new(_storage.FullName, configure: builder =>
+    private AccountApp CreateOidcApp(TestOidcProvider provider, string? configuredBaseUrl = null) =>
+        new(_storage.FullName, configure: builder =>
     {
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
-            new Dictionary<string, string?> { ["Oidc:PublicBaseUrl"] = "https://localhost" }));
+            new Dictionary<string, string?> { ["Oidc:PublicBaseUrl"] = configuredBaseUrl }));
         builder.ConfigureServices(services => services.AddSingleton<IHttpMessageHandlerBuilderFilter>(new OidcTestFilter(provider)));
     });
 
-    private static async Task<HttpResponseMessage> SaveOidcAsync(HttpClient client, bool enabled, string? secret = null)
+    private static async Task<HttpResponseMessage> SaveOidcAsync(
+        HttpClient client, bool enabled, string? secret = null, string publicBaseUrl = PublicBaseUrl)
     {
         var token = await ReadFormTokenAsync(client, ProviderPage);
         using var fields = new FormUrlEncodedContent(new Dictionary<string, string>
@@ -129,6 +143,7 @@ public sealed partial class LocalAccountTests
             ["Input.Enabled"] = enabled ? "true" : "false",
             ["Input.Issuer"] = TestIssuer,
             ["Input.ClientId"] = TestClientId,
+            ["Input.PublicBaseUrl"] = publicBaseUrl,
             ["Input.ClientSecret"] = secret ?? ""
         });
         return await client.PostAsync(ProviderPage, fields);

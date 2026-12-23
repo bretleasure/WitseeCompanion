@@ -22,7 +22,7 @@ internal sealed class CompanionOidcEvents(
             return;
         }
 
-        context.ProtocolMessage.RedirectUri = host.CallbackUrl;
+        context.ProtocolMessage.RedirectUri = provider.CallbackUrl;
     }
 
     public override Task MessageReceived(MessageReceivedContext context)
