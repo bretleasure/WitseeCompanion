@@ -24,11 +24,13 @@
         <p>OpenID Connect sign-in is disabled.</p>
     }
     <form method="post" class="account-form">
-        <div asp-validation-summary="All" class="form-errors" role="alert"></div>
+        <div asp-validation-summary="ModelOnly" class="form-errors" role="alert"></div>
         <label><input asp-for="Input.Enabled" /> Enable OpenID Connect sign-in</label>
         <div class="form-field">
             <label asp-for="Input.PublicBaseUrl"></label>
-            <input asp-for="Input.PublicBaseUrl" type="url" autocomplete="off" aria-describedby="oidc-public-url-help" />
+            <input asp-for="Input.PublicBaseUrl" type="url" autocomplete="off"
+                   aria-describedby="oidc-public-url-error oidc-public-url-help" />
+            <span asp-validation-for="Input.PublicBaseUrl" id="oidc-public-url-error"></span>
             <small id="oidc-public-url-help">Use the public HTTPS address without a path. Save to update the callback URL.</small>
         </div>
         @if (Model.CallbackUrl is { } callback)
@@ -40,16 +42,19 @@
         }
         <div class="form-field">
             <label asp-for="Input.Issuer"></label>
-            <input asp-for="Input.Issuer" type="url" autocomplete="off" />
+            <input asp-for="Input.Issuer" type="url" autocomplete="off" aria-describedby="oidc-issuer-error" />
+            <span asp-validation-for="Input.Issuer" id="oidc-issuer-error"></span>
         </div>
         <div class="form-field">
             <label asp-for="Input.ClientId"></label>
-            <input asp-for="Input.ClientId" autocomplete="off" />
+            <input asp-for="Input.ClientId" autocomplete="off" aria-describedby="oidc-client-id-error" />
+            <span asp-validation-for="Input.ClientId" id="oidc-client-id-error"></span>
         </div>
         <div class="form-field">
             <label for="oidc-client-secret">Client secret</label>
             <input id="oidc-client-secret" name="Input.ClientSecret" type="password" autocomplete="off"
-                   maxlength="4096" aria-describedby="oidc-client-secret-status" />
+                   maxlength="4096" aria-describedby="oidc-client-secret-error oidc-client-secret-status" />
+            <span asp-validation-for="Input.ClientSecret" id="oidc-client-secret-error"></span>
             <small id="oidc-client-secret-status">@(Model.Saved.HasSecret
                     ? "A secret is saved. Leave this blank to keep it for the current issuer and client ID."
                     : "Use the secret from your provider’s confidential client.")</small>

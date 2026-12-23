@@ -39,24 +39,22 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
     {
         if (ModelState.IsValid)
         {
-            string? error;
             try
             {
-                error = await settings.SaveAsync(
+                var error = await settings.SaveAsync(
                     Input.Enabled, Input.Issuer, Input.ClientId, Input.PublicBaseUrl, Input.ClientSecret, cancellationToken);
+                if (error is null)
+                {
+                    StatusMessage = "OpenID Connect settings saved.";
+                    return RedirectToPage("/Admin/OpenIdConnect");
+                }
+
+                ModelState.AddModelError($"{nameof(Input)}.{error.Value.Field}", error.Value.Message);
             }
             catch (Exception exception) when (exception is CryptographicException or DbUpdateException)
             {
-                error = "Companion could not save the settings. Check the storage and key configuration.";
+                ModelState.AddModelError(string.Empty, "Companion could not save the settings. Check the storage and key configuration.");
             }
-
-            if (error is null)
-            {
-                StatusMessage = "OpenID Connect settings saved.";
-                return RedirectToPage("/Admin/OpenIdConnect");
-            }
-
-            ModelState.AddModelError(string.Empty, error);
         }
 
         Saved = await settings.ReadAsync(cancellationToken);

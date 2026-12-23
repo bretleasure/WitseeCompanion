@@ -6,6 +6,13 @@
             "environmentVariables": {
                 "ASPNETCORE_ENVIRONMENT": "Development"
             }
+        },
+        "WitseeCompanion.Web HTTPS": {
+            "commandName": "Project",
+            "applicationUrl": "https://localhost:7152",
+            "environmentVariables": {
+                "ASPNETCORE_ENVIRONMENT": "Development"
+            }
         }
     }
 }

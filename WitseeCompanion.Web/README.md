@@ -10,6 +10,17 @@ dotnet run --project WitseeCompanion.Web
 
 Open http://localhost:5152. Development stores the database and key ring in `WitseeCompanion.Web/App_Data`. Keep development data separate from production data. Supply a certificate to encrypt development keys at rest if needed.
 
+### Test OpenID Connect locally
+
+Trust the ASP.NET Core development certificate and use the HTTPS launch profile. [Development certificate documentation](https://learn.microsoft.com/dotnet/core/tools/dotnet-dev-certs)
+
+```sh
+dotnet dev-certs https --trust
+dotnet run --project WitseeCompanion.Web --launch-profile "WitseeCompanion.Web HTTPS"
+```
+
+Open `https://localhost:7152`. Use that address in **Public base URL** and register `https://localhost:7152/signin-oidc` in your OIDC client's callback settings.
+
 ## Create the first administrator
 
 Open http://localhost:5152 and choose a username and a password of at least 8 characters. Then sign in with the new account. The first successful submission creates the administrator and closes setup. For self-hosting, complete setup over HTTPS before making the instance publicly reachable.

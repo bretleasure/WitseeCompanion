@@ -41,7 +41,9 @@ public sealed partial class LocalAccountTests
 
             using var insecure = await SaveOidcAsync(admin, enabled: true, TestSecret, "http://localhost:5152");
             Assert.Equal(HttpStatusCode.OK, insecure.StatusCode);
-            Assert.Contains("a public HTTPS base URL", await insecure.Content.ReadAsStringAsync());
+            var validation = await insecure.Content.ReadAsStringAsync();
+            Assert.Contains("class=\"field-validation-error\" data-valmsg-for=\"Input.PublicBaseUrl\"", validation);
+            Assert.Contains("OpenID Connect needs an HTTPS base URL.", validation);
 
             using var saved = await SaveOidcAsync(admin, enabled: true, TestSecret);
             Assert.Equal(ProviderPage, GetLocalRedirect(saved));

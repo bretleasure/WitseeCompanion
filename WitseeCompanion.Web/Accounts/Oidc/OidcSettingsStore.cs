@@ -46,8 +46,8 @@ public sealed class OidcSettingsStore(CompanionDbContext database, IDataProtecti
         database.OidcSettings.AnyAsync(item => item.Id == OidcSettings.SingletonId &&
             item.Enabled && item.Revision == revision, cancellationToken);
 
-    public async Task<string?> SaveAsync(
-        bool enabled, string? issuer, string? clientId, string? publicBaseUrl, string? secret,
+    internal async Task<(string Field, string Message)?> SaveAsync(
+        bool enabled, string? issuer, string? clientId, string? publicBaseUrl, string? clientSecret,
         CancellationToken cancellationToken)
     {
         issuer = string.IsNullOrWhiteSpace(issuer) ? null : issuer.Trim();
@@ -56,32 +56,41 @@ public sealed class OidcSettingsStore(CompanionDbContext database, IDataProtecti
 
         if (!string.IsNullOrWhiteSpace(publicBaseUrl) && publicOrigin is null)
         {
-            return "Enter a public base URL with a scheme, hostname, and optional port.";
+            return (nameof(publicBaseUrl), "Enter the site address without a path, query, or fragment.");
         }
 
         if (issuer is not null && !OidcHost.IsIssuer(issuer))
         {
-            return "Enter an HTTPS issuer URL without a query or fragment.";
+            return (nameof(issuer), "Enter an HTTPS issuer URL without a query or fragment.");
         }
 
-        if (enabled && (issuer is null || clientId is null ||
-            OidcHost.BuildCallbackUrl(publicOrigin ?? host.ConfiguredPublicBaseUrl) is null))
+        if (enabled && OidcHost.BuildCallbackUrl(publicOrigin ?? host.ConfiguredPublicBaseUrl) is null)
         {
-            return "Set the issuer, client ID, and a public HTTPS base URL before enabling OpenID Connect.";
+            return (nameof(publicBaseUrl), "OpenID Connect needs an HTTPS base URL. Enter the HTTPS address where you open Companion.");
+        }
+
+        if (enabled && issuer is null)
+        {
+            return (nameof(issuer), "Enter the issuer URL from your identity provider.");
+        }
+
+        if (enabled && clientId is null)
+        {
+            return (nameof(clientId), "Enter the client ID from your identity provider.");
         }
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var saved = await database.OidcSettings.FindAsync([OidcSettings.SingletonId], cancellationToken);
         var sameClient = saved?.Issuer == issuer && saved?.ClientId == clientId;
         var protectedSecret = sameClient ? saved?.ProtectedSecret : null;
-        if (!string.IsNullOrEmpty(secret))
+        if (!string.IsNullOrEmpty(clientSecret))
         {
-            protectedSecret = _secretProtector.Protect(secret);
+            protectedSecret = _secretProtector.Protect(clientSecret);
         }
 
         if (enabled && protectedSecret is null)
         {
-            return "Enter the client secret for this issuer and client ID.";
+            return (nameof(clientSecret), "Enter the client secret for this issuer and client ID.");
         }
 
         if (saved is null)
