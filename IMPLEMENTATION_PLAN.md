@@ -116,18 +116,28 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 - **Account continuity** Keep the admin's local ID, role, token, and password credential intact. Reject an identity already linked to another account. Document that the admin should start with linking before using normal Pocket ID sign-in, which provisions a standard account.
 - **Done when** The admin can sign in either way and reach the same settings and bowling data. An already-linked identity, stale link, or callback in a different local session fails without changing either account.
 
-### 12. Package and verify native Proxmox LXC hosting
+### 12. Manage user accounts from Administration
 
 - [ ] Complete. Commit SHA pending.
-- **Depends on** Tasks 1–11.
+- **Depends on** Tasks 9–11.
+- **Deliverable** Add a user list under Administration. Show each account’s sign-in name and role. Let an administrator assign **User** or **Admin** using the app’s Identity roles and preserve independent controls for clearing data and deleting the account.
+- **Delete data** Clear the selected account’s saved Witsee token, ball photos, baseline choices, throw table preferences, and other account-specific Companion data. Retain the account, role, and linked sign-in. Route upstream Witsee deletion through the separately authorized session and throw actions in Task 9.
+- **Delete user** Remove the selected account, its credentials and login links, and its related Companion data. Require confirmation that identifies the target for both delete actions.
+- **Access and recovery** Require the administrator role for reads and writes. Apply antiforgery, revoke affected sessions after role changes or account deletion, and protect the last administrator who can sign in locally. Clear cached account data after deletion.
+- **Done when** An administrator can change another account between User and Admin, clear data while retaining sign-in, or delete an account and its related data. A standard user cannot open or submit these actions. A second account keeps its data and the last local administrator remains usable.
+
+### 13. Package and verify native Proxmox LXC hosting
+
+- [ ] Complete. Commit SHA pending.
+- **Depends on** Tasks 1–12.
 - **Deliverable** Use an unprivileged Debian 13 LXC guest on Proxmox VE as the reference target. Provide Linux publish instructions, a sample `systemd` unit that runs the app as a dedicated non-root user, and a short install and upgrade guide. Install the .NET 10 ASP.NET Core Runtime inside the guest and deploy the app directly as a service. Keep binaries separate from the writable SQLite database and Data Protection key ring. Supply the key-protection certificate through restricted host configuration. Complete first-run setup before making the instance publicly reachable. [Proxmox container documentation](https://github.com/proxmox/pve-docs/blob/master/pct.adoc) · [Install .NET on Debian](https://learn.microsoft.com/en-us/dotnet/core/install/linux-debian) · [Run ASP.NET Core under systemd](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/linux-nginx?view=aspnetcore-10.0)
 - **Networking and backups** Put Kestrel behind the operator's HTTPS reverse proxy and document the trusted proxy address and Pocket ID callback URL. Default to local storage on the guest's root disk for SQLite and the key ring. Document backup and restore of those files and the certificate, including separate backups for anything on host bind mounts. Keep the same application-data paths across upgrades. [Proxmox backup and restore documentation](https://github.com/proxmox/pve-docs/blob/master/vzdump.adoc)
 - **Done when** On a fresh unprivileged Proxmox LXC guest, start the service with standard guest settings, create the local admin, configure a Witsee token, and verify the dashboard, session card, and throw views. Enable Pocket ID behind the HTTPS proxy and verify sign-in and admin linking. Reboot the guest and verify the service starts automatically and saved tokens still work. Verify a backup restore and document the tested guest version.
 
-### 13. Package and verify Docker Compose hosting
+### 14. Package and verify Docker Compose hosting
 
 - [ ] Complete. Commit SHA pending.
-- **Depends on** Tasks 1–11.
+- **Depends on** Tasks 1–12.
 - **Deliverable** Add a Docker image and a minimal Compose example for one instance. Document the persistent SQLite and key-ring paths, separately mounted certificate and its password, public base URL, and HTTPS reverse proxy. Complete first-run setup before making the instance publicly reachable. Configure forwarded headers to trust the actual proxy. Document Pocket ID client creation, exact callback registration, client access rules, settings activation by restart, and admin linking.
 - **Operations** Document upgrades and EF migrations, backup and restore of the SQLite database and Data Protection keys and certificate, how to disable Pocket ID using local administrator access, and recovery when a token can no longer be decrypted. Include the transition from `Witsee:WitseeApiToken` to each user's Settings page. Leave sample credentials empty.
 - **Done when** On a clean deployment, set up the admin, view the admin's sessions on desktop and mobile, add Pocket ID, sign in as another user with a different token, and link the original admin. Recreate the container against the same volumes and verify both accounts retain their settings. Restore a backup and verify saved credentials still work. [ASP.NET Core reverse proxy configuration](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0)

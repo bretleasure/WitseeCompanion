@@ -1,0 +1,6 @@
+<a asp-page="/Index">Sessions</a>
+<a asp-page="/Settings/Index">Settings</a>
+@if (User.IsInRole(AccountAccess.Administrator))
+{
+    <a asp-page="/Admin/Index">Administration</a>
+}

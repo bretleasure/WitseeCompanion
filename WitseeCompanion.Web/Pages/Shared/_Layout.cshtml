@@ -14,11 +14,18 @@
             @if (User.Identity?.IsAuthenticated == true)
             {
                 <div class="site-actions">
-                    <a asp-page="/Settings/Index">Settings</a>
-                    @if (User.IsInRole(AccountAccess.Administrator))
-                    {
-                        <a asp-page="/Admin/Index">Administration</a>
-                    }
+                    <div class="site-links site-links-desktop">
+                        <partial name="_SiteLinks" />
+                    </div>
+                    <details class="site-menu">
+                        <summary>
+                            <span class="site-menu-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">Navigation menu</span>
+                        </summary>
+                        <div class="site-links site-menu-links">
+                            <partial name="_SiteLinks" />
+                        </div>
+                    </details>
                     <form method="post" asp-page="/Account/Logout">
                         <button type="submit" class="sign-out">Sign out</button>
                     </form>
