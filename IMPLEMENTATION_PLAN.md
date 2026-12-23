@@ -133,7 +133,7 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 
 ### 13. Link an OIDC identity to the existing local admin
 
-- [ ] Complete. Commit SHA pending.
+- [x] Complete. Commit `7aec843af3763717d5624f26c5f46887672559a7`.
 - **Depends on** Task 12.
 - **Deliverable** From admin account settings, require fresh local password verification and start an explicit OIDC link flow. Bind the short-lived callback state to the current local admin, the active provider configuration, and the link operation. After successful validation, show the returned identity and require confirmation before writing the unique external login mapping. The normal sign-in flow stays separate and never infers a link from matching account claims.
 - **Account continuity** Keep the admin's local ID, role, token, and password credential intact. Reject an identity already linked to another account. Document that the admin should start with linking before using normal OIDC sign-in, which provisions a standard account.
