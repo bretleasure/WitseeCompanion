@@ -88,7 +88,7 @@ If a session was only partially imported, its averages use the measurements Comp
 
 ## Configure a self-hosted instance
 
-For a native Debian 13 container with systemd and HTTPS, use the [Proxmox LXC deployment guide](../deploy/proxmox/README.md).
+For the GitHub-release installer, native Debian 13 setup, and backup instructions, use the [Proxmox LXC deployment guide](../deploy/proxmox/README.md).
 
 Provide the following through the service's configuration or environment. Use a private, persistent location for the data directory and restrict it to the service account, for example with mode `0700` on Linux or service-account ACLs on Windows. Deploy the certificate separately from the application and the data directory.
 

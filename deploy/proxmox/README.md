@@ -2,7 +2,42 @@
 
 The reference deployment uses an unprivileged Debian 13 x64 system container. It runs Companion on the .NET 10 ASP.NET Core Runtime under a dedicated account, with an HTTPS reverse proxy in front of Kestrel. Keep SQLite and the Data Protection keys on the guest's root filesystem. [Proxmox container guide](https://github.com/proxmox/pve-docs/blob/master/pct.adoc) · [.NET on Debian](https://learn.microsoft.com/dotnet/core/install/linux-debian)
 
-## 1. Build the Linux package
+## Install from a GitHub release
+
+From a **root shell on the Proxmox host**, download the installer from your GitHub repository and run it. Replace `OWNER/REPOSITORY` and the example workstation IP. The installer uses the release it came from and checks the package against the checksum embedded in that installer before creating the LXC.
+
+```sh
+installer=$(mktemp)
+curl -fsSL -o "$installer" https://github.com/OWNER/REPOSITORY/releases/latest/download/install-proxmox.sh \
+  && bash "$installer" --allow 192.0.2.20
+```
+
+The defaults are an unprivileged Debian 13 LXC, DHCP on `vmbr0`, 2 cores, 1 GiB RAM, and 8 GiB of disk. The installer chooses an available container ID and storage when you omit those options. Run `bash "$installer" --help` to see the container, storage, bridge, and resource overrides. If you connect to the Proxmox host over SSH from your workstation, the installer can use that client's IPv4 address for setup. Use `--allow` when you open the site from a different machine or use the Proxmox web shell. Give the guest a DHCP reservation so its HTTPS address stays consistent.
+
+The installer prints the guest HTTPS URL and the command to export its public setup CA certificate. Copy that certificate to your workstation and trust it before opening the site to create your first administrator. The bootstrap HTTPS site allows the specified management address or CIDR. For a permanent hostname or a different reverse proxy, follow the HTTPS configuration section below.
+
+### Publish the installer on GitHub
+
+Push this repository to GitHub and enable Actions. Push a tag starting with `v`, for example `v0.1.0`. The **Publish Proxmox release** workflow runs the offline tests, builds and checks the package, and publishes the Linux x64 archive, its SHA-256 file, and the installer. The installer takes its repository and version from the workflow. A public release lets Proxmox download the assets without a token. [GitHub Releases CLI](https://cli.github.com/manual/gh_release_create)
+
+```sh
+git tag v0.1.0
+git push <github-remote> v0.1.0
+```
+
+Use your GitHub remote name in the push command. For a private repository, download both the installer and its matching archive using authenticated GitHub access on your workstation, copy them to the Proxmox host, and pass `--archive /path/to/witsee-companion-linux-x64.tar.gz`. The same checksum check applies.
+
+You can also build the installer and archive yourself from the repository root with the .NET 10 SDK.
+
+```sh
+bash deploy/proxmox/package-release.sh OWNER/REPOSITORY v0.1.0 WitseeCompanion.Web/bin/Proxmox
+```
+
+## Manual install
+
+Use the steps below to deploy an archive to an existing Debian 13 guest, set up your own reverse proxy, or recover a partial installation.
+
+### 1. Build the Linux package
 
 Skip this step if you already have the `witsee-companion-linux-x64.tar.gz` package. From the solution directory on a build machine with the .NET 10 SDK, run these commands in a shell such as Bash.
 
@@ -13,12 +48,13 @@ Skip this step if you already have the `witsee-companion-linux-x64.tar.gz` packa
   dotnet publish WitseeCompanion.Web/WitseeCompanion.Web.csproj \
     -c Release -r linux-x64 --self-contained false -p:UseAppHost=false -o "$build_dir/app"
   cp deploy/proxmox/README.md deploy/proxmox/witsee-companion.service \
-    deploy/proxmox/witsee-companion.env.example deploy/proxmox/witsee-companion.nginx.conf "$build_dir/"
+    deploy/proxmox/witsee-companion.env.example deploy/proxmox/witsee-companion.nginx.conf \
+    deploy/proxmox/install-in-guest.sh "$build_dir/"
   tar -czf witsee-companion-linux-x64.tar.gz -C "$build_dir" .
 )
 ```
 
-## 2. Prepare the guest
+### 2. Prepare the guest
 
 In Proxmox, create and boot an **unprivileged** container from a **Debian 13 standard** template. Give it a stable address and DNS access to Witsee, package repositories, and your identity provider if you use one. Use the console or SSH into the guest. Run the guest commands below as root.
 
@@ -54,7 +90,7 @@ install -m 0600 "$package_dir/witsee-companion.env.example" /etc/witsee-companio
 
 The service creates `/var/lib/witsee-companion` with mode `0700`. That directory holds `witsee-companion.db` and `keys/`. The service runs from the root-owned release directory and keeps its data across upgrades. [systemd service directories](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#RuntimeDirectory=)
 
-## 3. Protect the Data Protection keys
+### 3. Protect the Data Protection keys
 
 Create a dedicated RSA certificate for a new instance. Keep both files when upgrading or restoring an existing instance. This certificate protects the key ring used to decrypt saved Witsee tokens and the OIDC client secret.
 
@@ -83,7 +119,7 @@ Create a dedicated RSA certificate for a new instance. Keep both files when upgr
 
 Store the TLS certificate for the reverse proxy separately. The password file in the example remains readable only by root and the service group.
 
-## 4. Configure HTTPS and start the service
+### 4. Configure HTTPS and start the service
 
 Edit `/etc/witsee-companion/service.env`. Set `AllowedHosts` to the public hostname you intend to open in your browser, without a port or scheme.
 
@@ -119,7 +155,7 @@ Open **Administration → OpenID Connect settings** and confirm the **Public bas
 
 If you later disable password sign-in and need to recover from a provider outage, add `Oidc__AllowPasswordRecovery=true` to `service.env` and restart. Sign in with the local administrator password, restore password sign-in in the UI, then remove the recovery flag and restart.
 
-## 5. Back up, upgrade, and restore
+## Back up, upgrade, and restore
 
 ### Back up
 
