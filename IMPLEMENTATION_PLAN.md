@@ -142,7 +142,7 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 
 ### 14. Manage user accounts from Administration
 
-- [ ] Complete. Commit SHA pending.
+- [x] Complete. Commit `dd4a5d440b8b83855fc8e9ce6e530c786485f690`.
 - **Depends on** Tasks 11–13.
 - **Deliverable** Add a user list under Administration. Show each account’s sign-in name and role. Let an administrator assign **User** or **Admin** using the app’s Identity roles and preserve independent controls for clearing data and deleting the account.
 - **Delete data** Clear the selected account's saved Witsee token, archived history, sync state, local deletion records, ball photos, baseline choices, throw table preferences, display units, and other account-specific Companion data. Stop or invalidate in-progress imports before clearing data. Retain the account, role, and linked sign-in.
