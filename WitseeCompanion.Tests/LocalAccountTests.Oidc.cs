@@ -1,0 +1,271 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+using WitseeCompanion.Web.Data;
+using Xunit;
+
+namespace WitseeCompanion.Tests;
+
+public sealed partial class LocalAccountTests
+{
+    private const string ProviderPage = "/Admin/OpenIdConnect";
+    private const string LocalLoginPage = "/Account/Login";
+    private const string Callback = "https://localhost/signin-oidc";
+    private const string TestIssuer = "https://identity.example.test/standard";
+    private const string TestClientId = "fixture-companion-client";
+    private const string TestSecret = "fixture-only-client-secret";
+    private const string TestSubject = "fixture-subject";
+
+    [Fact]
+    public async Task OidcUsesTheSameStandardAccountAndRevokesItsSessionWhenDisabled()
+    {
+        using var provider = new TestOidcProvider();
+        using (var initial = CreateOidcApp(provider))
+        using (var admin = CreateClient(initial))
+        {
+            await CreateAndSignInAdminAsync(admin);
+            Assert.Contains(Callback, await admin.GetStringAsync(ProviderPage));
+            using var saved = await SaveOidcAsync(admin, enabled: true, TestSecret);
+            Assert.Equal(ProviderPage, GetLocalRedirect(saved));
+
+            var settings = await admin.GetStringAsync(ProviderPage);
+            Assert.Contains("Restart Companion", settings);
+            Assert.DoesNotContain(TestSecret, settings);
+            await using var scope = initial.Services.CreateAsyncScope();
+            var database = scope.ServiceProvider.GetRequiredService<CompanionDbContext>();
+            var secret = (await database.OidcSettings.SingleAsync()).ProtectedSecret;
+            Assert.NotNull(secret);
+            Assert.NotEqual(TestSecret, secret);
+        }
+
+        using var restarted = CreateOidcApp(provider);
+        using var administrator = CreateClient(restarted);
+        using var member = CreateClient(restarted);
+        using var returning = CreateClient(restarted);
+        using var local = await SignInAsync(administrator, "localAdmin", "/Admin");
+        Assert.Equal("/Admin", GetLocalRedirect(local));
+        Assert.Contains("sign-in is active.", await administrator.GetStringAsync(ProviderPage));
+
+        await Task.WhenAll(CompleteOidcAsync(member, provider), CompleteOidcAsync(returning, provider));
+        using var home = await member.GetAsync("/");
+        Assert.Equal(HttpStatusCode.OK, home.StatusCode);
+        using var blocked = await member.GetAsync(ProviderPage);
+        Assert.StartsWith("/Account/AccessDenied", GetLocalRedirect(blocked));
+        var memberToken = await ReadFormTokenAsync(member, SettingsPath);
+        using var forgedSettings = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = memberToken,
+            ["Input.Enabled"] = "false"
+        });
+        using var forbiddenPost = await member.PostAsync(ProviderPage, forgedSettings);
+        Assert.StartsWith("/Account/AccessDenied", GetLocalRedirect(forbiddenPost));
+
+        await using (var scope = restarted.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<CompanionDbContext>();
+            var login = await database.UserLogins.SingleAsync();
+            Assert.Equal("oidc:" + TestIssuer, login.LoginProvider);
+            Assert.Equal(TestSubject, login.ProviderKey);
+            var user = await database.Users.SingleAsync(item => item.Id == login.UserId);
+            Assert.NotEqual("localAdmin", user.UserName);
+            Assert.Null(user.PasswordHash);
+            Assert.False(await database.UserRoles.AnyAsync(item => item.UserId == user.Id));
+            Assert.Equal(2, await database.Users.CountAsync());
+        }
+
+        using var disabled = await SaveOidcAsync(administrator, enabled: false);
+        Assert.Equal(ProviderPage, GetLocalRedirect(disabled));
+        using var revoked = await member.GetAsync("/");
+        Assert.StartsWith(LocalLoginPage, GetLocalRedirect(revoked));
+        Assert.DoesNotContain("Sign in with OpenID Connect", await member.GetStringAsync(LocalLoginPage));
+        Assert.Contains("Administration", await administrator.GetStringAsync("/Admin"));
+    }
+
+    [Fact]
+    public async Task LocalAdministratorCanSignInWhenOidcDiscoveryFails()
+    {
+        using var provider = new TestOidcProvider { DiscoveryUnavailable = true };
+        using (var initial = CreateOidcApp(provider))
+        using (var admin = CreateClient(initial))
+        {
+            await CreateAndSignInAdminAsync(admin);
+            using var saved = await SaveOidcAsync(admin, enabled: true, TestSecret);
+            Assert.Equal(ProviderPage, GetLocalRedirect(saved));
+        }
+
+        using var restarted = CreateOidcApp(provider);
+        using var guest = CreateClient(restarted);
+        using var challenge = await StartOidcAsync(guest);
+        var failurePage = GetLocalRedirect(challenge);
+        Assert.StartsWith(LocalLoginPage + "?oidcError=", failurePage);
+        Assert.Contains("OpenID Connect sign-in could not be completed.", await guest.GetStringAsync(failurePage));
+        using var local = await SignInAsync(guest, "localAdmin", "/Admin");
+        Assert.Equal("/Admin", GetLocalRedirect(local));
+    }
+
+    private AccountApp CreateOidcApp(TestOidcProvider provider) => new(_storage.FullName, configure: builder =>
+    {
+        builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
+            new Dictionary<string, string?> { ["Oidc:PublicBaseUrl"] = "https://localhost" }));
+        builder.ConfigureServices(services => services.AddSingleton<IHttpMessageHandlerBuilderFilter>(new OidcTestFilter(provider)));
+    });
+
+    private static async Task<HttpResponseMessage> SaveOidcAsync(HttpClient client, bool enabled, string? secret = null)
+    {
+        var token = await ReadFormTokenAsync(client, ProviderPage);
+        using var fields = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token,
+            ["Input.Enabled"] = enabled ? "true" : "false",
+            ["Input.Issuer"] = TestIssuer,
+            ["Input.ClientId"] = TestClientId,
+            ["Input.ClientSecret"] = secret ?? ""
+        });
+        return await client.PostAsync(ProviderPage, fields);
+    }
+
+    private static async Task<HttpResponseMessage> StartOidcAsync(HttpClient client)
+    {
+        var token = await ReadFormTokenAsync(client, LocalLoginPage);
+        using var fields = new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token });
+        return await client.PostAsync(LocalLoginPage + "?handler=Oidc", fields);
+    }
+
+    private static async Task CompleteOidcAsync(HttpClient client, TestOidcProvider provider)
+    {
+        using var challenge = await StartOidcAsync(client);
+        Assert.Equal(HttpStatusCode.Redirect, challenge.StatusCode);
+        var authorizationUrl = Assert.IsType<Uri>(challenge.Headers.Location);
+        Assert.Equal(TestIssuer + "/authorize", authorizationUrl.GetLeftPart(UriPartial.Path));
+        var query = QueryHelpers.ParseQuery(authorizationUrl.Query);
+        Assert.Equal("code", query["response_type"].ToString());
+        Assert.Equal(Callback, query["redirect_uri"].ToString());
+        Assert.Equal("S256", query["code_challenge_method"].ToString());
+        var code = provider.Authorize(query["nonce"].ToString(), query["code_challenge"].ToString());
+
+        var callback = QueryHelpers.AddQueryString("/signin-oidc", new Dictionary<string, string?>
+        {
+            ["code"] = code,
+            ["state"] = query["state"].ToString()
+        });
+        using var signedIn = await client.GetAsync(callback);
+        Assert.Equal("/", GetLocalRedirect(signedIn));
+    }
+
+    private sealed class OidcTestFilter(TestOidcProvider provider) : IHttpMessageHandlerBuilderFilter
+    {
+        public Action<HttpMessageHandlerBuilder> Configure(Action<HttpMessageHandlerBuilder> next) => builder =>
+        {
+            next(builder);
+            if (builder.Name == "OidcBackchannel")
+            {
+                builder.PrimaryHandler = new OidcTestTransport(provider);
+            }
+        };
+    }
+
+    private sealed class OidcTestTransport(TestOidcProvider provider) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            provider.ReplyAsync(request, cancellationToken);
+    }
+
+    private sealed class TestOidcProvider : IDisposable
+    {
+        private readonly RSA _rsa = RSA.Create(2048);
+        private readonly ConcurrentDictionary<string, (string Nonce, string Challenge)> _codes = new();
+
+        public bool DiscoveryUnavailable { get; init; }
+
+        public string Authorize(string nonce, string challenge)
+        {
+            Assert.NotEmpty(nonce);
+            Assert.NotEmpty(challenge);
+            var code = Guid.NewGuid().ToString("N");
+            Assert.True(_codes.TryAdd(code, (nonce, challenge)));
+            return code;
+        }
+
+        public async Task<HttpResponseMessage> ReplyAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            switch (request.RequestUri!.AbsoluteUri)
+            {
+                case TestIssuer + "/.well-known/openid-configuration":
+                    return DiscoveryUnavailable ? WitseeReply(HttpStatusCode.ServiceUnavailable) : Json(new
+                    {
+                        issuer = TestIssuer,
+                        authorization_endpoint = TestIssuer + "/authorize",
+                        token_endpoint = TestIssuer + "/token",
+                        jwks_uri = TestIssuer + "/keys",
+                        response_types_supported = new[] { "code" },
+                        subject_types_supported = new[] { "public" },
+                        id_token_signing_alg_values_supported = new[] { "RS256" }
+                    });
+
+                case TestIssuer + "/keys":
+                    var key = _rsa.ExportParameters(false);
+                    return Json(new { keys = new[] { new
+                    {
+                        kty = "RSA", kid = "fixture-key", use = "sig", alg = "RS256",
+                        n = Base64UrlEncoder.Encode(key.Modulus!), e = Base64UrlEncoder.Encode(key.Exponent!)
+                    } } });
+
+                case TestIssuer + "/token":
+                    Assert.Equal(HttpMethod.Post, request.Method);
+                    var form = QueryHelpers.ParseQuery(await request.Content!.ReadAsStringAsync(cancellationToken));
+                    Assert.Equal("authorization_code", form["grant_type"].ToString());
+                    Assert.Equal(TestClientId, form["client_id"].ToString());
+                    Assert.Equal(TestSecret, form["client_secret"].ToString());
+                    Assert.Equal(Callback, form["redirect_uri"].ToString());
+                    Assert.True(_codes.TryRemove(form["code"].ToString(), out var authorization));
+                    Assert.Equal(authorization.Challenge,
+                        Base64UrlEncoder.Encode(SHA256.HashData(Encoding.ASCII.GetBytes(form["code_verifier"].ToString()))));
+                    string token;
+                    lock (_rsa)
+                    {
+                        token = IssueIdToken(authorization.Nonce);
+                    }
+                    return Json(new { access_token = "fixture-access-token", token_type = "Bearer", expires_in = 300, id_token = token });
+
+                default:
+                    throw new InvalidOperationException("Unexpected fixture OIDC endpoint.");
+            }
+        }
+
+        private string IssueIdToken(string nonce)
+        {
+            var now = DateTime.UtcNow;
+            return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+            {
+                Issuer = TestIssuer,
+                Audience = TestClientId,
+                IssuedAt = now,
+                NotBefore = now,
+                Expires = now.AddMinutes(5),
+                Claims = new Dictionary<string, object>
+                {
+                    ["sub"] = TestSubject,
+                    ["nonce"] = nonce,
+                    ["preferred_username"] = "localAdmin",
+                    ["role"] = "Administrator"
+                },
+                SigningCredentials = new SigningCredentials(new RsaSecurityKey(_rsa) { KeyId = "fixture-key" },
+                    SecurityAlgorithms.RsaSha256)
+            });
+        }
+
+        private static HttpResponseMessage Json(object value) => WitseeReply(HttpStatusCode.OK, JsonSerializer.Serialize(value));
+
+        public void Dispose() => _rsa.Dispose();
+    }
+}

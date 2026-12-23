@@ -6,12 +6,14 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using WitseeCompanion.Api;
 using WitseeCompanion.Web.Accounts;
+using WitseeCompanion.Web.Accounts.Oidc;
 using WitseeCompanion.Web.Archive;
 using WitseeCompanion.Web.Data;
 using WitseeCompanion.Web.Measurements;
 using WitseeCompanion.Web.Sessions;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Logging.AddFilter("Microsoft.AspNetCore.Authentication.OpenIdConnect", LogLevel.None);
 
 using var keyProtectionCertificate = LocalStorage.LoadKeyProtectionCertificate(builder.Configuration, builder.Environment);
 var dataDirectory = LocalStorage.GetDataDirectory(builder.Configuration, builder.Environment);
@@ -41,7 +43,9 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.HttpOnly = true;
     options.Cookie.SecurePolicy = cookieSecurity;
     options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Events.OnValidatePrincipal = OidcRegistration.ValidateApplicationCookieAsync;
 });
+builder.Services.AddCompanionOidc();
 builder.Services.AddAntiforgery(options => options.Cookie.SecurePolicy = cookieSecurity);
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
@@ -100,6 +104,8 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var database = scope.ServiceProvider.GetRequiredService<CompanionDbContext>().Database;
     await database.MigrateAsync();
+    await app.Services.GetRequiredService<OidcRuntime>().InitializeAsync(
+        scope.ServiceProvider.GetRequiredService<OidcSettingsStore>(), app.Lifetime.ApplicationStopping);
 }
 
 app.UseRouting();

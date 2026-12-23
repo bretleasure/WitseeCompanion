@@ -1,0 +1,71 @@
+using System.ComponentModel.DataAnnotations;
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using WitseeCompanion.Web.Accounts.Oidc;
+
+namespace WitseeCompanion.Web.Pages.Admin;
+
+[ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
+public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime runtime, OidcHost host) : PageModel
+{
+    [BindProperty]
+    public ProviderInput Input { get; set; } = new();
+
+    [TempData]
+    public string? StatusMessage { get; set; }
+
+    public OidcSettingsView Saved { get; private set; } = new(false, null, null, false, null);
+    public string? CallbackUrl => host.CallbackUrl;
+    public bool IsActive => Saved.Enabled && Saved.Revision is not null && Saved.Revision == runtime.ActiveRevision;
+    public bool RestartPending => Saved.Revision != runtime.ActiveRevision && (Saved.Enabled || runtime.ActiveRevision is not null);
+
+    public async Task OnGetAsync(CancellationToken cancellationToken)
+    {
+        Saved = await settings.ReadAsync(cancellationToken);
+        Input = new ProviderInput { Enabled = Saved.Enabled, Issuer = Saved.Issuer, ClientId = Saved.ClientId };
+    }
+
+    public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
+    {
+        if (ModelState.IsValid)
+        {
+            string? error;
+            try
+            {
+                error = await settings.SaveAsync(Input.Enabled, Input.Issuer, Input.ClientId, Input.ClientSecret, cancellationToken);
+            }
+            catch (Exception exception) when (exception is CryptographicException or DbUpdateException)
+            {
+                error = "Companion could not save the settings. Check the storage and key configuration.";
+            }
+
+            if (error is null)
+            {
+                StatusMessage = "OpenID Connect settings saved.";
+                return RedirectToPage("/Admin/OpenIdConnect");
+            }
+
+            ModelState.AddModelError(string.Empty, error);
+        }
+
+        Saved = await settings.ReadAsync(cancellationToken);
+        return Page();
+    }
+
+    public sealed class ProviderInput
+    {
+        public bool Enabled { get; set; }
+
+        [StringLength(512)]
+        public string? Issuer { get; set; }
+
+        [StringLength(256)]
+        [Display(Name = "Client ID")]
+        public string? ClientId { get; set; }
+
+        [StringLength(4096)]
+        public string? ClientSecret { get; set; }
+    }
+}

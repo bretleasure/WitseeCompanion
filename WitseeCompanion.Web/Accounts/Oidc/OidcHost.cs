@@ -1,0 +1,42 @@
+namespace WitseeCompanion.Web.Accounts.Oidc;
+
+public sealed class OidcHost(IConfiguration configuration)
+{
+    internal const string Scheme = "OpenIdConnect";
+    internal const string CallbackPath = "/signin-oidc";
+    internal const string Backchannel = "OidcBackchannel";
+    internal const string ChallengeRevision = "oidc.challenge-revision";
+    internal const string SessionRevision = "oidc.session-revision";
+    internal const string SessionDeadline = "oidc.session-deadline";
+
+    public string? CallbackUrl { get; } = ReadOrigin(configuration["Oidc:PublicBaseUrl"]) is { } origin
+        ? origin.GetLeftPart(UriPartial.Authority) + CallbackPath
+        : null;
+
+    private readonly Uri[] _trustedOrigins = configuration.GetSection("Oidc:TrustedOrigins").GetChildren()
+        .Select(item => ReadOrigin(item.Value)).OfType<Uri>().ToArray();
+
+    internal bool IsTrustedEndpoint(string? address, string issuer)
+    {
+        var endpoint = ReadHttpsUrl(address);
+        var authority = ReadHttpsUrl(issuer);
+        return endpoint is not null && authority is not null &&
+            (SameOrigin(endpoint, authority) || _trustedOrigins.Any(origin => SameOrigin(endpoint, origin)));
+    }
+
+    internal static Uri? ReadHttpsUrl(string? address) =>
+        address is not null && Uri.IsWellFormedUriString(address, UriKind.Absolute) &&
+        Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
+        uri.UserInfo.Length == 0 && uri.Host.Length > 0 && uri.Fragment.Length == 0
+            ? uri
+            : null;
+
+    internal static bool IsIssuer(string? address) =>
+        ReadHttpsUrl(address) is { Query.Length: 0 };
+
+    private static Uri? ReadOrigin(string? address) =>
+        ReadHttpsUrl(address) is { AbsolutePath: "/", Query.Length: 0 } uri ? uri : null;
+
+    private static bool SameOrigin(Uri left, Uri right) =>
+        left.Port == right.Port && string.Equals(left.IdnHost, right.IdnHost, StringComparison.OrdinalIgnoreCase);
+}

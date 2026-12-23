@@ -6,6 +6,10 @@
 
 <section class="account-card" aria-labelledby="sign-in-heading">
     <h1 id="sign-in-heading">Sign in</h1>
+    @if (Model.OidcError)
+    {
+        <p class="form-errors" role="alert">OpenID Connect sign-in could not be completed. Try again or sign in with a local account.</p>
+    }
     <form method="post" class="account-form">
         <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
         <div asp-validation-summary="ModelOnly" class="form-errors" role="alert"></div>
@@ -21,4 +25,11 @@
         </div>
         <button type="submit">Sign in</button>
     </form>
+    @if (Model.OidcAvailable)
+    {
+        <form method="post" asp-page-handler="Oidc" class="account-form">
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <button type="submit" class="sign-out">Sign in with OpenID Connect</button>
+        </form>
+    }
 </section>

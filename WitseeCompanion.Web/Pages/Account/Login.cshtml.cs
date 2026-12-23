@@ -1,24 +1,29 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
 using WitseeCompanion.Web.Accounts;
+using WitseeCompanion.Web.Accounts.Oidc;
 
 namespace WitseeCompanion.Web.Pages.Account;
 
 [AllowAnonymous]
 [EnableRateLimiting(AccountAccess.SubmissionPolicy)]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class LoginModel(InitialSetup setup, SignInManager<IdentityUser> signIn) : PageModel
+public sealed class LoginModel(
+    InitialSetup setup, SignInManager<IdentityUser> signIn, OidcRuntime oidc, OidcSettingsStore oidcSettings) : PageModel
 {
     [BindProperty]
     public LoginInput Input { get; set; } = new();
 
     public string? ReturnUrl { get; private set; }
+    public bool OidcAvailable { get; private set; }
+    public bool OidcError { get; private set; }
 
-    public async Task<IActionResult> OnGetAsync(string? returnUrl, CancellationToken cancellationToken)
+    public async Task<IActionResult> OnGetAsync(string? returnUrl, bool oidcError, CancellationToken cancellationToken)
     {
         if (!await setup.IsCompleteAsync(cancellationToken))
         {
@@ -26,7 +31,14 @@ public sealed class LoginModel(InitialSetup setup, SignInManager<IdentityUser> s
         }
 
         ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
-        return User.Identity?.IsAuthenticated == true ? RedirectAfterLogin() : Page();
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return RedirectAfterLogin();
+        }
+
+        OidcError = oidcError;
+        OidcAvailable = await oidc.CanSignInAsync(oidcSettings, cancellationToken);
+        return Page();
     }
 
     public async Task<IActionResult> OnPostAsync(string? returnUrl, CancellationToken cancellationToken)
@@ -37,6 +49,7 @@ public sealed class LoginModel(InitialSetup setup, SignInManager<IdentityUser> s
         }
 
         ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+        OidcAvailable = await oidc.CanSignInAsync(oidcSettings, cancellationToken);
         if (!ModelState.IsValid)
         {
             return Page();
@@ -52,6 +65,39 @@ public sealed class LoginModel(InitialSetup setup, SignInManager<IdentityUser> s
 
         ModelState.AddModelError(string.Empty, "Sign-in failed. Check your username and password or try again in a few minutes.");
         return Page();
+    }
+
+    public async Task<IActionResult> OnPostOidcAsync(string? returnUrl, CancellationToken cancellationToken)
+    {
+        if (!await setup.IsCompleteAsync(cancellationToken))
+        {
+            return RedirectToPage("/Setup");
+        }
+
+        ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            return RedirectAfterLogin();
+        }
+
+        var revision = oidc.ActiveRevision;
+        if (revision is null || !await oidc.CanSignInAsync(oidcSettings, cancellationToken))
+        {
+            return RedirectToPage("/Account/Login", new { returnUrl = ReturnUrl, oidcError = true });
+        }
+
+        var properties = new AuthenticationProperties { RedirectUri = ReturnUrl ?? Url.Page("/Index") };
+        properties.Items[OidcHost.ChallengeRevision] = revision;
+        try
+        {
+            await HttpContext.ChallengeAsync(OidcHost.Scheme, properties);
+            return new EmptyResult();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException ||
+            exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            return RedirectToPage("/Account/Login", new { returnUrl = ReturnUrl, oidcError = true });
+        }
     }
 
     private IActionResult RedirectAfterLogin()

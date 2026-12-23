@@ -14,6 +14,23 @@ Open http://localhost:5152. Development stores the database and key ring in `Wit
 
 Open http://localhost:5152 and choose a username and a password of at least 8 characters. Then sign in with the new account. The first successful submission creates the administrator and closes setup. For self-hosting, complete setup over HTTPS before making the instance publicly reachable.
 
+## Configure OpenID Connect
+
+Companion supports one OIDC issuer using discovery, a confidential client, authorization code flow, PKCE, and client-secret POST authentication. The local username and password form stays available.
+
+1. Set `Oidc__PublicBaseUrl` to the instance’s public HTTPS origin, such as `https://companion.example.com`, and start Companion.
+2. Sign in as the local admin and open **Administration → OpenID Connect settings**. Copy the displayed callback URL into your provider’s client settings. The callback path is `/signin-oidc`.
+3. Assign users to the client in your provider. In Companion, enter the exact issuer, client ID, and secret. Enable OpenID Connect and save.
+4. Restart Companion to activate the settings. Standard users can choose **Sign in with OpenID Connect**. The provider’s issuer and subject identify the same local account on subsequent sign-ins.
+
+The OIDC app session lasts up to eight hours. Saving a provider configuration change invalidates existing OIDC sessions and pauses provider sign-in until restart. Local account linking is tracked separately in the implementation plan.
+
+### Pocket ID example
+
+In Pocket ID, open **Administration → Clients** and create a **Confidential** client. Register Companion’s exact callback URL and grant the intended users or groups access. Copy the values labeled **Issuer**, **Client ID**, and **Client secret** into Companion. Use the issuer rather than the discovery URL. [Pocket ID client setup](https://pocket-id.org/docs/setup/connect-an-app)
+
+For a provider that publishes token or signing-key endpoints on a separate HTTPS origin, explicitly list the trusted origins using `Oidc__TrustedOrigins__0`, `Oidc__TrustedOrigins__1`, and so on. Use exact origins, without paths. Pocket ID can publish separate internal endpoints when configured to do so. [Pocket ID discovery and endpoints](https://pocket-id.org/docs/reference/oidc)
+
 ## Connect your Witsee account
 
 After signing in, open **Settings** and enter your Witsee API token. Companion verifies it with Witsee before saving it. Use **Verify saved token** to check the connection again or **Remove token** to disconnect this account. For self-hosting, use the HTTPS site when entering credentials.
@@ -49,6 +66,8 @@ Provide the following through the service's configuration or environment. Use a 
 | `Storage__DataDirectory` | Absolute path outside the web root. The service writes `witsee-companion.db` and the `keys` folder here. |
 | `Storage__KeyProtectionCertificatePath` | Absolute path to a PKCS#12 certificate file outside the web root. The certificate must include its RSA private key and be readable by the service account. |
 | `Storage__KeyProtectionCertificatePassword` | Certificate password, when required. Supply it through the host's secret configuration. |
+| `Oidc__PublicBaseUrl` | Public HTTPS origin used to construct the callback URL. Required when OIDC is enabled. |
+| `Oidc__TrustedOrigins__0` | Optional additional trusted provider HTTPS origin. Use successive array indexes for additional origins. |
 | `Archive__SyncIntervalMinutes` | Background sync interval in minutes. Defaults to `15`. Set to `0` to use **Sync now** only. |
 | `Features__ThrowVisualizationPreviews` | Defaults to `false`. Set to `true` to enable the experimental top and side views on throw details. |
 

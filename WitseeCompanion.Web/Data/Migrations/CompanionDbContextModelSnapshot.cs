@@ -370,6 +370,32 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.ToTable("MeasurementPreferences");
                 });
 
+            modelBuilder.Entity("WitseeCompanion.Web.Data.OidcSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ClientId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Issuer")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProtectedSecret")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Revision")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("OidcSettings");
+                });
+
             modelBuilder.Entity("WitseeCompanion.Web.Data.SetupState", b =>
                 {
                     b.Property<int>("Id")

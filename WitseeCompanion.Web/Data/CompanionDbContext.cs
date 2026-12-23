@@ -10,6 +10,7 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
     public DbSet<ArchivedSession> ArchivedSessions => Set<ArchivedSession>();
     public DbSet<ArchivedThrow> ArchivedThrows => Set<ArchivedThrow>();
     public DbSet<ArchivedDeletion> ArchivedDeletions => Set<ArchivedDeletion>();
+    public DbSet<OidcSettings> OidcSettings => Set<OidcSettings>();
     public DbSet<SetupState> SetupStates => Set<SetupState>();
     public DbSet<BallPhoto> BallPhotos => Set<BallPhoto>();
     public DbSet<BaselineExclusion> BaselineExclusions => Set<BaselineExclusion>();
@@ -20,6 +21,8 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        builder.Entity<OidcSettings>().Property(item => item.Id).ValueGeneratedNever();
 
         builder.Entity<ArchiveSource>(source =>
         {

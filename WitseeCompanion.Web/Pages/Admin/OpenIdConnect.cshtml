@@ -1,0 +1,59 @@
+@page
+@model WitseeCompanion.Web.Pages.Admin.OpenIdConnectModel
+@{
+    ViewData["Title"] = "OpenID Connect";
+}
+
+<a class="back-link" asp-page="/Admin/Index">Administration</a>
+<section class="account-card" aria-labelledby="oidc-heading">
+    <h1 id="oidc-heading">OpenID Connect</h1>
+    @if (Model.StatusMessage is { } status)
+    {
+        <p role="status">@status</p>
+    }
+    @if (Model.IsActive)
+    {
+        <p>OpenID Connect sign-in is active.</p>
+    }
+    else if (Model.RestartPending)
+    {
+        <p>Provider sign-in is inactive. Restart Companion to apply the saved settings.</p>
+    }
+    else
+    {
+        <p>OpenID Connect sign-in is disabled.</p>
+    }
+    @if (Model.CallbackUrl is { } callback)
+    {
+        <div class="form-field">
+            <label for="oidc-callback">Callback URL</label>
+            <input id="oidc-callback" value="@callback" readonly />
+        </div>
+    }
+    else
+    {
+        <p>Set <code>Oidc__PublicBaseUrl</code> to this instance’s public HTTPS origin to get its callback URL.</p>
+    }
+
+    <form method="post" class="account-form">
+        <div asp-validation-summary="All" class="form-errors" role="alert"></div>
+        <label><input asp-for="Input.Enabled" /> Enable OpenID Connect sign-in</label>
+        <div class="form-field">
+            <label asp-for="Input.Issuer"></label>
+            <input asp-for="Input.Issuer" type="url" autocomplete="off" />
+        </div>
+        <div class="form-field">
+            <label asp-for="Input.ClientId"></label>
+            <input asp-for="Input.ClientId" autocomplete="off" />
+        </div>
+        <div class="form-field">
+            <label for="oidc-client-secret">Client secret</label>
+            <input id="oidc-client-secret" name="Input.ClientSecret" type="password" autocomplete="off"
+                   maxlength="4096" aria-describedby="oidc-client-secret-status" />
+            <small id="oidc-client-secret-status">@(Model.Saved.HasSecret
+                    ? "A secret is saved. Leave this blank to keep it for the current issuer and client ID."
+                    : "Use the secret from your provider’s confidential client.")</small>
+        </div>
+        <button type="submit">Save OpenID Connect settings</button>
+    </form>
+</section>
