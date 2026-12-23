@@ -22,6 +22,7 @@ public sealed partial class LocalAccountTests
     private const string LocalLoginPage = "/Account/Login";
     private const string PublicBaseUrl = "https://companion.example.test:8443";
     private const string Callback = PublicBaseUrl + "/signin-oidc";
+    private const string TestProviderName = "Test organization";
     private const string TestIssuer = "https://identity.example.test/standard";
     private const string TestClientId = "fixture-companion-client";
     private const string TestSecret = "fixture-only-client-secret";
@@ -76,6 +77,7 @@ public sealed partial class LocalAccountTests
         Assert.Contains("name=\"Input.PublicBaseUrl\" value=\"" + PublicBaseUrl + "\"", activeSettings);
         Assert.Contains("sign-in is active.", activeSettings);
 
+        Assert.Contains("Sign in with " + TestProviderName, await member.GetStringAsync(LocalLoginPage));
         await Task.WhenAll(CompleteOidcAsync(member, provider), CompleteOidcAsync(returning, provider));
         using var home = await member.GetAsync("/");
         Assert.Equal(HttpStatusCode.OK, home.StatusCode);
@@ -107,7 +109,7 @@ public sealed partial class LocalAccountTests
         Assert.Equal(ProviderPage, GetLocalRedirect(disabled));
         using var revoked = await member.GetAsync("/");
         Assert.StartsWith(LocalLoginPage, GetLocalRedirect(revoked));
-        Assert.DoesNotContain("Sign in with OpenID Connect", await member.GetStringAsync(LocalLoginPage));
+        Assert.DoesNotContain("Sign in with " + TestProviderName, await member.GetStringAsync(LocalLoginPage));
         Assert.Contains("Administration", await administrator.GetStringAsync("/Admin"));
     }
 
@@ -150,6 +152,7 @@ public sealed partial class LocalAccountTests
         {
             ["__RequestVerificationToken"] = token,
             ["Input.Enabled"] = enabled ? "true" : "false",
+            ["Input.ProviderName"] = TestProviderName,
             ["Input.Issuer"] = TestIssuer,
             ["Input.ClientId"] = TestClientId,
             ["Input.PublicBaseUrl"] = publicBaseUrl,

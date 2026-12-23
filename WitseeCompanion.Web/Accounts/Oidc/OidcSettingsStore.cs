@@ -6,7 +6,11 @@ using WitseeCompanion.Web.Data;
 namespace WitseeCompanion.Web.Accounts.Oidc;
 
 public sealed record OidcSettingsView(
-    bool Enabled, string? Issuer, string? ClientId, string? PublicBaseUrl, bool HasSecret, string? Revision);
+    bool Enabled, string? ProviderName, string? Issuer, string? ClientId, string? PublicBaseUrl, bool HasSecret, string? Revision)
+{
+    internal static readonly OidcSettingsView Empty = new(false, null, null, null, null, false, null);
+    internal const string DefaultProviderName = "OpenID Connect";
+}
 
 internal sealed record ActiveOidcSettings(
     string Issuer, string ClientId, string ClientSecret, string CallbackUrl, string Revision);
@@ -18,8 +22,8 @@ public sealed class OidcSettingsStore(CompanionDbContext database, IDataProtecti
     public async Task<OidcSettingsView> ReadAsync(CancellationToken cancellationToken) =>
         await database.OidcSettings.Where(item => item.Id == OidcSettings.SingletonId)
             .Select(item => new OidcSettingsView(
-                item.Enabled, item.Issuer, item.ClientId, item.PublicBaseUrl, item.ProtectedSecret != null, item.Revision))
-            .SingleOrDefaultAsync(cancellationToken) ?? new OidcSettingsView(false, null, null, null, false, null);
+                item.Enabled, item.ProviderName, item.Issuer, item.ClientId, item.PublicBaseUrl, item.ProtectedSecret != null, item.Revision))
+            .SingleOrDefaultAsync(cancellationToken) ?? OidcSettingsView.Empty;
 
     internal async Task<ActiveOidcSettings?> LoadActiveAsync(CancellationToken cancellationToken)
     {
@@ -47,7 +51,7 @@ public sealed class OidcSettingsStore(CompanionDbContext database, IDataProtecti
             item.Enabled && item.Revision == revision, cancellationToken);
 
     internal async Task<(string Field, string Message)?> SaveAsync(
-        bool enabled, string? issuer, string? clientId, string? publicBaseUrl, string? clientSecret,
+        bool enabled, string? providerName, string? issuer, string? clientId, string? publicBaseUrl, string? clientSecret,
         CancellationToken cancellationToken)
     {
         issuer = string.IsNullOrWhiteSpace(issuer) ? null : issuer.Trim();
@@ -105,6 +109,7 @@ public sealed class OidcSettingsStore(CompanionDbContext database, IDataProtecti
         }
 
         saved.Enabled = enabled;
+        saved.ProviderName = string.IsNullOrWhiteSpace(providerName) ? null : providerName.Trim();
         saved.Issuer = issuer;
         saved.ClientId = clientId;
         saved.PublicBaseUrl = publicOrigin;

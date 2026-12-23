@@ -25,11 +25,11 @@
         </div>
         <button type="submit">Sign in</button>
     </form>
-    @if (Model.OidcAvailable)
+    @if (Model.ProviderName is { } providerName)
     {
         <form method="post" asp-page-handler="Oidc" class="account-form">
             <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
-            <button type="submit" class="sign-out">Sign in with OpenID Connect</button>
+            <button type="submit" class="sign-out">Sign in with @providerName</button>
         </form>
     }
 </section>

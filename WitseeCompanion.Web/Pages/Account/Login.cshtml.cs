@@ -20,7 +20,7 @@ public sealed class LoginModel(
     public LoginInput Input { get; set; } = new();
 
     public string? ReturnUrl { get; private set; }
-    public bool OidcAvailable { get; private set; }
+    public string? ProviderName { get; private set; }
     public bool OidcError { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(string? returnUrl, bool oidcError, CancellationToken cancellationToken)
@@ -37,7 +37,7 @@ public sealed class LoginModel(
         }
 
         OidcError = oidcError;
-        OidcAvailable = await oidc.CanSignInAsync(oidcSettings, cancellationToken);
+        await LoadSignInOptionsAsync(cancellationToken);
         return Page();
     }
 
@@ -49,7 +49,7 @@ public sealed class LoginModel(
         }
 
         ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
-        OidcAvailable = await oidc.CanSignInAsync(oidcSettings, cancellationToken);
+        await LoadSignInOptionsAsync(cancellationToken);
         if (!ModelState.IsValid)
         {
             return Page();
@@ -97,6 +97,15 @@ public sealed class LoginModel(
             exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)
         {
             return RedirectToPage("/Account/Login", new { returnUrl = ReturnUrl, oidcError = true });
+        }
+    }
+
+    private async Task LoadSignInOptionsAsync(CancellationToken cancellationToken)
+    {
+        var saved = await oidcSettings.ReadAsync(cancellationToken);
+        if (saved.Enabled && saved.Revision is not null && saved.Revision == oidc.ActiveRevision)
+        {
+            ProviderName = saved.ProviderName ?? OidcSettingsView.DefaultProviderName;
         }
     }
 

@@ -27,6 +27,13 @@
         <div asp-validation-summary="ModelOnly" class="form-errors" role="alert"></div>
         <label><input asp-for="Input.Enabled" /> Enable OpenID Connect sign-in</label>
         <div class="form-field">
+            <label asp-for="Input.ProviderName"></label>
+            <input asp-for="Input.ProviderName" placeholder="OpenID Connect" autocomplete="off"
+                   aria-describedby="oidc-provider-name-help oidc-provider-name-error" />
+            <span asp-validation-for="Input.ProviderName" id="oidc-provider-name-error"></span>
+            <small id="oidc-provider-name-help">Shown on the sign-in button. Leave blank to use OpenID Connect.</small>
+        </div>
+        <div class="form-field">
             <label asp-for="Input.PublicBaseUrl"></label>
             <input asp-for="Input.PublicBaseUrl" type="url" autocomplete="off"
                    aria-describedby="oidc-public-url-error oidc-public-url-help" />

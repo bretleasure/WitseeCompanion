@@ -18,7 +18,7 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
     [TempData]
     public string? StatusMessage { get; set; }
 
-    public OidcSettingsView Saved { get; private set; } = new(false, null, null, null, false, null);
+    public OidcSettingsView Saved { get; private set; } = OidcSettingsView.Empty;
     public string? CallbackUrl => GetCallbackUrl(Input.PublicBaseUrl);
     public bool IsActive => Saved.Enabled && Saved.Revision is not null && Saved.Revision == runtime.ActiveRevision;
     public bool RestartPending => Saved.Revision != runtime.ActiveRevision && (Saved.Enabled || runtime.ActiveRevision is not null);
@@ -29,6 +29,7 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
         Input = new ProviderInput
         {
             Enabled = Saved.Enabled,
+            ProviderName = Saved.ProviderName,
             Issuer = Saved.Issuer,
             ClientId = Saved.ClientId,
             PublicBaseUrl = Saved.PublicBaseUrl ?? host.ConfiguredPublicBaseUrl ??
@@ -46,7 +47,8 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
             try
             {
                 var error = await settings.SaveAsync(
-                    Input.Enabled, Input.Issuer, Input.ClientId, Input.PublicBaseUrl, Input.ClientSecret, cancellationToken);
+                    Input.Enabled, Input.ProviderName, Input.Issuer, Input.ClientId, Input.PublicBaseUrl, Input.ClientSecret,
+                    cancellationToken);
                 if (error is null)
                 {
                     StatusMessage = "OpenID Connect settings saved.";
@@ -79,6 +81,10 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
     public sealed class ProviderInput
     {
         public bool Enabled { get; set; }
+
+        [StringLength(80)]
+        [Display(Name = "Provider name")]
+        public string? ProviderName { get; set; }
 
         [StringLength(512)]
         public string? Issuer { get; set; }

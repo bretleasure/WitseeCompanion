@@ -6,6 +6,7 @@ public sealed class OidcSettings
 
     public int Id { get; init; } = SingletonId;
     public bool Enabled { get; set; }
+    public string? ProviderName { get; set; }
     public string? Issuer { get; set; }
     public string? ClientId { get; set; }
     public string? PublicBaseUrl { get; set; }
