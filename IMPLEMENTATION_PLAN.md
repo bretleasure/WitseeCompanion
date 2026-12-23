@@ -107,7 +107,7 @@ Read more about the framework choices in [ASP.NET Core Identity](https://learn.m
 
 ### 10. Browse and refresh the local archive
 
-- [ ] Complete. Commit SHA pending.
+- [x] Complete. Commit `742f5955a735a2ca581443ebf8ec1bdae057b2bc`.
 - **Depends on** Task 9 and the existing browsing, baseline, and throw detail work in Tasks 5–8.
 - **Archive-backed UI** Read session cards, ball metadata, throw tables, throw details, progression charts, and baselines from the signed-in account's SQLite archive. Keep existing unit preferences and Companion baseline choices, and preserve matching ball photo associations when migrating to archive-backed views. Leave previews under their current feature setting.
 - **Sync controls** Queue an initial import when an account connects a Witsee token. Show a **Sync now** action and the latest sync status. Run periodic sync separately from page loads so newly recorded throws can be archived before they disappear from Witsee. Prevent overlapping sync runs for the same source and bound the number of outbound requests. Browse the last imported state during an outage, credential failure, or in-progress sync.
