@@ -27,7 +27,14 @@
                 Include in baseline <span aria-hidden="true">@(Model.IncludeInBaseline ? "On" : "Off")</span>
             </button>
         </form>
+        <a class="archive-delete-link" asp-page="/Sessions/Delete" asp-route-id="@overview.Summary.Id"
+           asp-route-sourceId="@overview.Summary.SourceId">Delete session from Companion</a>
     </header>
+
+    @if (Model.StatusMessage is { } status)
+    {
+        <p role="status">@status</p>
+    }
 
     var dashboard = WitseeCompanion.Web.Sessions.BaselineDashboard.ForSession(overview) with { Units = Model.Units };
     <partial name="_BaselineDashboard" model="dashboard" />
@@ -36,10 +43,6 @@
 
     <section class="session-equipment" aria-labelledby="bowling-balls">
         <h2 id="bowling-balls">Bowling balls</h2>
-        @if (Model.StatusMessage is { } status)
-        {
-            <p role="status">@status</p>
-        }
         @if (Model.UploadError is { } error)
         {
             <p class="form-errors" role="alert">@error</p>

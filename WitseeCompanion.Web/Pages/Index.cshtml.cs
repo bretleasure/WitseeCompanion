@@ -15,6 +15,9 @@ public sealed class IndexModel(
     public IReadOnlyList<SessionSummary> Sessions { get; private set; } = [];
     public bool HasConnection { get; private set; }
 
+    [TempData]
+    public string? StatusMessage { get; set; }
+
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
         if (users.GetUserId(User) is not { } userId)

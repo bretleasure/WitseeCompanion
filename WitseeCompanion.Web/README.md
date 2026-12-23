@@ -30,6 +30,10 @@ Open a session card to see its date, throw count, and bowling balls. Use **Add p
 
 The current integration client reads session ball IDs and throw-level ball IDs and names. Witsee documents a ball library and session deletion in its mobile app. Public integration documentation or an authorized live sample confirming a ball image route or deletion operation was unavailable during this task. The Companion uses local photo uploads and the existing read operations. [Witsee mobile app](https://www.witsee.com/mobile-app/)
 
+## Delete archived history
+
+Open a session or throw, select its **Delete from Companion** action, and confirm the named item. Companion removes the local copy and keeps a deletion record to skip it on later syncs. Deleting a session also removes its archived throws. Deleting an individual throw keeps the other throws and their original numbers. The action works with or without a Witsee connection.
+
 ## Review baseline averages and progression
 
 The home baseline gives each included session equal weight. Open a session and use **Include in baseline** to change whether it counts toward your home averages. Each session still shows its own averages and throw-by-throw progression. Use **Progression metric** to switch charts, or expand the values table for the individual data points.

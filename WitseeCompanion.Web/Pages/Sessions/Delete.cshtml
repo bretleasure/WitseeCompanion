@@ -1,0 +1,32 @@
+@page "/Sessions/{id:long:min(1)}/Delete/{throwId:long:min(1)?}"
+@model WitseeCompanion.Web.Pages.Sessions.DeleteModel
+@{
+    ViewData["Title"] = Model.ThrowId.HasValue ? "Delete throw" : "Delete session";
+    var session = Model.Session!;
+}
+
+<section class="account-card" aria-labelledby="delete-heading">
+    <h1 id="delete-heading">@ViewData["Title"]</h1>
+    @if (Model.ThrowId.HasValue)
+    {
+        <p>Delete <strong>@Model.ItemName</strong> from <strong>@session.Name</strong>? This permanently removes the saved throw and its measurements and visualization from Companion.</p>
+    }
+    else
+    {
+        <p>Delete <strong>@Model.ItemName</strong>? This permanently removes the saved session and all its throws, measurements, and visualizations from Companion.</p>
+    }
+    <p>The original in Witsee is unaffected.</p>
+    <form method="post" asp-route-id="@session.Id" asp-route-sourceId="@session.SourceId"
+          asp-route-throwId="@Model.ThrowId" class="archive-delete-actions">
+        <button type="submit" class="archive-delete-button">Delete from Companion</button>
+        @if (Model.ThrowId is { } throwId)
+        {
+            <a asp-page="/Sessions/ThrowDetails" asp-route-id="@session.Id" asp-route-sourceId="@session.SourceId"
+               asp-route-throwId="@throwId">Cancel</a>
+        }
+        else
+        {
+            <a asp-page="/Sessions/Details" asp-route-id="@session.Id" asp-route-sourceId="@session.SourceId">Cancel</a>
+        }
+    </form>
+</section>

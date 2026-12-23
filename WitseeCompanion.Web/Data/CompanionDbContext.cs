@@ -9,6 +9,7 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
     public DbSet<ArchiveSource> ArchiveSources => Set<ArchiveSource>();
     public DbSet<ArchivedSession> ArchivedSessions => Set<ArchivedSession>();
     public DbSet<ArchivedThrow> ArchivedThrows => Set<ArchivedThrow>();
+    public DbSet<ArchivedDeletion> ArchivedDeletions => Set<ArchivedDeletion>();
     public DbSet<SetupState> SetupStates => Set<SetupState>();
     public DbSet<BallPhoto> BallPhotos => Set<BallPhoto>();
     public DbSet<BaselineExclusion> BaselineExclusions => Set<BaselineExclusion>();
@@ -37,6 +38,12 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
             item.HasKey(record => new { record.UserId, record.SourceId, record.SessionId, record.ThrowId });
             item.HasOne<ArchivedSession>().WithMany(session => session.Throws)
                 .HasForeignKey(record => new { record.UserId, record.SourceId, record.SessionId });
+        });
+
+        builder.Entity<ArchivedDeletion>(deletion =>
+        {
+            deletion.HasKey(item => new { item.UserId, item.SourceId, item.SessionId, item.ThrowId });
+            deletion.HasOne<ArchiveSource>().WithMany().HasForeignKey(item => new { item.UserId, item.SourceId });
         });
 
         builder.Entity<BallPhoto>(photo =>

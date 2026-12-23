@@ -16,6 +16,8 @@
     <header class="throw-detail-heading">
         <h1>@(summary.ThrowNumber > 0 ? $"Throw #{summary.ThrowNumber}" : $"Throw ID {summary.Id}")</h1>
         <p>@(string.IsNullOrWhiteSpace(ball) ? "Ball unavailable" : ball)</p>
+        <a class="archive-delete-link" asp-page="/Sessions/Delete" asp-route-id="@session.Id"
+           asp-route-sourceId="@session.SourceId" asp-route-throwId="@summary.Id">Delete throw from Companion</a>
     </header>
 
     @if (Model.ShowVisualizationPreviews)

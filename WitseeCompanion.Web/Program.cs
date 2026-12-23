@@ -49,6 +49,7 @@ builder.Services.AddAuthorizationBuilder()
 builder.Services.AddScoped<InitialSetup>();
 builder.Services.AddScoped<WitseeCredentialService>();
 builder.Services.AddScoped<ArchiveStore>();
+builder.Services.AddScoped<ArchiveDeletions>();
 builder.Services.AddScoped<ArchiveImporter>();
 builder.Services.AddScoped<ArchiveSyncRequests>();
 builder.Services.AddSingleton<ArchiveSyncWorker>();

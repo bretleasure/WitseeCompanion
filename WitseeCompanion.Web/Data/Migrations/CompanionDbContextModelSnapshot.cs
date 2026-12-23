@@ -231,6 +231,25 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.ToTable("ArchiveSources");
                 });
 
+            modelBuilder.Entity("WitseeCompanion.Web.Data.ArchivedDeletion", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("SessionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("ThrowId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("UserId", "SourceId", "SessionId", "ThrowId");
+
+                    b.ToTable("ArchivedDeletions");
+                });
+
             modelBuilder.Entity("WitseeCompanion.Web.Data.ArchivedSession", b =>
                 {
                     b.Property<string>("UserId")
@@ -467,6 +486,15 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WitseeCompanion.Web.Data.ArchivedDeletion", b =>
+                {
+                    b.HasOne("WitseeCompanion.Web.Data.ArchiveSource", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "SourceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

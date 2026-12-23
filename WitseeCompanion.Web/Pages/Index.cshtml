@@ -12,6 +12,11 @@
     }
 </header>
 
+@if (Model.StatusMessage is { } status)
+{
+    <p role="status">@status</p>
+}
+
 @if (Model.Sessions.Count > 0)
 {
     <div data-baseline-url="@Url.Page(null, "Baseline")">

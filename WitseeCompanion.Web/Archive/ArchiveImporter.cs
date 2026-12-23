@@ -22,7 +22,8 @@ public enum ArchiveImportResult
 }
 
 public sealed class ArchiveImporter(
-    CompanionDbContext database, WitseeCredentialService credentials, WitseeCompanionService witsee)
+    CompanionDbContext database, WitseeCredentialService credentials, WitseeCompanionService witsee,
+    ArchiveDeletions deletions)
 {
     internal async Task<ArchiveImportResult> ImportAsync(
         string userId, string expectedVersion, bool recheck, CancellationToken cancellationToken)
@@ -150,7 +151,75 @@ public sealed class ArchiveImporter(
     private async Task<bool> ImportSessionAsync(
         ArchiveSource source, SessionDto summary, WitseeTokenSnapshot credential, bool recheck, CancellationToken cancellationToken)
     {
+        if (await deletions.IsSessionDeletedAsync(source.UserId, source.Id, summary.Id, cancellationToken))
+        {
+            return true;
+        }
+
         var discoveryJson = ArchiveJson.Write(summary);
+        var session = await database.ArchivedSessions.AsNoTracking().SingleOrDefaultAsync(
+            item => item.UserId == source.UserId && item.SourceId == source.Id && item.SessionId == summary.Id,
+            cancellationToken);
+        if (session is null)
+        {
+            // Persist discoveries even if one of the subsequent detail requests fails.
+            session = await SaveSessionAsync(source, summary, discoveryJson, null, null, refreshDetails: false, recheck: false,
+                cancellationToken);
+            if (session is null)
+            {
+                return true;
+            }
+        }
+
+        var refreshDetails = recheck || !session.HasDetails || session.DiscoveryJson != discoveryJson;
+        if (refreshDetails || !session.ThrowsComplete)
+        {
+            var detail = refreshDetails
+                ? await TryReadAsync(() => witsee.GetSessionSummary(summary.Id, credential.Token, cancellationToken), cancellationToken)
+                : null;
+            var listing = await TryReadAsync(() => witsee.GetSessionThrowList(summary.Id, credential.Token, cancellationToken),
+                cancellationToken);
+            session = await SaveSessionAsync(source, summary, discoveryJson, detail, listing, refreshDetails, recheck, cancellationToken);
+            if (session is null)
+            {
+                return true;
+            }
+        }
+
+        var pending = await database.ArchivedThrows.Where(item => item.UserId == source.UserId &&
+            item.SourceId == source.Id && item.SessionId == summary.Id && (item.CalculationIncomplete || item.VisualizationIncomplete))
+            .Select(item => item.ThrowId).ToListAsync(cancellationToken);
+        var complete = session.HasDetails && session.ThrowsComplete;
+        foreach (var throwId in pending)
+        {
+            if (!await IsCurrentAsync(source, credential.Version, cancellationToken))
+            {
+                return false;
+            }
+
+            var item = await database.ArchivedThrows.AsNoTracking().SingleOrDefaultAsync(record =>
+                record.UserId == source.UserId && record.SourceId == source.Id &&
+                record.SessionId == summary.Id && record.ThrowId == throwId, cancellationToken);
+            if (item is not null)
+            {
+                complete &= await ImportThrowDetailsAsync(item, credential.Token, cancellationToken);
+            }
+        }
+
+        return complete;
+    }
+
+    private async Task<ArchivedSession?> SaveSessionAsync(
+        ArchiveSource source, SessionDto summary, string discoveryJson, SessionDto? detail, SessionThrowList? listing,
+        bool refreshDetails, bool recheck, CancellationToken cancellationToken)
+    {
+        // Check deletion records under the same writer transaction that saves the archive rows.
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        if (await deletions.IsSessionDeletedAsync(source.UserId, source.Id, summary.Id, cancellationToken))
+        {
+            return null;
+        }
+
         var session = await database.ArchivedSessions.FindAsync(
             [source.UserId, source.Id, summary.Id], cancellationToken);
         if (session is null)
@@ -165,66 +234,39 @@ public sealed class ArchiveImporter(
             };
             database.ArchivedSessions.Add(session);
         }
-
-        var summaryChanged = session.DiscoveryJson != discoveryJson;
-        if (summaryChanged || recheck || !session.HasDetails || !session.ThrowsComplete)
+        else
         {
             session.DiscoveryJson = discoveryJson;
             session.SessionJson = ArchiveJson.Merge(session.SessionJson, summary);
-            session.ThrowsComplete = false;
-            await database.SaveChangesAsync(cancellationToken);
-
-            if (summaryChanged || recheck || !session.HasDetails)
-            {
-                var detail = await TryReadAsync(() => witsee.GetSessionSummary(summary.Id, credential.Token, cancellationToken),
-                    cancellationToken);
-                session.HasDetails = detail?.Id == summary.Id;
-                if (session.HasDetails && detail is not null)
-                {
-                    session.SessionJson = ArchiveJson.Merge(session.SessionJson, detail);
-                }
-            }
-
-            var listing = await TryReadAsync(() => witsee.GetSessionThrowList(summary.Id, credential.Token, cancellationToken),
-                cancellationToken);
-            if (listing is not null)
-            {
-                var valid = listing.Items.Where(item => item.Id > 0 && BelongsToSession(item.BowlingSessionId, summary.Id)).ToList();
-                var reportedCount = Math.Max(summary.ThrowsCount, ArchiveJson.Read<SessionDto>(session.SessionJson).ThrowsCount);
-                foreach (var item in valid)
-                {
-                    await SaveThrowSummaryAsync(session, item, recheck, cancellationToken);
-                }
-
-                session.ThrowsComplete = !listing.Partial && valid.Count == listing.Items.Count && valid.Count >= reportedCount;
-            }
-
-            await database.SaveChangesAsync(cancellationToken);
         }
 
-        var pending = await database.ArchivedThrows.Where(item => item.UserId == source.UserId &&
-            item.SourceId == source.Id && item.SessionId == summary.Id && (item.CalculationIncomplete || item.VisualizationIncomplete))
-            .Select(item => item.ThrowId).ToListAsync(cancellationToken);
-        var complete = session.HasDetails && session.ThrowsComplete;
-        database.Entry(session).State = EntityState.Detached;
-
-        foreach (var throwId in pending)
+        if (refreshDetails)
         {
-            if (!await IsCurrentAsync(source, credential.Version, cancellationToken))
+            session.HasDetails = detail?.Id == summary.Id;
+            if (detail?.Id == summary.Id)
             {
-                return false;
-            }
-
-            var item = await database.ArchivedThrows.FindAsync(
-                [source.UserId, source.Id, summary.Id, throwId], cancellationToken);
-            if (item is not null)
-            {
-                complete &= await ImportThrowDetailsAsync(item, credential.Token, cancellationToken);
-                database.Entry(item).State = EntityState.Detached;
+                session.SessionJson = ArchiveJson.Merge(session.SessionJson, detail);
             }
         }
 
-        return complete;
+        session.ThrowsComplete = false;
+        if (listing is not null)
+        {
+            var valid = listing.Items.Where(item => item.Id > 0 && BelongsToSession(item.BowlingSessionId, summary.Id)).ToList();
+            var reportedCount = Math.Max(summary.ThrowsCount, ArchiveJson.Read<SessionDto>(session.SessionJson).ThrowsCount);
+            session.ThrowsComplete = !listing.Partial && valid.Count == listing.Items.Count && valid.Count >= reportedCount;
+
+            var deletedThrows = await deletions.ReadDeletedThrowsAsync(source.UserId, source.Id, summary.Id, cancellationToken);
+            foreach (var item in valid.Where(item => !deletedThrows.Contains(item.Id)))
+            {
+                await SaveThrowSummaryAsync(session, item, recheck, cancellationToken);
+            }
+        }
+
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        database.Entry(session).State = EntityState.Detached;
+        return session;
     }
 
     private async Task SaveThrowSummaryAsync(
@@ -261,17 +303,23 @@ public sealed class ArchiveImporter(
 
     private async Task<bool> ImportThrowDetailsAsync(ArchivedThrow item, string token, CancellationToken cancellationToken)
     {
+        var archived = database.ArchivedThrows.Where(record => record.UserId == item.UserId &&
+            record.SourceId == item.SourceId && record.SessionId == item.SessionId && record.ThrowId == item.ThrowId);
         if (item.CalculationIncomplete)
         {
             var calculation = await TryReadAsync(() => witsee.GetThrowCalculation(item.ThrowId, token, cancellationToken),
                 cancellationToken);
             if (calculation?.Id == item.ThrowId && BelongsToSession(calculation.BowlingSessionId, item.SessionId))
             {
-                item.CalculationJson = item.CalculationJson is { } saved
-                    ? ArchiveJson.Merge(saved, calculation)
-                    : ArchiveJson.Write(calculation);
+                var json = item.CalculationJson is { } saved ? ArchiveJson.Merge(saved, calculation) : ArchiveJson.Write(calculation);
+                var updated = await archived.ExecuteUpdateAsync(update => update.SetProperty(record => record.CalculationJson, json)
+                    .SetProperty(record => record.CalculationIncomplete, false), cancellationToken);
+                if (updated == 0)
+                {
+                    return true;
+                }
+
                 item.CalculationIncomplete = false;
-                await database.SaveChangesAsync(cancellationToken);
             }
         }
 
@@ -288,10 +336,11 @@ public sealed class ArchiveImporter(
                 var usableSamples = samples.Count(HasPosition);
                 if (usableSamples > 0 && usableSamples >= item.VisualizationSampleCount)
                 {
-                    item.VisualizationJson = ArchiveJson.Write(visualization);
-                    item.VisualizationSampleCount = usableSamples;
+                    var json = ArchiveJson.Write(visualization);
+                    await archived.ExecuteUpdateAsync(update => update.SetProperty(record => record.VisualizationJson, json)
+                        .SetProperty(record => record.VisualizationSampleCount, usableSamples)
+                        .SetProperty(record => record.VisualizationIncomplete, false), cancellationToken);
                     item.VisualizationIncomplete = false;
-                    await database.SaveChangesAsync(cancellationToken);
                 }
             }
         }
