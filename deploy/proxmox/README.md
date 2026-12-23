@@ -1,20 +1,18 @@
 # Run Witsee Companion in a Proxmox LXC
 
-The reference deployment uses an unprivileged Debian 13 x64 system container. It runs Companion on the .NET 10 ASP.NET Core Runtime under a dedicated account, with an HTTPS reverse proxy in front of Kestrel. Keep SQLite and the Data Protection keys on the guest's root filesystem. [Proxmox container guide](https://github.com/proxmox/pve-docs/blob/master/pct.adoc) · [.NET on Debian](https://learn.microsoft.com/dotnet/core/install/linux-debian)
+The reference deployment uses an unprivileged Debian 13 x64 system container. It runs Companion on the .NET 10 ASP.NET Core Runtime under a dedicated account. Use your existing HTTPS reverse proxy or Cloudflare Tunnel in front of Kestrel. Keep SQLite and the Data Protection keys on the guest's root filesystem. [Proxmox container guide](https://github.com/proxmox/pve-docs/blob/master/pct.adoc) · [.NET on Debian](https://learn.microsoft.com/dotnet/core/install/linux-debian)
 
 ## Install from a GitHub release
 
-Start your existing Debian 13 amd64 LXC and open a **root shell inside the guest**. Download the installer from your GitHub repository. Replace `OWNER/REPOSITORY` and the example workstation IP. If you need the download tools, run `apt-get update && apt-get install -y ca-certificates curl` in the guest first.
+Start your existing Debian 13 amd64 LXC and open a **root shell inside the guest**. Download the installer from your GitHub repository. Replace `OWNER/REPOSITORY`. If you need the download tools, run `apt-get update && apt-get install -y ca-certificates curl` in the guest first.
 
 ```sh
 installer=$(mktemp)
 curl -fsSL -o "$installer" https://github.com/OWNER/REPOSITORY/releases/latest/download/install-proxmox.sh \
-  && bash "$installer" --allow 192.0.2.20
+  && bash "$installer"
 ```
 
-The installer verifies the release archive against its embedded checksum, installs the ASP.NET Core runtime and Nginx, and starts Companion. It uses the guest's existing IPv4 address. Pass `--address IP` if the guest has multiple IPv4 addresses. If you connect directly to the guest over SSH from your workstation, the installer can use that client's IPv4 address for the allowlist. Use `--allow` when opening the site from another machine or running the installer from the Proxmox console. Assign the guest a stable IP address so its setup certificate stays valid.
-
-The installer prints the guest HTTPS URL and the path to the public setup CA certificate. Copy `/etc/witsee-companion/tls/ca.crt` from the guest to your workstation and trust it before opening the site to create your first administrator. The setup site allows the specified management address or CIDR. For a permanent hostname or a different reverse proxy, follow the HTTPS configuration section below.
+The installer verifies the archive, installs the ASP.NET Core runtime, and enables the Companion service. By default the HTTP origin is `http://127.0.0.1:5080`. If the proxy or tunnel connector runs outside the guest, use `--address LXC_IP` to bind to the guest's private IPv4 address, or change the bind address later in `/etc/witsee-companion/service.env`. Follow [Connect your proxy](#connect-your-proxy) to configure the public HTTPS hostname and open setup.
 
 ### Publish the installer on GitHub
 
@@ -118,35 +116,38 @@ Create a dedicated RSA certificate for a new instance. Keep both files when upgr
 
 Store the TLS certificate for the reverse proxy separately. The password file in the example remains readable only by root and the service group.
 
-### 4. Configure HTTPS and start the service
+### 4. Start the service
 
-Edit `/etc/witsee-companion/service.env`. Set `AllowedHosts` to the public hostname you intend to open in your browser, without a port or scheme.
-
-- **Proxy in the same LXC.** Keep the loopback address in the environment file and Nginx example.
-- **Proxy in a different guest.** Set `ASPNETCORE_URLS` to the LXC's private IP and port, such as `http://192.0.2.30:5080`. Set `Proxy__KnownProxies__0` to the actual reverse proxy IP that connects to Kestrel. Point your proxy upstream at the LXC address, and allow backend port 5080 from the proxy only.
-
-Preserve the public `Host` and set fresh `X-Forwarded-For` and `X-Forwarded-Proto` headers at the proxy. Companion accepts those two headers from the configured proxy. The supplied Nginx configuration allows an 8 MB photo upload with room for multipart overhead and leaves query strings out of the access log. [ASP.NET Core forwarded headers](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0) · [Nginx proxy configuration](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
-
-For Nginx, copy the site example to the machine running the proxy. It expects an existing TLS certificate for your public hostname. Replace the hostname, certificate paths, first-run allowlist address, and upstream before enabling the site. Keep HTTPS access restricted to your administrative address while completing setup.
-
-```sh
-apt-get install -y nginx
-install -m 0644 "$package_dir/witsee-companion.nginx.conf" /etc/nginx/sites-available/witsee-companion
-editor /etc/nginx/sites-available/witsee-companion
-ln -s /etc/nginx/sites-available/witsee-companion /etc/nginx/sites-enabled/witsee-companion
-nginx -t && systemctl reload nginx
-```
-
-Start Companion from the application guest.
+From the application guest, enable and start Companion.
 
 ```sh
 systemctl daemon-reload
 systemctl enable --now witsee-companion
 systemctl status witsee-companion --no-pager
-journalctl -u witsee-companion -n 50 --no-pager
 ```
 
-Open the HTTPS site and create the first administrator. Then enter a Witsee token in **Settings** and wait for the archive sync. Open a session and a throw to check the imported data. The Proxmox **Start at boot** option also starts the container after a host reboot. [Proxmox startup settings](https://github.com/proxmox/pve-docs/blob/master/pct.adoc)
+## Connect your proxy
+
+Edit `/etc/witsee-companion/service.env` inside the LXC. Use your browser-facing hostname for `AllowedHosts`, without a scheme or port.
+
+| Where the proxy or connector runs | `ASPNETCORE_URLS` and upstream | `Proxy__KnownProxies__0` |
+| --- | --- | --- |
+| Inside the LXC | `http://127.0.0.1:5080` | `127.0.0.1` |
+| On another machine or guest | `http://192.0.2.30:5080` with your LXC's private IP | The source IP of the proxy or `cloudflared` connector |
+
+For a remote proxy, restrict TCP port 5080 to the proxy or connector at the guest firewall. Restart Companion after editing the environment file with `systemctl restart witsee-companion`. The browser uses the HTTPS address served by your proxy. [ASP.NET Core forwarded headers](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0)
+
+### Existing Nginx
+
+Point your Nginx upstream at the HTTP origin from the table. Preserve the public `Host` with `proxy_set_header Host $http_host;` and set `X-Forwarded-For` from `$remote_addr` and `X-Forwarded-Proto` from `$scheme`. The [example Nginx site](witsee-companion.nginx.conf) includes a first-run IP allowlist and room for photo uploads. Apply the settings on the machine that already runs Nginx. [Nginx proxy configuration](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+### Cloudflare Tunnel
+
+Create a published application route for your public hostname with the HTTP origin from the table as its service URL. If you configure an HTTP Host Header override, set it to the same public hostname. Set `Proxy__ForwardedForHeaderName=CF-Connecting-IP` in the guest's environment file so Companion uses Cloudflare's single client IP alongside `X-Forwarded-Proto`. Configure Companion to trust the connector's source IP as shown in the table. Apply a Cloudflare Access policy for your account before opening setup. [Published application routes](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/routing-to-tunnel/) · [Origin parameters](https://developers.cloudflare.com/tunnel/reference/origin-parameters/) · [Cloudflare request headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/)
+
+### Create the administrator
+
+Open your public HTTPS address with first-run access restricted at your proxy and create the first administrator. Enter a Witsee token in **Settings** and wait for the archive sync. Open a session and a throw to check the imported data. The Proxmox **Start at boot** option also starts the container after a host reboot. [Proxmox startup settings](https://github.com/proxmox/pve-docs/blob/master/pct.adoc)
 
 ### Optional OpenID Connect
 
@@ -238,7 +239,7 @@ Verify a local administrator can sign in, the saved Witsee token still verifies,
 ## Proxmox acceptance checks
 
 - [ ] Record the Proxmox version and Debian guest version from `pveversion` and `/etc/os-release`.
-- [ ] Run the release installer inside an existing unprivileged Debian 13 LXC, complete setup over HTTPS, and import and browse a Witsee session and throw.
+- [ ] Run the release installer inside an existing unprivileged Debian 13 LXC, connect an existing HTTPS proxy or Cloudflare Tunnel, complete setup, and import and browse a Witsee session and throw.
 - [ ] Configure an OIDC provider through the proxy, link the local administrator, and sign in to that account through the provider.
 - [ ] Reboot the LXC and confirm `systemctl is-active witsee-companion` reports `active`. Verify the saved token.
 - [ ] Run `update` inside the guest after publishing a newer stable release. Verify the release, pre-upgrade backup, and archived data after startup.

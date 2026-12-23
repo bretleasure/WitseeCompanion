@@ -16,11 +16,10 @@ usage() {
     cat <<'HELP'
 Usage: bash install-proxmox.sh [options]
 
-Installs Witsee Companion, the ASP.NET Core runtime, and an HTTPS site
-inside an existing Debian 13 amd64 guest. Run as root in the guest console.
+Installs Witsee Companion and the ASP.NET Core runtime inside an existing
+Debian 13 amd64 guest. Run as root in the guest console.
 
-  --allow IP[/PREFIX]  IPv4 workstation or management network allowed over HTTPS
-  --address IP         Guest IPv4 address for HTTPS (detected when there is one)
+  --address IP         IPv4 address to bind on port 5080 (default: 127.0.0.1)
   --archive FILE       Use a local copy of this exact release package
   -h, --help           Show this help
 HELP
@@ -36,26 +35,16 @@ valid_ipv4() {
     done
 }
 
-valid_source() {
-    valid_ipv4 "${1%%/*}" || return 1
-    if [[ $1 == */* ]]; then
-        local prefix=${1#*/}
-        [[ $prefix =~ ^[1-9][0-9]?$ ]] && (( prefix <= 32 ))
-    fi
-}
-
-allowed=
-address=
+address=127.0.0.1
 local_archive=
 while (($#)); do
     case "$1" in
         -h|--help) usage; exit 0 ;;
-        --allow|--address|--archive)
+        --address|--archive)
             if (($# < 2)) || [[ -z $2 || $2 == --* ]]; then
                 die "Missing value for $1."
             fi
             case "$1" in
-                --allow) allowed=$2 ;;
                 --address) address=$2 ;;
                 --archive) local_archive=$2 ;;
             esac
@@ -78,27 +67,9 @@ systemctl show --property=Version --value >/dev/null 2>&1 ||
 [[ $repository =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && $release_tag =~ ^v[A-Za-z0-9._-]+$ &&
    $package_sha256 =~ ^[a-f0-9]{64}$ ]] || die 'Use the installer attached to a Witsee Companion GitHub release.'
 
-if [[ -z $address ]]; then
-    read -ra guest_addresses <<< "$(hostname -I)"
-    for candidate in "${guest_addresses[@]}"; do
-        if valid_ipv4 "$candidate"; then
-            [[ -z $address ]] || die 'The guest has multiple IPv4 addresses. Choose one with --address.'
-            address=$candidate
-        fi
-    done
+if ! valid_ipv4 "$address" || [[ $address == 0.0.0.0 ]]; then
+    die 'Use --address with the IPv4 address of a specific guest interface.'
 fi
-valid_ipv4 "$address" || die 'Set up the guest network or pass its IPv4 address with --address.'
-
-if [[ -z $allowed ]]; then
-    ssh_source=${SSH_CONNECTION:-}
-    ssh_source=${ssh_source%% *}
-    if valid_ipv4 "$ssh_source"; then
-        allowed=$ssh_source
-    elif [[ -t 0 ]]; then
-        read -r -p 'IPv4 address or CIDR allowed to open Companion over HTTPS: ' allowed
-    fi
-fi
-valid_source "$allowed" || die 'Use --allow with your workstation IPv4 address or its management CIDR.'
 
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
@@ -119,7 +90,8 @@ fi
     die 'The release package checksum did not match this installer.'
 
 tar --no-same-owner --no-same-permissions -xzf "$scratch/$asset" -C "$scratch"
-bash "$scratch/install-in-guest.sh" "$scratch" "$address" "$allowed" "$release_tag"
+bash "$scratch/install-in-guest.sh" "$scratch" "$address" "$release_tag"
 
-printf '\nWitsee Companion is running at https://%s/.\n' "$address"
-printf 'HTTPS is restricted to %s. Copy the public setup CA from /etc/witsee-companion/tls/ca.crt to your workstation and trust it before creating the first administrator.\n' "$allowed"
+printf '\nWitsee Companion is listening at http://%s:5080.\n' "$address"
+printf 'Point your HTTPS reverse proxy or Cloudflare Tunnel at this origin.\n'
+printf 'Set the public hostname and trusted proxy in /etc/witsee-companion/service.env before opening the setup page via HTTPS.\n'

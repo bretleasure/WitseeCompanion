@@ -11,9 +11,10 @@ namespace WitseeCompanion.Tests;
 public sealed partial class LocalAccountTests
 {
     [Theory]
-    [InlineData("192.0.2.10", "https")]
-    [InlineData("192.0.2.11", "http")]
-    public async Task TheConfiguredProxyCanForwardThePublicScheme(string peer, string expectedScheme)
+    [InlineData("192.0.2.10", "https", null)]
+    [InlineData("192.0.2.11", "http", null)]
+    [InlineData("192.0.2.10", "https", "CF-Connecting-IP")]
+    public async Task TheConfiguredProxyCanForwardThePublicScheme(string peer, string expectedScheme, string? clientHeader)
     {
         using var app = new AccountApp(_storage.FullName, configure: builder =>
         {
@@ -21,6 +22,7 @@ public sealed partial class LocalAccountTests
                 new Dictionary<string, string?>
                 {
                     ["Proxy:KnownProxies:0"] = "192.0.2.10",
+                    ["Proxy:ForwardedForHeaderName"] = clientHeader,
                     ["Oidc:PublicBaseUrl"] = null
                 }));
             builder.ConfigureServices(services => services.AddSingleton<IStartupFilter>(
@@ -35,7 +37,15 @@ public sealed partial class LocalAccountTests
         await CreateAndSignInAdminAsync(admin);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, ProviderPage);
-        request.Headers.Add("X-Forwarded-For", "198.51.100.20");
+        if (clientHeader is null)
+        {
+            request.Headers.Add("X-Forwarded-For", "198.51.100.20");
+        }
+        else
+        {
+            request.Headers.Add("X-Forwarded-For", "203.0.113.50, 198.51.100.20");
+            request.Headers.Add(clientHeader, "198.51.100.20");
+        }
         request.Headers.Add("X-Forwarded-Proto", "https");
         request.Headers.Add("X-Forwarded-Host", "other.example.test");
         using var response = await admin.SendAsync(request);

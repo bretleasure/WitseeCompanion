@@ -29,6 +29,10 @@ builder.Services.AddOptions<ForwardedHeadersOptions>().Configure<IConfiguration>
     }
 
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    if (configuration["Proxy:ForwardedForHeaderName"] is { Length: > 0 } headerName)
+    {
+        options.ForwardedForHeaderName = headerName;
+    }
     options.RequireHeaderSymmetry = true;
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();

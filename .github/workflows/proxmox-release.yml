@@ -71,11 +71,11 @@ jobs:
           else
             notes="$RUNNER_TEMP/proxmox-release-notes.md"
             {
-              printf '%s\n\n' '### Proxmox LXC' 'Run as root in an existing Debian 13 amd64 LXC. Make sure curl and ca-certificates are installed, then replace the example address with your workstation IP.'
+              printf '%s\n\n' '### Proxmox LXC' 'Run as root in an existing Debian 13 amd64 LXC. Make sure curl and ca-certificates are installed.'
               printf '%s\n' '```sh' 'installer=$(mktemp)'
-              printf 'curl -fsSL -o "$installer" https://github.com/%s/releases/download/%s/install-proxmox.sh && bash "$installer" --allow 192.0.2.20\n' "$GITHUB_REPOSITORY" "$tag"
+              printf 'curl -fsSL -o "$installer" https://github.com/%s/releases/download/%s/install-proxmox.sh && bash "$installer"\n' "$GITHUB_REPOSITORY" "$tag"
               printf '%s\n\n' '```'
-              printf '%s\n\n' 'For future updates, run **update** as root inside the LXC.'
+              printf '%s\n\n' 'Companion listens on http://127.0.0.1:5080 by default. See the guide to connect your HTTPS proxy or Cloudflare Tunnel.' 'For future updates, run **update** as root inside the LXC.'
               printf '[Install and setup guide](https://github.com/%s/blob/%s/deploy/proxmox/README.md)\n' "$GITHUB_REPOSITORY" "$tag"
             } > "$notes"
             options=(--draft --verify-tag --generate-notes --notes-file "$notes")

@@ -99,6 +99,7 @@ Provide the following through the service's configuration or environment. Use a 
 | `Storage__KeyProtectionCertificatePassword` | Certificate password, when required. Supply it through the host's secret configuration. |
 | `Storage__KeyProtectionCertificatePasswordFile` | Absolute path to a private password file. It takes precedence over the inline certificate password setting. |
 | `Proxy__KnownProxies__0` | IP of a trusted reverse proxy that supplies the public scheme and client address. Use successive array indexes for additional proxy addresses. |
+| `Proxy__ForwardedForHeaderName` | Client IP header accepted from a configured trusted proxy. Defaults to `X-Forwarded-For`. Use `CF-Connecting-IP` for a trusted Cloudflare Tunnel connector. |
 | `AllowedHosts` | Public hostname allowed in incoming Host headers. The reverse proxy preserves that header. |
 | `Oidc__PublicBaseUrl` | Optional public HTTPS origin used when no public base URL has been saved in Administration. |
 | `Oidc__TrustedOrigins__0` | Optional additional trusted provider HTTPS origin. Use successive array indexes for additional origins. |
