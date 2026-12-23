@@ -1,6 +1,10 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -10,6 +14,72 @@ public sealed partial class LocalAccountTests
 {
     private const string BaselinePath = "/?handler=Baseline";
     private const string BaselineSessionsPath = "/api/integrations/v1/bowling-sessions";
+
+    [Fact]
+    public async Task SessionCardsAndBaselineIncludeOlderSessionsFromTheNextPage()
+    {
+        const string cursor = "older+sessions/==";
+        var continuationRequests = 0;
+        Task<HttpResponseMessage> Reply(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var uri = request.RequestUri!;
+            Assert.Equal(AdminWitseeToken, request.Headers.Authorization?.Parameter);
+            if (uri.AbsolutePath == BaselineSessionsPath)
+            {
+                var secondPage = uri.Query.Length > 0;
+                if (secondPage)
+                {
+                    Assert.Equal(cursor, QueryHelpers.ParseQuery(uri.Query)["cursor"].ToString());
+                    Interlocked.Increment(ref continuationRequests);
+                }
+
+                var sessionIds = secondPage ? new[] { 3, 2, 1 } : Enumerable.Range(3, 10).Reverse();
+                var body = JsonSerializer.Serialize(new
+                {
+                    items = sessionIds.Select(id => new
+                    {
+                        id,
+                        name = $"Practice #{id}",
+                        createdAt = new DateTimeOffset(2026, 11, id, 12, 0, 0, TimeSpan.Zero),
+                        throwsCount = 1
+                    }),
+                    totalCount = 12,
+                    nextCursor = secondPage ? null : cursor
+                });
+                return Task.FromResult(WitseeReply(HttpStatusCode.OK, body));
+            }
+
+            Assert.StartsWith(BaselineSessionsPath + "/", uri.AbsolutePath);
+            Assert.EndsWith("/throws", uri.AbsolutePath);
+            var sessionId = int.Parse(uri.Segments[^2].TrimEnd('/'), CultureInfo.InvariantCulture);
+            var rpm = sessionId < 3 ? 400 : 100;
+            var throws = $$"""{"items":[{"id":{{sessionId}},"bowlingSessionId":{{sessionId}},"throwNumber":1,"releaseRpm":{{rpm}}}]}""";
+            return Task.FromResult(WitseeReply(HttpStatusCode.OK, throws));
+        }
+
+        using var app = new AccountApp(_storage.FullName, Reply);
+        using var admin = CreateClient(app);
+        await CreateAndSignInAdminAsync(admin);
+        using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
+        Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+        Assert.Equal(0, continuationRequests);
+
+        var cards = await admin.GetStringAsync("/");
+        Assert.Equal(12, Regex.Matches(cards, "class=\"session-card\"").Count);
+        Assert.Contains(">Practice #1</h2>", cards);
+        Assert.True(cards.IndexOf(">Practice #12</h2>", StringComparison.Ordinal) <
+            cards.IndexOf(">Practice #1</h2>", StringComparison.Ordinal));
+        Assert.DoesNotContain("Witsee returned an incomplete session list.", cards);
+        Assert.Equal(1, continuationRequests);
+
+        var dashboard = await admin.GetStringAsync(BaselinePath);
+        Assert.Contains("12 included sessions", dashboard);
+        Assert.DoesNotContain("Some history is missing.", dashboard);
+        var rpmPanel = BaselineRpmPanel(dashboard);
+        Assert.Contains("<strong>150</strong>", rpmPanel);
+        Assert.Contains("Practice #1 ", rpmPanel);
+        Assert.Equal(2, continuationRequests);
+    }
 
     [Fact]
     public async Task BaselineWeightsSessionsEquallyAndRemembersEachAccountsExclusions()
@@ -23,7 +93,7 @@ public sealed partial class LocalAccountTests
             return Task.FromResult(path switch
             {
                 BaselineSessionsPath => WitseeReply(HttpStatusCode.OK, """
-                    {"totalCount":3,"nextCursor":"another-page","items":[
+                    {"totalCount":3,"items":[
                       {"id":101,"name":"League","createdAt":"2026-11-22T12:45:00Z","throwsCount":3},
                       {"id":102,"name":"Practice","createdAt":"2026-11-20T12:45:00Z","throwsCount":1}
                     ]}
@@ -60,6 +130,7 @@ public sealed partial class LocalAccountTests
             var cards = await admin.GetStringAsync("/");
             Assert.Contains("League", cards);
             Assert.Contains("Practice", cards);
+            Assert.Contains("Witsee returned an incomplete session list.", cards);
             Assert.Equal(BaselineSessionsPath, Assert.Single(requests).Path);
 
             var dashboard = await admin.GetStringAsync(BaselinePath);

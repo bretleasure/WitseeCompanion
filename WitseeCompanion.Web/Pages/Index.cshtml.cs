@@ -11,6 +11,7 @@ public sealed class IndexModel(
     SessionBrowser sessions, MeasurementPreferences measurements, UserManager<IdentityUser> users) : PageModel
 {
     public IReadOnlyList<SessionSummary> Sessions { get; private set; } = [];
+    public bool PartialHistory { get; private set; }
     public SessionReadIssue? Issue { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
@@ -21,7 +22,8 @@ public sealed class IndexModel(
         }
 
         var result = await sessions.ListAsync(userId, cancellationToken);
-        Sessions = result.Value ?? [];
+        Sessions = result.Value?.Sessions ?? [];
+        PartialHistory = result.Value?.Partial == true;
         Issue = result.Issue;
         return Page();
     }

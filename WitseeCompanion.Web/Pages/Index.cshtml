@@ -12,18 +12,16 @@
     }
 </header>
 
+@if (Model.PartialHistory)
+{
+    <p class="baseline-notice">Witsee returned an incomplete session list.</p>
+}
+
 @if (Model.Issue is { } issue)
 {
     <partial name="_SessionIssue" model="issue" />
 }
-else if (Model.Sessions.Count == 0)
-{
-    <section class="account-card">
-        <h2>No sessions yet</h2>
-        <p>Sessions will appear here after you record them in Witsee.</p>
-    </section>
-}
-else
+else if (Model.Sessions.Count > 0)
 {
     <div data-baseline-url="@Url.Page(null, "Baseline")">
         <h2>Baseline</h2>
@@ -63,4 +61,11 @@ else
     </div>
     <script src="~/js/session-cards.js" asp-append-version="true" defer></script>
     <script src="~/js/baseline.js" asp-append-version="true" defer></script>
+}
+else if (!Model.PartialHistory)
+{
+    <section class="account-card">
+        <h2>No sessions yet</h2>
+        <p>Sessions will appear here after you record them in Witsee.</p>
+    </section>
 }

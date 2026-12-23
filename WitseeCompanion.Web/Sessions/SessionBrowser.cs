@@ -11,15 +11,16 @@ public sealed class SessionBrowser(
     WitseeCredentialService credentials, WitseeCompanionService companionService,
     SessionThrowReader throwsReader, BaselinePreferences baselinePreferences)
 {
-    public Task<SessionReadResult<IReadOnlyList<SessionSummary>>> ListAsync(string userId, CancellationToken cancellationToken)
+    public Task<SessionReadResult<SessionListOverview>> ListAsync(string userId, CancellationToken cancellationToken)
     {
-        return ReadAsync<IReadOnlyList<SessionSummary>>(userId, async credential =>
+        return ReadAsync<SessionListOverview>(userId, async credential =>
         {
-            var sessions = await companionService.GetSessionSummaries(credential.Token, cancellationToken);
-            return sessions.Select(SessionSummary.FromWitsee)
+            var listing = await companionService.GetSessionSummaryList(credential.Token, cancellationToken);
+            var sessions = listing.Items.Select(SessionSummary.FromWitsee)
                 .OrderByDescending(session => session.Date)
                 .ThenByDescending(session => session.Id)
                 .ToList();
+            return new SessionListOverview(sessions, listing.Partial);
         }, cancellationToken);
     }
 
@@ -56,10 +57,9 @@ public sealed class SessionBrowser(
         return ReadAsync<BaselineDashboard>(userId, async credential =>
         {
             var excluded = await baselinePreferences.ReadExcludedAsync(userId, cancellationToken);
-            var page = await companionService.GetSessionSummaryPage(credential.Token, cancellationToken);
-            var included = page.Items.Select(SessionSummary.FromWitsee)
+            var listing = await companionService.GetSessionSummaryList(credential.Token, cancellationToken);
+            var included = listing.Items.Select(SessionSummary.FromWitsee)
                 .Where(session => session.Id > 0 && !excluded.Contains(session.Id))
-                .DistinctBy(session => session.Id)
                 .OrderBy(session => session.Date.HasValue ? 0 : 1)
                 .ThenBy(session => session.Date)
                 .ThenBy(session => session.Id)
@@ -77,7 +77,7 @@ public sealed class SessionBrowser(
                 results[index] = result.Value;
             });
 
-            var partial = !string.IsNullOrEmpty(page.NextCursor) || page.TotalCount > page.Items.Count;
+            var partial = listing.Partial;
             var available = new List<(SessionSummary Summary, IReadOnlyList<ThrowDto> Throws)>(included.Count);
             for (var index = 0; index < included.Count; index++)
             {
@@ -166,6 +166,8 @@ public sealed record SessionSummary(long Id, string Name, DateTimeOffset? Date, 
         session.CreatedAt ?? session.EndedAt,
         session.ThrowsCount);
 }
+
+public sealed record SessionListOverview(IReadOnlyList<SessionSummary> Sessions, bool Partial);
 
 public sealed record SessionOverview(SessionSummary Summary, IReadOnlyList<SessionBall> Balls)
 {

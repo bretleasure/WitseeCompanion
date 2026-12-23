@@ -9,9 +9,22 @@ public class WitseeService(IWitseeApi witseeApi)
 		return (await GetSessionPage(accessToken, cancellationToken)).Items;
 	}
 
-	public async Task<ItemsList<SessionDto>> GetSessionPage(string accessToken, CancellationToken cancellationToken = default)
+	public Task<ItemsList<SessionDto>> GetSessionPage(string accessToken, CancellationToken cancellationToken = default)
 	{
-		var sessions = await witseeApi.GetSessions(accessToken, cancellationToken);
+		return ReadSessionPage(accessToken, null, cancellationToken);
+	}
+
+	public async Task<SessionList> GetSessionList(string accessToken, CancellationToken cancellationToken = default)
+	{
+		var (items, partial) = await ReadList(
+			cursor => ReadSessionPage(accessToken, cursor, cancellationToken), session => session.Id, cancellationToken);
+		return new SessionList(items, partial);
+	}
+
+	private async Task<ItemsList<SessionDto>> ReadSessionPage(
+		string accessToken, string? cursor, CancellationToken cancellationToken)
+	{
+		var sessions = await witseeApi.GetSessions(accessToken, cancellationToken, cursor);
 		return sessions?.Items is not null ? sessions : throw new InvalidDataException("Witsee returned an invalid session list.");
 	}
 
@@ -29,7 +42,16 @@ public class WitseeService(IWitseeApi witseeApi)
 	public async Task<SessionThrowList> GetSessionThrowList(
 		long sessionId, string accessToken, CancellationToken cancellationToken = default)
 	{
-		var items = new List<ThrowDto>();
+		var (items, partial) = await ReadList(
+			cursor => ReadThrowPage(sessionId, accessToken, cursor, cancellationToken), item => item.Id, cancellationToken);
+		return new SessionThrowList(items, partial);
+	}
+
+	private static async Task<(IReadOnlyList<T> Items, bool Partial)> ReadList<T>(
+		Func<string?, Task<ItemsList<T>>> readPage, Func<T, long> getId, CancellationToken cancellationToken)
+		where T : class
+	{
+		var items = new List<T>();
 		var seenIds = new HashSet<long>();
 		var seenCursors = new HashSet<string>(StringComparer.Ordinal);
 		string? cursor = null;
@@ -37,10 +59,11 @@ public class WitseeService(IWitseeApi witseeApi)
 		do
 		{
 			cancellationToken.ThrowIfCancellationRequested();
-			var page = await ReadThrowPage(sessionId, accessToken, cursor, cancellationToken);
+			var page = await readPage(cursor);
 			foreach (var item in page.Items)
 			{
-				if (item.Id <= 0 || seenIds.Add(item.Id))
+				var id = getId(item);
+				if (id <= 0 || seenIds.Add(id))
 				{
 					items.Add(item);
 				}
@@ -50,12 +73,12 @@ public class WitseeService(IWitseeApi witseeApi)
 			cursor = page.NextCursor;
 			if (string.IsNullOrEmpty(cursor))
 			{
-				return new SessionThrowList(items, totalCount > items.Count);
+				return (items, totalCount > items.Count);
 			}
 		}
 		while (seenCursors.Add(cursor));
 
-		return new SessionThrowList(items, Partial: true);
+		return (items, true);
 	}
 
 	public Task<ItemsList<ThrowDto>> GetThrowPage(
