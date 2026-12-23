@@ -543,43 +543,87 @@ button {
 
 .trajectory-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
     gap: 0.75rem;
     margin-block-start: 0.9rem;
 }
 
 .trajectory-panel {
+    --lane-wood: #efd0a6;
+    --lane-end: #f8e9ce;
+    --lane-board: #bc8d5a;
+    --lane-gutter: #5c584f;
+    --trajectory-ball: #006358;
+    --trajectory-loft: #a94a16;
     min-width: 0;
     margin: 0;
-    padding: 0.85rem;
+    padding: clamp(0.6rem, 2vw, 1rem);
     border: 1px solid var(--border);
     border-radius: 0.75rem;
     background: var(--panel-background);
 }
 
+.trajectory-panel-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    margin-block-end: 0.65rem;
+}
+
+.trajectory-panel-heading span,
+.trajectory-note {
+    color: var(--muted-text);
+    font-size: 0.85rem;
+}
+
 .trajectory-chart {
     display: block;
     width: 100%;
-    height: clamp(11rem, 40vw, 15rem);
+    border-radius: 0.45rem;
 }
 
-.trajectory-axis,
-.trajectory-panel figcaption {
+.trajectory-top {
+    height: clamp(8rem, 22vw, 11rem);
+}
+
+.trajectory-side {
+    height: clamp(11rem, 32vw, 16rem);
+    background: var(--page-background);
+}
+
+.trajectory-caption {
+    display: grid;
+    gap: 0.45rem;
+    margin-block-start: 0.65rem;
+}
+
+.trajectory-measurements {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.4rem;
+    margin: 0;
+}
+
+.trajectory-measurements dt {
     color: var(--muted-text);
-    font-size: 0.9rem;
+    font-size: 0.85rem;
 }
 
-.trajectory-axis {
-    margin-block-start: 0.5rem;
+.trajectory-measurements dd {
+    margin: 0;
+    font-weight: 650;
 }
 
-.trajectory-x-axis {
-    margin-block: 0;
-    text-align: center;
-}
-
-.trajectory-panel figcaption {
-    margin-block-start: 0.6rem;
+@media (prefers-color-scheme: dark) {
+    .trajectory-panel {
+        --lane-wood: #624727;
+        --lane-end: #4b3a26;
+        --lane-board: #b48b58;
+        --lane-gutter: #261f17;
+        --trajectory-ball: #9ce9d6;
+        --trajectory-loft: #f3a760;
+    }
 }
 
 .throw-metrics {

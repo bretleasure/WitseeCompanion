@@ -67,12 +67,23 @@ public sealed partial class LocalAccountTests
         Assert.Contains("<h3>Top view</h3>", throwPage);
         Assert.Contains("Height relative to lane contact (ft)", throwPage);
         var chartData = Regex.Match(throwPage, "data-trajectory=\"([^\"]+)\"").Groups[1].Value;
-        var points = JsonSerializer.Deserialize<TrajectoryPoint[]>(WebUtility.HtmlDecode(chartData), JsonSerializerOptions.Web)!;
-        Assert.Equal(7, points.Length);
-        Assert.Equal(0.18 / 0.3048, points[0].Height, precision: 4);
-        Assert.Equal(4.2 / 0.3048, points[^1].DownLane, precision: 4);
+        Assert.Contains("Peak swing height", throwPage);
+        Assert.Contains("Loft distance", throwPage);
+        Assert.Contains("Roll settles", throwPage);
+        using var track = JsonDocument.Parse(WebUtility.HtmlDecode(chartData));
+        var data = track.RootElement;
+        var points = data.GetProperty("points").Deserialize<TrajectoryPoint[]>(JsonSerializerOptions.Web)!;
+        Assert.Equal(9, points.Length);
+        Assert.Equal(1, data.GetProperty("swingPeak").GetInt32());
+        Assert.Equal(2, data.GetProperty("release").GetInt32());
+        Assert.Equal(4, data.GetProperty("firstContact").GetInt32());
+        Assert.Equal(6, data.GetProperty("rollStart").GetInt32());
+        Assert.Equal(0.95 / 0.3048, points[1].Height, precision: 4);
+        Assert.Equal(0.18 / 0.3048, points[2].Height, precision: 4);
+        Assert.Equal(0.009 / 0.3048, points[5].Height, precision: 4);
+        Assert.Equal(18 / 0.3048, points[^1].DownLane, precision: 4);
         Assert.Equal(0.45 / 0.3048, points[^1].Lateral, precision: 4);
-        Assert.Equal(0, points[^1].Height, precision: 4);
+        Assert.All(points.Skip(6), point => Assert.Equal(0, point.Height));
 
         var missingVisualization = await admin.GetStringAsync("/Sessions/101/Throws/2");
         Assert.Contains("Spare Ball", missingVisualization);
@@ -394,19 +405,23 @@ public sealed partial class LocalAccountTests
                 {"items":[{"id":5,"bowlingSessionId":103}]}
                 """),
             "/api/integrations/v1/throws/1" => WitseeReply(HttpStatusCode.OK, """
-                {"id":1,"bowlingSessionId":101,"throwNumber":1,"releasePoint":0,"firstTouchDown":2,"impactPoint":7,
+                {"id":1,"bowlingSessionId":101,"throwNumber":1,"swingStartPoint":1,"releasePoint":3,
+                 "firstTouchDown":5,"secondTouchDown":7,"impactPoint":5,"totalBounce":2.35,
                  "releaseRpm":250,"loft":1.25,"swingHeight":0.95}
                 """),
             "/api/integrations/v1/throws/1/visualisation" => WitseeReply(HttpStatusCode.OK, """
                 {"id":111,"bowlingSessionId":101,"calculationsOutputId":1,"throwNumber":1,"values":[
+                    {"positionX":0,"positionY":1.5,"positionZ":-1.4},
+                    {"positionX":0,"positionY":0.5,"positionZ":-0.9},
+                    {"positionX":0,"positionY":0.95,"positionZ":-0.65},
                     {"positionX":0,"positionY":0.18,"positionZ":0},
                     {"positionX":0.01,"positionY":0.1,"positionZ":0.6},
                     {"positionX":0.02,"positionY":0,"positionZ":1.25},
-                    {"positionX":0.04,"positionY":0.01,"positionZ":1.8},
-                    {"positionX":0.08,"positionZ":2},
-                    {"positionX":0.13,"positionY":0,"positionZ":2.6},
-                    {"positionX":0.25,"positionY":0,"positionZ":3.2},
-                    {"positionX":0.45,"positionY":0,"positionZ":4.2}
+                    {"positionX":0.04,"positionY":0.009,"positionZ":1.8},
+                    {"positionX":0.08,"positionY":0,"positionZ":2.35},
+                    {"positionX":0.1,"positionZ":2.5},
+                    {"positionX":0.13,"positionY":-0.001,"positionZ":7},
+                    {"positionX":0.45,"positionY":0.001,"positionZ":18}
                 ]}
                 """),
             "/api/integrations/v1/throws/3/visualisation" => WitseeReply(HttpStatusCode.OK, """
