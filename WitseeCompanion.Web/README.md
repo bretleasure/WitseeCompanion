@@ -27,14 +27,23 @@ Open http://localhost:5152 and choose a username and a password of at least 8 ch
 
 ## Configure OpenID Connect
 
-Companion supports one OIDC issuer using discovery, a confidential client, authorization code flow, PKCE, and client-secret POST authentication. The local username and password form stays available.
+Companion supports one OIDC issuer using discovery, a confidential client, authorization code flow, PKCE, and client-secret POST authentication. Username and password sign-in is enabled by default.
 
 1. Sign in as the local admin and open **Administration → OpenID Connect settings**. **Public base URL** defaults to the address Companion sees for this request. Set it to the public HTTPS origin, such as `https://companion.example.com`. If a reverse proxy terminates HTTPS and the form shows an internal address, enter the external HTTPS address.
 2. Copy **Callback URL for your provider** into your provider’s redirect URI settings. The value updates as you edit the public base URL and ends with `/signin-oidc`.
-3. Assign users to the client in your provider. In Companion, enter the exact issuer, client ID, and secret. Enable OpenID Connect and save.
-4. Restart Companion to activate the settings. Standard users can choose **Sign in with OpenID Connect**. The provider’s issuer and subject identify the same local account on subsequent sign-ins.
+3. Assign users to the client in your provider. In Companion, enter the exact issuer, client ID, and secret. Set **Provider name** to the label you want on the sign-in button, such as **Pocket ID**. Enable OpenID Connect and save.
+4. Restart Companion to activate the provider. When you change only the provider name, the button updates immediately.
 
-The OIDC app session lasts up to eight hours. Saving a provider configuration change invalidates existing OIDC sessions and pauses provider sign-in until restart. Local account linking is tracked separately in the implementation plan.
+The OIDC app session lasts up to eight hours. Changes to the issuer, client, secret, or callback configuration invalidate existing OIDC sessions and pause provider sign-in until restart.
+
+### Link the administrator and optionally turn off passwords
+
+1. Sign in with your local administrator username and password. From **Administration → OpenID Connect settings**, choose **Link your administrator account**.
+2. Verify your password, sign in to the provider, and confirm the account shown. Start here before signing in with the provider from the main login page. The main login page creates a standard Companion account for a new provider identity. An identity already linked to a different account cannot be linked to the administrator.
+3. Sign out, then use the provider button to sign back into the same administrator account. Your role, Witsee token, and archived data stay with that account.
+4. To require provider sign-in for everyone, check **Disable username and password sign-in** in the OIDC settings and save. The setting applies immediately to new sign-ins. Turn off this setting before changing or disabling the active provider.
+
+For recovery when the provider is unavailable, set `Oidc__AllowPasswordRecovery=true` in the service environment and restart Companion. Sign in with the existing administrator password and turn off **Disable username and password sign-in** in Administration. Remove the recovery setting from the service environment and restart again.
 
 ### Pocket ID example
 
@@ -79,6 +88,7 @@ Provide the following through the service's configuration or environment. Use a 
 | `Storage__KeyProtectionCertificatePassword` | Certificate password, when required. Supply it through the host's secret configuration. |
 | `Oidc__PublicBaseUrl` | Optional public HTTPS origin used when no public base URL has been saved in Administration. |
 | `Oidc__TrustedOrigins__0` | Optional additional trusted provider HTTPS origin. Use successive array indexes for additional origins. |
+| `Oidc__AllowPasswordRecovery` | Defaults to `false`. Set to `true` to temporarily enable username and password sign-in for recovery. |
 | `Archive__SyncIntervalMinutes` | Background sync interval in minutes. Defaults to `15`. Set to `0` to use **Sync now** only. |
 | `Features__ThrowVisualizationPreviews` | Defaults to `false`. Set to `true` to enable the experimental top and side views on throw details. |
 

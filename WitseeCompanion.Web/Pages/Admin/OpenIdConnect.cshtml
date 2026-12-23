@@ -14,6 +14,7 @@
     @if (Model.IsActive)
     {
         <p>OpenID Connect sign-in is active.</p>
+        <p><a asp-page="/Admin/LinkOpenIdConnect">Link your administrator account</a></p>
     }
     else if (Model.RestartPending)
     {
@@ -66,6 +67,29 @@
             <small id="oidc-client-secret-status">@(Model.Saved.HasSecret
                     ? "A secret is saved. Leave this blank to keep it for the current issuer and client ID."
                     : "Use the secret from your provider’s confidential client.")</small>
+        </div>
+        <div>
+            <label>
+                <input asp-for="Input.DisablePasswordLogin"
+                       disabled="@(!Model.CanDisablePasswordLogin && !Model.Saved.DisablePasswordLogin)"
+                       aria-describedby="oidc-password-login-error oidc-password-login-help" />
+                Disable username and password sign-in
+            </label>
+            <span asp-validation-for="Input.DisablePasswordLogin" id="oidc-password-login-error"></span>
+            <small id="oidc-password-login-help">
+                @if (Model.PasswordRecoveryEnabled)
+                {
+                    <text>Password sign-in is enabled by the server’s recovery setting.</text>
+                }
+                else if (!Model.CanDisablePasswordLogin && !Model.Saved.DisablePasswordLogin)
+                {
+                    <text>Link your administrator account and sign in with your provider to enable this option.</text>
+                }
+                else
+                {
+                    <text>Applies to new sign-ins immediately after saving.</text>
+                }
+            </small>
         </div>
         <button type="submit">Save OpenID Connect settings</button>
     </form>

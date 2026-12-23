@@ -17,6 +17,7 @@ internal static class OidcRegistration
         services.AddSingleton<OidcRuntime>();
         services.AddScoped<OidcSettingsStore>();
         services.AddScoped<OidcAccounts>();
+        services.AddScoped<OidcLinkSession>();
         services.AddScoped<CompanionOidcEvents>();
         services.AddTransient<OidcBackchannelHandler>();
         services.AddHttpClient(OidcHost.Backchannel, client => client.Timeout = TimeSpan.FromSeconds(15))

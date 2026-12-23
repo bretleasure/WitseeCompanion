@@ -14,6 +14,8 @@ using WitseeCompanion.Web.Sessions;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.AddFilter("Microsoft.AspNetCore.Authentication.OpenIdConnect", LogLevel.None);
+// OIDC linking returns an authorization code in the callback query string.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 
 using var keyProtectionCertificate = LocalStorage.LoadKeyProtectionCertificate(builder.Configuration, builder.Environment);
 var dataDirectory = LocalStorage.GetDataDirectory(builder.Configuration, builder.Environment);
@@ -43,6 +45,11 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.HttpOnly = true;
     options.Cookie.SecurePolicy = cookieSecurity;
     options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Events.OnSigningIn = context =>
+    {
+        context.Properties.Items.TryAdd(OidcHost.ApplicationSession, Guid.NewGuid().ToString("N"));
+        return Task.CompletedTask;
+    };
     options.Events.OnValidatePrincipal = OidcRegistration.ValidateApplicationCookieAsync;
 });
 builder.Services.AddCompanionOidc();

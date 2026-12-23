@@ -8,6 +8,10 @@ public sealed class OidcHost(IConfiguration configuration)
     internal const string ChallengeRevision = "oidc.challenge-revision";
     internal const string SessionRevision = "oidc.session-revision";
     internal const string SessionDeadline = "oidc.session-deadline";
+    internal const string ApplicationSession = "companion.session";
+    internal const string LinkPage = "/Admin/LinkOpenIdConnect";
+
+    internal bool AllowPasswordRecovery { get; } = configuration.GetValue<bool>("Oidc:AllowPasswordRecovery");
 
     internal string? ConfiguredPublicBaseUrl { get; } =
         ReadOrigin(configuration["Oidc:PublicBaseUrl"])?.GetLeftPart(UriPartial.Authority);

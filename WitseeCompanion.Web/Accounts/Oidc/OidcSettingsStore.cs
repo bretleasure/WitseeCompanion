@@ -6,9 +6,10 @@ using WitseeCompanion.Web.Data;
 namespace WitseeCompanion.Web.Accounts.Oidc;
 
 public sealed record OidcSettingsView(
-    bool Enabled, string? ProviderName, string? Issuer, string? ClientId, string? PublicBaseUrl, bool HasSecret, string? Revision)
+    bool Enabled, bool DisablePasswordLogin, string? ProviderName, string? Issuer, string? ClientId,
+    string? PublicBaseUrl, bool HasSecret, string? Revision)
 {
-    internal static readonly OidcSettingsView Empty = new(false, null, null, null, null, false, null);
+    internal static readonly OidcSettingsView Empty = new(false, false, null, null, null, null, false, null);
     internal const string DefaultProviderName = "OpenID Connect";
 }
 
@@ -22,7 +23,8 @@ public sealed class OidcSettingsStore(CompanionDbContext database, IDataProtecti
     public async Task<OidcSettingsView> ReadAsync(CancellationToken cancellationToken) =>
         await database.OidcSettings.Where(item => item.Id == OidcSettings.SingletonId)
             .Select(item => new OidcSettingsView(
-                item.Enabled, item.ProviderName, item.Issuer, item.ClientId, item.PublicBaseUrl, item.ProtectedSecret != null, item.Revision))
+                item.Enabled, item.DisablePasswordLogin, item.ProviderName, item.Issuer, item.ClientId,
+                item.PublicBaseUrl, item.ProtectedSecret != null, item.Revision))
             .SingleOrDefaultAsync(cancellationToken) ?? OidcSettingsView.Empty;
 
     internal async Task<ActiveOidcSettings?> LoadActiveAsync(CancellationToken cancellationToken)
@@ -51,8 +53,8 @@ public sealed class OidcSettingsStore(CompanionDbContext database, IDataProtecti
             item.Enabled && item.Revision == revision, cancellationToken);
 
     internal async Task<(string Field, string Message)?> SaveAsync(
-        bool enabled, string? providerName, string? issuer, string? clientId, string? publicBaseUrl, string? clientSecret,
-        CancellationToken cancellationToken)
+        bool enabled, bool disablePasswordLogin, string? providerName, string? issuer, string? clientId,
+        string? publicBaseUrl, string? clientSecret, string? signedInProviderRevision, CancellationToken cancellationToken)
     {
         issuer = string.IsNullOrWhiteSpace(issuer) ? null : issuer.Trim();
         clientId = string.IsNullOrWhiteSpace(clientId) ? null : clientId.Trim();
@@ -97,18 +99,40 @@ public sealed class OidcSettingsStore(CompanionDbContext database, IDataProtecti
             return (nameof(clientSecret), "Enter the client secret for this issuer and client ID.");
         }
 
+        var providerChanged = saved is null || saved.Enabled != enabled || !sameClient ||
+            saved.ProtectedSecret != protectedSecret ||
+            (saved.PublicBaseUrl ?? host.ConfiguredPublicBaseUrl) != (publicOrigin ?? host.ConfiguredPublicBaseUrl);
+
+        if (disablePasswordLogin)
+        {
+            if (saved is not { Enabled: true } || !enabled)
+            {
+                return (nameof(disablePasswordLogin), "Activate OpenID Connect before turning off password sign-in.");
+            }
+
+            if (providerChanged)
+            {
+                return (nameof(disablePasswordLogin), "Keep password sign-in enabled while changing the provider configuration.");
+            }
+
+            if (!saved.DisablePasswordLogin && saved.Revision != signedInProviderRevision)
+            {
+                return (nameof(disablePasswordLogin), "Sign in to this administrator account with your provider before turning off password sign-in.");
+            }
+        }
+
         if (saved is null)
         {
             saved = new OidcSettings();
             database.OidcSettings.Add(saved);
         }
-        else if (saved.Enabled != enabled || !sameClient || saved.ProtectedSecret != protectedSecret ||
-            saved.PublicBaseUrl != publicOrigin)
+        else if (providerChanged)
         {
             saved.Revision = Guid.NewGuid().ToString("N");
         }
 
         saved.Enabled = enabled;
+        saved.DisablePasswordLogin = disablePasswordLogin;
         saved.ProviderName = string.IsNullOrWhiteSpace(providerName) ? null : providerName.Trim();
         saved.Issuer = issuer;
         saved.ClientId = clientId;

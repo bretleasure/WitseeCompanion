@@ -378,6 +378,9 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.Property<string>("ClientId")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("DisablePasswordLogin")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("Enabled")
                         .HasColumnType("INTEGER");
 

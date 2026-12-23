@@ -14,13 +14,15 @@ namespace WitseeCompanion.Web.Pages.Account;
 [EnableRateLimiting(AccountAccess.SubmissionPolicy)]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class LoginModel(
-    InitialSetup setup, SignInManager<IdentityUser> signIn, OidcRuntime oidc, OidcSettingsStore oidcSettings) : PageModel
+    InitialSetup setup, SignInManager<IdentityUser> signIn, OidcRuntime oidc, OidcSettingsStore oidcSettings,
+    OidcHost oidcHost) : PageModel
 {
     [BindProperty]
     public LoginInput Input { get; set; } = new();
 
     public string? ReturnUrl { get; private set; }
     public string? ProviderName { get; private set; }
+    public bool PasswordLoginAllowed { get; private set; } = true;
     public bool OidcError { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(string? returnUrl, bool oidcError, CancellationToken cancellationToken)
@@ -50,6 +52,11 @@ public sealed class LoginModel(
 
         ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
         await LoadSignInOptionsAsync(cancellationToken);
+        if (!PasswordLoginAllowed)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
         if (!ModelState.IsValid)
         {
             return Page();
@@ -103,6 +110,7 @@ public sealed class LoginModel(
     private async Task LoadSignInOptionsAsync(CancellationToken cancellationToken)
     {
         var saved = await oidcSettings.ReadAsync(cancellationToken);
+        PasswordLoginAllowed = oidcHost.AllowPasswordRecovery || !saved.DisablePasswordLogin;
         if (saved.Enabled && saved.Revision is not null && saved.Revision == oidc.ActiveRevision)
         {
             ProviderName = saved.ProviderName ?? OidcSettingsView.DefaultProviderName;

@@ -8,23 +8,32 @@
     <h1 id="sign-in-heading">Sign in</h1>
     @if (Model.OidcError)
     {
-        <p class="form-errors" role="alert">OpenID Connect sign-in could not be completed. Try again or sign in with a local account.</p>
+        <p class="form-errors" role="alert">OpenID Connect sign-in could not be completed. @(Model.PasswordLoginAllowed
+            ? "Try again or sign in with a local account."
+            : "Try again or contact your administrator.")</p>
     }
-    <form method="post" class="account-form">
-        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
-        <div asp-validation-summary="ModelOnly" class="form-errors" role="alert"></div>
-        <div class="form-field">
-            <label asp-for="Input.UserName"></label>
-            <input asp-for="Input.UserName" autocomplete="username" maxlength="256" required />
-            <span asp-validation-for="Input.UserName"></span>
-        </div>
-        <div class="form-field">
-            <label asp-for="Input.Password"></label>
-            <input asp-for="Input.Password" autocomplete="current-password" maxlength="128" required />
-            <span asp-validation-for="Input.Password"></span>
-        </div>
-        <button type="submit">Sign in</button>
-    </form>
+    @if (Model.PasswordLoginAllowed)
+    {
+        <form method="post" class="account-form">
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <div asp-validation-summary="ModelOnly" class="form-errors" role="alert"></div>
+            <div class="form-field">
+                <label asp-for="Input.UserName"></label>
+                <input asp-for="Input.UserName" autocomplete="username" maxlength="256" required />
+                <span asp-validation-for="Input.UserName"></span>
+            </div>
+            <div class="form-field">
+                <label asp-for="Input.Password"></label>
+                <input asp-for="Input.Password" autocomplete="current-password" maxlength="128" required />
+                <span asp-validation-for="Input.Password"></span>
+            </div>
+            <button type="submit">Sign in</button>
+        </form>
+    }
+    else if (Model.ProviderName is null && !Model.OidcError)
+    {
+        <p role="alert">Sign-in is temporarily unavailable. Contact your administrator.</p>
+    }
     @if (Model.ProviderName is { } providerName)
     {
         <form method="post" asp-page-handler="Oidc" class="account-form">

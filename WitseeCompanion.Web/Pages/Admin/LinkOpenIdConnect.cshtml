@@ -1,0 +1,51 @@
+@page
+@model WitseeCompanion.Web.Pages.Admin.LinkOpenIdConnectModel
+@{
+    ViewData["Title"] = "Link administrator sign-in";
+}
+
+<a class="back-link" asp-page="/Admin/OpenIdConnect">OpenID Connect settings</a>
+<section class="account-card" aria-labelledby="link-heading">
+    <h1 id="link-heading">Link administrator sign-in</h1>
+    <div asp-validation-summary="All" class="form-errors" role="alert"></div>
+    @if (Model.StatusMessage is { } status)
+    {
+        <p role="status">@status</p>
+    }
+    @if (Model.ConfirmationId is { } confirmationId)
+    {
+        <p>Confirm that this is the provider account you want to use for your Companion administrator account.</p>
+        @if (Model.ProviderAccount is { } providerAccount)
+        {
+            <p><strong>Provider account</strong> @providerAccount</p>
+        }
+        <p><strong>Provider subject</strong> @Model.ProviderSubject</p>
+        <form method="post" asp-page-handler="Confirm" class="account-form">
+            <input type="hidden" name="confirmationId" value="@confirmationId" />
+            <button type="submit">Confirm account link</button>
+        </form>
+    }
+    else if (Model.AlreadyLinked)
+    {
+        <p>Your administrator account is linked to this provider.</p>
+    }
+    else if (Model.CanStart)
+    {
+        <p>Verify your local password, then sign in to your provider to choose the account to link.</p>
+        <form method="post" asp-page-handler="Start" class="account-form">
+            <div class="form-field">
+                <label for="link-password">Current password</label>
+                <input id="link-password" type="password" name="password" autocomplete="current-password" maxlength="128" required />
+            </div>
+            <button type="submit">Continue to provider</button>
+        </form>
+    }
+    else if (Model.RequiresLocalSignIn)
+    {
+        <p>Sign out and sign in with your local username and password before linking an account.</p>
+    }
+    else
+    {
+        <p>Activate OpenID Connect in Administration before linking an account.</p>
+    }
+</section>

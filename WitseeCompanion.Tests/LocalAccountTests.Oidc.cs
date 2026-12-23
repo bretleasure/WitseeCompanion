@@ -3,6 +3,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,7 @@ namespace WitseeCompanion.Tests;
 public sealed partial class LocalAccountTests
 {
     private const string ProviderPage = "/Admin/OpenIdConnect";
+    private const string LinkPage = "/Admin/LinkOpenIdConnect";
     private const string LocalLoginPage = "/Account/Login";
     private const string PublicBaseUrl = "https://companion.example.test:8443";
     private const string Callback = PublicBaseUrl + "/signin-oidc";
@@ -92,6 +94,14 @@ public sealed partial class LocalAccountTests
         using var forbiddenPost = await member.PostAsync(ProviderPage, forgedSettings);
         Assert.StartsWith("/Account/AccessDenied", GetLocalRedirect(forbiddenPost));
 
+        var claimedCallback = await StartLinkAsync(administrator, provider);
+        using var claimed = await administrator.GetAsync(claimedCallback);
+        Assert.Equal(LinkPage, GetLocalRedirect(claimed));
+        var claimedConfirmation = await administrator.GetStringAsync(LinkPage);
+        using var rejectedLink = await ConfirmLinkAsync(administrator, claimedConfirmation);
+        Assert.Equal(LinkPage, GetLocalRedirect(rejectedLink));
+        Assert.Contains("The link could not be saved.", await administrator.GetStringAsync(LinkPage));
+
         await using (var scope = restarted.Services.CreateAsyncScope())
         {
             var database = scope.ServiceProvider.GetRequiredService<CompanionDbContext>();
@@ -136,22 +146,136 @@ public sealed partial class LocalAccountTests
         Assert.Equal("/Admin", GetLocalRedirect(local));
     }
 
-    private AccountApp CreateOidcApp(TestOidcProvider provider, string? configuredBaseUrl = null) =>
+    [Fact]
+    public async Task LinkedAdministratorCanDisablePasswordSignInAndRecoverFromHost()
+    {
+        using var provider = new TestOidcProvider();
+        string administratorId;
+        using (var initial = CreateOidcApp(provider))
+        using (var admin = CreateClient(initial))
+        {
+            await CreateAndSignInAdminAsync(admin);
+            using var saved = await SaveOidcAsync(admin, enabled: true, TestSecret);
+            Assert.Equal(ProviderPage, GetLocalRedirect(saved));
+
+            await using var scope = initial.Services.CreateAsyncScope();
+            administratorId = await scope.ServiceProvider.GetRequiredService<CompanionDbContext>()
+                .Users.Select(user => user.Id).SingleAsync();
+        }
+
+        using (var restarted = CreateOidcApp(provider))
+        using (var admin = CreateClient(restarted))
+        using (var oidcAdmin = CreateClient(restarted))
+        using (var guest = CreateClient(restarted))
+        {
+            using var signedIn = await SignInAsync(admin, "localAdmin", "/Admin");
+            Assert.Equal("/Admin", GetLocalRedirect(signedIn));
+            using var premature = await SaveOidcAsync(admin, enabled: true, disablePasswordLogin: true);
+            Assert.Equal(HttpStatusCode.OK, premature.StatusCode);
+            Assert.Contains("before turning off password sign-in", await premature.Content.ReadAsStringAsync());
+
+            var staleCallback = await StartLinkAsync(admin, provider);
+            var token = await ReadFormTokenAsync(admin, "/Admin");
+            using var logoutForm = new FormUrlEncodedContent(
+                new Dictionary<string, string> { ["__RequestVerificationToken"] = token });
+            using var logout = await admin.PostAsync("/Account/Logout", logoutForm);
+            Assert.Equal(LocalLoginPage, GetLocalRedirect(logout));
+            using var newSession = await SignInAsync(admin, "localAdmin", "/Admin");
+            Assert.Equal("/Admin", GetLocalRedirect(newSession));
+
+            using var stale = await admin.GetAsync(staleCallback);
+            Assert.Equal(LinkPage + "?failed=true", GetLocalRedirect(stale));
+
+            var callback = await StartLinkAsync(admin, provider);
+            using var pending = await admin.GetAsync(callback);
+            Assert.Equal(LinkPage, GetLocalRedirect(pending));
+            var confirmation = await admin.GetStringAsync(LinkPage);
+            Assert.Contains(TestSubject, confirmation);
+            await using var scope = restarted.Services.CreateAsyncScope();
+            var database = scope.ServiceProvider.GetRequiredService<CompanionDbContext>();
+            Assert.False(await database.UserLogins.AnyAsync());
+            using var linked = await ConfirmLinkAsync(admin, confirmation);
+            Assert.Equal(LinkPage, GetLocalRedirect(linked));
+            Assert.Contains("Account linked.", await admin.GetStringAsync(LinkPage));
+            Assert.Equal(administratorId, (await database.UserLogins.SingleAsync()).UserId);
+
+            await CompleteOidcAsync(oidcAdmin, provider);
+            Assert.Contains("Administration", await oidcAdmin.GetStringAsync("/Admin"));
+            using var disabled = await SaveOidcAsync(oidcAdmin, enabled: true, disablePasswordLogin: true);
+            Assert.Equal(ProviderPage, GetLocalRedirect(disabled));
+            Assert.Contains("sign-in is active.", await oidcAdmin.GetStringAsync(ProviderPage));
+
+            var login = await guest.GetStringAsync(LocalLoginPage);
+            Assert.Contains("Sign in with " + TestProviderName, login);
+            Assert.DoesNotContain("autocomplete=\"current-password\"", login);
+            using var blockedPassword = await SignInAsync(guest, "localAdmin", "/Admin");
+            Assert.Equal(HttpStatusCode.Forbidden, blockedPassword.StatusCode);
+            await CompleteOidcAsync(guest, provider);
+            using var adminPage = await guest.GetAsync("/Admin");
+            Assert.Equal(HttpStatusCode.OK, adminPage.StatusCode);
+
+            using var locked = await SaveOidcAsync(oidcAdmin, enabled: false, disablePasswordLogin: true);
+            Assert.Equal(HttpStatusCode.OK, locked.StatusCode);
+            Assert.Contains("Activate OpenID Connect", await locked.Content.ReadAsStringAsync());
+        }
+
+        using var recovery = CreateOidcApp(provider, allowPasswordRecovery: true);
+        using var recoveredAdmin = CreateClient(recovery);
+        using var recovered = await SignInAsync(recoveredAdmin, "localAdmin", "/Admin");
+        Assert.Equal("/Admin", GetLocalRedirect(recovered));
+        Assert.Contains("recovery setting.", await recoveredAdmin.GetStringAsync(ProviderPage));
+    }
+
+    private static async Task<HttpResponseMessage> ConfirmLinkAsync(HttpClient client, string confirmationPage)
+    {
+        var confirmationId = Regex.Match(confirmationPage, "name=\"confirmationId\" value=\"([^\"]+)\"");
+        Assert.True(confirmationId.Success);
+        var token = await ReadFormTokenAsync(client, LinkPage);
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token,
+            ["confirmationId"] = confirmationId.Groups[1].Value
+        });
+        return await client.PostAsync(LinkPage + "?handler=Confirm", form);
+    }
+
+    private static async Task<string> StartLinkAsync(HttpClient client, TestOidcProvider provider)
+    {
+        var token = await ReadFormTokenAsync(client, LinkPage);
+        using var fields = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token,
+            ["password"] = Password
+        });
+        using var challenge = await client.PostAsync(LinkPage + "?handler=Start", fields);
+        var callback = PrepareOidcCallback(challenge, provider);
+        Assert.Equal("query", QueryHelpers.ParseQuery(challenge.Headers.Location!.Query)["response_mode"].ToString());
+        return callback;
+    }
+
+    private AccountApp CreateOidcApp(
+        TestOidcProvider provider, string? configuredBaseUrl = null, bool allowPasswordRecovery = false) =>
         new(_storage.FullName, configure: builder =>
     {
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
-            new Dictionary<string, string?> { ["Oidc:PublicBaseUrl"] = configuredBaseUrl }));
+            new Dictionary<string, string?>
+            {
+                ["Oidc:PublicBaseUrl"] = configuredBaseUrl,
+                ["Oidc:AllowPasswordRecovery"] = allowPasswordRecovery.ToString()
+            }));
         builder.ConfigureServices(services => services.AddSingleton<IHttpMessageHandlerBuilderFilter>(new OidcTestFilter(provider)));
     });
 
     private static async Task<HttpResponseMessage> SaveOidcAsync(
-        HttpClient client, bool enabled, string? secret = null, string publicBaseUrl = PublicBaseUrl)
+        HttpClient client, bool enabled, string? secret = null, string publicBaseUrl = PublicBaseUrl,
+        bool disablePasswordLogin = false)
     {
         var token = await ReadFormTokenAsync(client, ProviderPage);
         using var fields = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = token,
             ["Input.Enabled"] = enabled ? "true" : "false",
+            ["Input.DisablePasswordLogin"] = disablePasswordLogin ? "true" : "false",
             ["Input.ProviderName"] = TestProviderName,
             ["Input.Issuer"] = TestIssuer,
             ["Input.ClientId"] = TestClientId,
@@ -171,6 +295,12 @@ public sealed partial class LocalAccountTests
     private static async Task CompleteOidcAsync(HttpClient client, TestOidcProvider provider)
     {
         using var challenge = await StartOidcAsync(client);
+        using var signedIn = await client.GetAsync(PrepareOidcCallback(challenge, provider));
+        Assert.Equal("/", GetLocalRedirect(signedIn));
+    }
+
+    private static string PrepareOidcCallback(HttpResponseMessage challenge, TestOidcProvider provider)
+    {
         Assert.Equal(HttpStatusCode.Redirect, challenge.StatusCode);
         var authorizationUrl = Assert.IsType<Uri>(challenge.Headers.Location);
         Assert.Equal(TestIssuer + "/authorize", authorizationUrl.GetLeftPart(UriPartial.Path));
@@ -180,13 +310,11 @@ public sealed partial class LocalAccountTests
         Assert.Equal("S256", query["code_challenge_method"].ToString());
         var code = provider.Authorize(query["nonce"].ToString(), query["code_challenge"].ToString());
 
-        var callback = QueryHelpers.AddQueryString("/signin-oidc", new Dictionary<string, string?>
+        return QueryHelpers.AddQueryString("/signin-oidc", new Dictionary<string, string?>
         {
             ["code"] = code,
             ["state"] = query["state"].ToString()
         });
-        using var signedIn = await client.GetAsync(callback);
-        Assert.Equal("/", GetLocalRedirect(signedIn));
     }
 
     private sealed class OidcTestFilter(TestOidcProvider provider) : IHttpMessageHandlerBuilderFilter

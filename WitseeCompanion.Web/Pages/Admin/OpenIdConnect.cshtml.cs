@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -21,14 +23,17 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
     public OidcSettingsView Saved { get; private set; } = OidcSettingsView.Empty;
     public string? CallbackUrl => GetCallbackUrl(Input.PublicBaseUrl);
     public bool IsActive => Saved.Enabled && Saved.Revision is not null && Saved.Revision == runtime.ActiveRevision;
+    public bool CanDisablePasswordLogin { get; private set; }
+    public bool PasswordRecoveryEnabled => host.AllowPasswordRecovery;
     public bool RestartPending => Saved.Revision != runtime.ActiveRevision && (Saved.Enabled || runtime.ActiveRevision is not null);
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        Saved = await settings.ReadAsync(cancellationToken);
+        await LoadStatusAsync(cancellationToken);
         Input = new ProviderInput
         {
             Enabled = Saved.Enabled,
+            DisablePasswordLogin = Saved.DisablePasswordLogin,
             ProviderName = Saved.ProviderName,
             Issuer = Saved.Issuer,
             ClientId = Saved.ClientId,
@@ -47,8 +52,8 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
             try
             {
                 var error = await settings.SaveAsync(
-                    Input.Enabled, Input.ProviderName, Input.Issuer, Input.ClientId, Input.PublicBaseUrl, Input.ClientSecret,
-                    cancellationToken);
+                    Input.Enabled, Input.DisablePasswordLogin, Input.ProviderName, Input.Issuer, Input.ClientId,
+                    Input.PublicBaseUrl, Input.ClientSecret, await GetSignedInProviderRevisionAsync(), cancellationToken);
                 if (error is null)
                 {
                     StatusMessage = "OpenID Connect settings saved.";
@@ -63,8 +68,20 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
             }
         }
 
-        Saved = await settings.ReadAsync(cancellationToken);
+        await LoadStatusAsync(cancellationToken);
         return Page();
+    }
+
+    private async Task LoadStatusAsync(CancellationToken cancellationToken)
+    {
+        Saved = await settings.ReadAsync(cancellationToken);
+        CanDisablePasswordLogin = IsActive && Saved.Revision == await GetSignedInProviderRevisionAsync();
+    }
+
+    private async Task<string?> GetSignedInProviderRevisionAsync()
+    {
+        var authentication = await HttpContext.AuthenticateAsync(IdentityConstants.ApplicationScheme);
+        return authentication.Succeeded ? authentication.Properties?.GetString(OidcHost.SessionRevision) : null;
     }
 
     private string? GetCallbackUrl(string? publicBaseUrl)
@@ -81,6 +98,7 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
     public sealed class ProviderInput
     {
         public bool Enabled { get; set; }
+        public bool DisablePasswordLogin { get; set; }
 
         [StringLength(80)]
         [Display(Name = "Provider name")]

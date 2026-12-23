@@ -1,12 +1,14 @@
 using System.Globalization;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace WitseeCompanion.Web.Accounts.Oidc;
 
 internal sealed class CompanionOidcEvents(
-    OidcHost host, OidcRuntime runtime, OidcSettingsStore settings, OidcAccounts accounts,
+    OidcHost host, OidcRuntime runtime, OidcSettingsStore settings, OidcAccounts accounts, OidcLinkSession link,
     InitialSetup setup, SignInManager<IdentityUser> signIn, UserManager<IdentityUser> users) : OpenIdConnectEvents
 {
     private const string FailedLogin = "/Account/Login?oidcError=true";
@@ -18,15 +20,22 @@ internal sealed class CompanionOidcEvents(
             !await settings.IsCurrentAsync(provider.Revision, context.HttpContext.RequestAborted))
         {
             context.HandleResponse();
-            context.Response.Redirect(FailedLogin);
+            context.Response.Redirect(FailurePage(context.Properties));
             return;
         }
 
         context.ProtocolMessage.RedirectUri = provider.CallbackUrl;
+        if (OidcLinkSession.IsLink(context.Properties))
+        {
+            // A top-level GET includes the existing SameSite=Lax application cookie.
+            context.ProtocolMessage.ResponseMode = OpenIdConnectResponseMode.Query;
+        }
     }
 
     public override Task MessageReceived(MessageReceivedContext context)
     {
+        context.Response.Headers.CacheControl = "no-store";
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
         if (runtime.Active is null)
         {
             context.HandleResponse();
@@ -41,10 +50,12 @@ internal sealed class CompanionOidcEvents(
         // The middleware has verified state and correlation before reaching the code exchange.
         if (context.Properties is null || !context.Properties.Items.TryGetValue(OidcHost.ChallengeRevision, out var revision) ||
             revision is null || revision != runtime.ActiveRevision ||
-            !await settings.IsCurrentAsync(revision, context.HttpContext.RequestAborted))
+            !await settings.IsCurrentAsync(revision, context.HttpContext.RequestAborted) ||
+            (OidcLinkSession.IsLink(context.Properties) &&
+                await link.ValidateAsync(context.HttpContext, context.Properties, context.HttpContext.RequestAborted) is null))
         {
             context.HandleResponse();
-            context.Response.Redirect(FailedLogin);
+            context.Response.Redirect(FailurePage(context.Properties));
         }
     }
 
@@ -62,7 +73,38 @@ internal sealed class CompanionOidcEvents(
             !properties.Items.TryGetValue(OidcHost.ChallengeRevision, out var revision) || revision != provider.Revision ||
             !await setup.IsCompleteAsync(cancellationToken))
         {
-            context.Response.Redirect(FailedLogin);
+            context.Response.Redirect(FailurePage(context.Properties));
+            return;
+        }
+
+        if (OidcLinkSession.IsLink(properties))
+        {
+            if (await link.ValidateAsync(context.HttpContext, properties, cancellationToken) is null)
+            {
+                context.Response.Redirect(FailurePage(properties));
+                return;
+            }
+
+            var pending = new AuthenticationProperties
+            {
+                ExpiresUtc = properties.ExpiresUtc,
+                AllowRefresh = false
+            };
+            pending.Items[OidcLinkSession.UserId] = properties.Items[OidcLinkSession.UserId];
+            pending.Items[OidcLinkSession.SessionId] = properties.Items[OidcLinkSession.SessionId];
+            pending.Items[OidcHost.ChallengeRevision] = revision;
+            pending.Items[OidcLinkSession.Confirmation] = Guid.NewGuid().ToString("N");
+
+            var name = claims.FindFirst("preferred_username")?.Value;
+            var identity = new ClaimsIdentity(OidcHost.Scheme);
+            identity.AddClaim(new Claim("sub", subject));
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                identity.AddClaim(new Claim("preferred_username", name[..Math.Min(name.Length, 200)]));
+            }
+
+            await context.HttpContext.SignInAsync(IdentityConstants.ExternalScheme, new ClaimsPrincipal(identity), pending);
+            context.Response.Redirect(OidcHost.LinkPage);
             return;
         }
 
@@ -90,7 +132,10 @@ internal sealed class CompanionOidcEvents(
     public override Task RemoteFailure(RemoteFailureContext context)
     {
         context.HandleResponse();
-        context.Response.Redirect(FailedLogin);
+        context.Response.Redirect(FailurePage(context.Properties));
         return Task.CompletedTask;
     }
+
+    private static string FailurePage(AuthenticationProperties? properties) =>
+        OidcLinkSession.IsLink(properties) ? OidcHost.LinkPage + "?failed=true" : FailedLogin;
 }
