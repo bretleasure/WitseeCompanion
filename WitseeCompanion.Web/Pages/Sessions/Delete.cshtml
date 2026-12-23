@@ -5,7 +5,7 @@
     var session = Model.Session!;
 }
 
-<section class="account-card" aria-labelledby="delete-heading">
+<section class="workflow-page" aria-labelledby="delete-heading">
     <h1 id="delete-heading">@ViewData["Title"]</h1>
     @if (Model.ThrowId.HasValue)
     {
@@ -18,7 +18,7 @@
     <p>The original in Witsee is unaffected.</p>
     <form method="post" asp-route-id="@session.Id" asp-route-sourceId="@session.SourceId"
           asp-route-throwId="@Model.ThrowId" class="archive-delete-actions">
-        <button type="submit" class="archive-delete-button">Delete from Companion</button>
+        <button type="submit" class="danger-action"><partial name="_TrashIcon" /> Delete from Companion</button>
         @if (Model.ThrowId is { } throwId)
         {
             <a asp-page="/Sessions/ThrowDetails" asp-route-id="@session.Id" asp-route-sourceId="@session.SourceId"

@@ -7,7 +7,7 @@
 }
 
 <a class="back-link" asp-page="/Admin/Users">Users</a>
-<section class="account-card" aria-labelledby="remove-user-heading">
+<section class="workflow-page" aria-labelledby="remove-user-heading">
     <h1 id="remove-user-heading">@title</h1>
     <div asp-validation-summary="All" class="form-errors" role="alert"></div>
     @if (Model.DeleteAccount)
@@ -21,7 +21,9 @@
     <p>Sessions and throws in Witsee stay available.</p>
     <form method="post" class="archive-delete-actions" asp-route-userId="@account.Id"
           asp-route-operation="@(Model.DeleteAccount ? "delete" : "clear-data")">
-        <button type="submit" class="archive-delete-button">@(Model.DeleteAccount ? "Delete user" : "Clear data")</button>
+        <button type="submit" class="danger-action">
+            <partial name="_TrashIcon" /> @(Model.DeleteAccount ? "Delete user" : "Clear data")
+        </button>
         <a asp-page="/Admin/Users">Cancel</a>
     </form>
 </section>

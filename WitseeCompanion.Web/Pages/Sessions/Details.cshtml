@@ -21,14 +21,19 @@
             }
             <span>@overview.Summary.ThrowCountLabel</span>
         </div>
-        <form method="post" asp-page-handler="Baseline" asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId" class="baseline-toggle">
-            <button type="submit" role="switch" aria-checked="@(Model.IncludeInBaseline ? "true" : "false")"
-                    name="included" value="@(Model.IncludeInBaseline ? "false" : "true")">
-                Include in baseline <span aria-hidden="true">@(Model.IncludeInBaseline ? "On" : "Off")</span>
-            </button>
-        </form>
-        <a class="archive-delete-link" asp-page="/Sessions/Delete" asp-route-id="@overview.Summary.Id"
-           asp-route-sourceId="@overview.Summary.SourceId">Delete session from Companion</a>
+        <div class="detail-actions">
+            <form method="post" asp-page-handler="Baseline" asp-route-id="@overview.Summary.Id"
+                  asp-route-sourceId="@overview.Summary.SourceId" class="baseline-toggle">
+                <button type="submit" role="switch" aria-checked="@(Model.IncludeInBaseline ? "true" : "false")"
+                        name="included" value="@(Model.IncludeInBaseline ? "false" : "true")">
+                    Include in baseline <span aria-hidden="true">@(Model.IncludeInBaseline ? "On" : "Off")</span>
+                </button>
+            </form>
+            <a class="action-button danger-action" asp-page="/Sessions/Delete" asp-route-id="@overview.Summary.Id"
+               asp-route-sourceId="@overview.Summary.SourceId" aria-label="Delete session from Companion">
+                <partial name="_TrashIcon" /> Delete session
+            </a>
+        </div>
     </header>
 
     @if (Model.StatusMessage is { } status)

@@ -3,10 +3,38 @@
     ViewData["Title"] = "Administration";
 }
 
-<section class="account-card">
-    <h1>Administration</h1>
-    <ul>
-        <li><a asp-page="/Admin/Users">Users</a></li>
-        <li><a asp-page="/Admin/OpenIdConnect">OpenID Connect settings</a></li>
+<section class="workspace" aria-labelledby="administration-heading">
+    <header class="workspace-heading">
+        <h1 id="administration-heading">Administration</h1>
+    </header>
+    <ul class="management-links">
+        <li>
+            <a asp-page="/Admin/Users">
+                <svg class="management-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <circle cx="9" cy="8" r="3" />
+                    <path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m2-15a3 3 0 0 1 0 6m1 3a4 4 0 0 1 3 4v2" />
+                </svg>
+                <div>
+                    <h2>Users</h2>
+                    <p>Assign roles, clear saved data, or remove accounts.</p>
+                </div>
+                <span class="management-chevron" aria-hidden="true"></span>
+            </a>
+        </li>
+        <li>
+            <a asp-page="/Admin/OpenIdConnect">
+                <svg class="management-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6l-7-3Z" />
+                    <path d="m9 12 2 2 4-4" />
+                </svg>
+                <div>
+                    <h2>OpenID Connect settings</h2>
+                    <p>Configure your identity provider and sign-in options.</p>
+                </div>
+                <span class="management-chevron" aria-hidden="true"></span>
+            </a>
+        </li>
     </ul>
 </section>

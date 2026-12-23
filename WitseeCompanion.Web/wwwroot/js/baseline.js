@@ -116,7 +116,6 @@ function initializeDashboard(dashboard) {
         window.addEventListener("resize", () => drawChart(active));
     }
 
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => drawChart(active));
     update();
 }
 

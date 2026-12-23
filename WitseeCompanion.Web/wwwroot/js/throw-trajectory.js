@@ -208,6 +208,5 @@ for (const section of document.querySelectorAll("[data-trajectory]")) {
         window.addEventListener("resize", redraw);
     }
 
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
     redraw();
 }

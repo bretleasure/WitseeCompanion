@@ -5,93 +5,119 @@
 }
 
 <a class="back-link" asp-page="/Admin/Index">Administration</a>
-<section class="account-card" aria-labelledby="oidc-heading">
-    <h1 id="oidc-heading">OpenID Connect</h1>
+<section class="workspace" aria-labelledby="oidc-heading">
+    <header class="workspace-heading">
+        <h1 id="oidc-heading">OpenID Connect</h1>
+        @if (Model.IsActive)
+        {
+            <div class="preference-actions oidc-status">
+                <p>OpenID Connect sign-in is active.</p>
+                <a class="action-button secondary-action" asp-page="/Admin/LinkOpenIdConnect">Link your administrator account</a>
+            </div>
+        }
+        else if (Model.RestartPending)
+        {
+            <p>Provider sign-in is inactive. Restart Companion to apply the saved settings.</p>
+        }
+        else
+        {
+            <p>OpenID Connect sign-in is disabled.</p>
+        }
+    </header>
+
     @if (Model.StatusMessage is { } status)
     {
-        <p role="status">@status</p>
+        <p class="workspace-status" role="status">@status</p>
     }
-    @if (Model.IsActive)
-    {
-        <p>OpenID Connect sign-in is active.</p>
-        <p><a asp-page="/Admin/LinkOpenIdConnect">Link your administrator account</a></p>
-    }
-    else if (Model.RestartPending)
-    {
-        <p>Provider sign-in is inactive. Restart Companion to apply the saved settings.</p>
-    }
-    else
-    {
-        <p>OpenID Connect sign-in is disabled.</p>
-    }
-    <form method="post" class="account-form">
+    <form method="post">
         <div asp-validation-summary="ModelOnly" class="form-errors" role="alert"></div>
-        <label><input asp-for="Input.Enabled" /> Enable OpenID Connect sign-in</label>
-        <div class="form-field">
-            <label asp-for="Input.ProviderName"></label>
-            <input asp-for="Input.ProviderName" placeholder="OpenID Connect" autocomplete="off"
-                   aria-describedby="oidc-provider-name-help oidc-provider-name-error" />
-            <span asp-validation-for="Input.ProviderName" id="oidc-provider-name-error"></span>
-            <small id="oidc-provider-name-help">Shown on the sign-in button. Leave blank to use OpenID Connect.</small>
-        </div>
-        <div class="form-field">
-            <label asp-for="Input.PublicBaseUrl"></label>
-            <input asp-for="Input.PublicBaseUrl" type="url" autocomplete="off"
-                   aria-describedby="oidc-public-url-error oidc-public-url-help" />
-            <span asp-validation-for="Input.PublicBaseUrl" id="oidc-public-url-error"></span>
-            <small id="oidc-public-url-help">Use the public HTTPS address without a path.</small>
-        </div>
-        <div class="form-field">
-            <label for="oidc-callback">Callback URL for your provider</label>
-            <input id="oidc-callback" value="@(Model.CallbackUrl ?? "")" readonly
-                   placeholder="Enter a public HTTPS base URL"
-                   data-preview-url="@Url.Page("/Admin/OpenIdConnect", "CallbackPreview")"
-                   aria-describedby="oidc-callback-help" />
-            <small id="oidc-callback-help">Register this exact URL as the redirect URI in your OpenID Connect provider.</small>
-        </div>
-        <div class="form-field">
-            <label asp-for="Input.Issuer"></label>
-            <input asp-for="Input.Issuer" type="url" autocomplete="off" aria-describedby="oidc-issuer-error" />
-            <span asp-validation-for="Input.Issuer" id="oidc-issuer-error"></span>
-        </div>
-        <div class="form-field">
-            <label asp-for="Input.ClientId"></label>
-            <input asp-for="Input.ClientId" autocomplete="off" aria-describedby="oidc-client-id-error" />
-            <span asp-validation-for="Input.ClientId" id="oidc-client-id-error"></span>
-        </div>
-        <div class="form-field">
-            <label for="oidc-client-secret">Client secret</label>
-            <input id="oidc-client-secret" name="Input.ClientSecret" type="password" autocomplete="off"
-                   maxlength="4096" aria-describedby="oidc-client-secret-error oidc-client-secret-status" />
-            <span asp-validation-for="Input.ClientSecret" id="oidc-client-secret-error"></span>
-            <small id="oidc-client-secret-status">@(Model.Saved.HasSecret
-                    ? "A secret is saved. Leave this blank to keep it for the current issuer and client ID."
-                    : "Use the secret from your provider’s confidential client.")</small>
-        </div>
-        <div>
-            <label>
-                <input asp-for="Input.DisablePasswordLogin"
-                       disabled="@(!Model.CanDisablePasswordLogin && !Model.Saved.DisablePasswordLogin)"
-                       aria-describedby="oidc-password-login-error oidc-password-login-help" />
-                Disable username and password sign-in
-            </label>
-            <span asp-validation-for="Input.DisablePasswordLogin" id="oidc-password-login-error"></span>
-            <small id="oidc-password-login-help">
-                @if (Model.PasswordRecoveryEnabled)
-                {
-                    <text>Password sign-in is enabled by the server’s recovery setting.</text>
-                }
-                else if (!Model.CanDisablePasswordLogin && !Model.Saved.DisablePasswordLogin)
-                {
-                    <text>Link your administrator account and sign in with your provider to enable this option.</text>
-                }
-                else
-                {
-                    <text>Applies to new sign-ins immediately after saving.</text>
-                }
-            </small>
-        </div>
-        <button type="submit">Save OpenID Connect settings</button>
+        <section class="preference-section" aria-labelledby="oidc-provider-heading">
+            <div class="preference-description">
+                <h2 id="oidc-provider-heading">Identity provider</h2>
+            </div>
+            <div class="preference-controls">
+                <div class="form-field">
+                    <label asp-for="Input.ProviderName"></label>
+                    <input asp-for="Input.ProviderName" placeholder="OpenID Connect" autocomplete="off"
+                           aria-describedby="oidc-provider-name-help oidc-provider-name-error" />
+                    <span asp-validation-for="Input.ProviderName" id="oidc-provider-name-error"></span>
+                    <small id="oidc-provider-name-help">Shown on the sign-in button. Leave blank to use OpenID Connect.</small>
+                </div>
+                <div class="form-field">
+                    <label asp-for="Input.Issuer"></label>
+                    <input asp-for="Input.Issuer" type="url" autocomplete="off" aria-describedby="oidc-issuer-error" />
+                    <span asp-validation-for="Input.Issuer" id="oidc-issuer-error"></span>
+                </div>
+            </div>
+        </section>
+        <section class="preference-section" aria-labelledby="oidc-registration-heading">
+            <div class="preference-description">
+                <h2 id="oidc-registration-heading">Client registration</h2>
+            </div>
+            <div class="preference-controls">
+                <div class="form-field">
+                    <label asp-for="Input.PublicBaseUrl"></label>
+                    <input asp-for="Input.PublicBaseUrl" type="url" autocomplete="off"
+                           aria-describedby="oidc-public-url-error oidc-public-url-help" />
+                    <span asp-validation-for="Input.PublicBaseUrl" id="oidc-public-url-error"></span>
+                    <small id="oidc-public-url-help">Use the public HTTPS address without a path.</small>
+                </div>
+                <div class="form-field">
+                    <label for="oidc-callback">Callback URL for your provider</label>
+                    <input id="oidc-callback" value="@(Model.CallbackUrl ?? "")" readonly
+                           placeholder="Enter a public HTTPS base URL"
+                           data-preview-url="@Url.Page("/Admin/OpenIdConnect", "CallbackPreview")"
+                           aria-describedby="oidc-callback-help" />
+                    <small id="oidc-callback-help">Register this exact URL as the redirect URI in your OpenID Connect provider.</small>
+                </div>
+                <div class="form-field">
+                    <label asp-for="Input.ClientId"></label>
+                    <input asp-for="Input.ClientId" autocomplete="off" aria-describedby="oidc-client-id-error" />
+                    <span asp-validation-for="Input.ClientId" id="oidc-client-id-error"></span>
+                </div>
+                <div class="form-field">
+                    <label for="oidc-client-secret">Client secret</label>
+                    <input id="oidc-client-secret" name="Input.ClientSecret" type="password" autocomplete="off"
+                           maxlength="4096" aria-describedby="oidc-client-secret-error oidc-client-secret-status" />
+                    <span asp-validation-for="Input.ClientSecret" id="oidc-client-secret-error"></span>
+                    <small id="oidc-client-secret-status">@(Model.Saved.HasSecret
+                            ? "A secret is saved. Leave this blank to keep it for the current issuer and client ID."
+                            : "Use the secret from your provider’s confidential client.")</small>
+                </div>
+            </div>
+        </section>
+        <section class="preference-section" aria-labelledby="oidc-sign-in-heading">
+            <div class="preference-description">
+                <h2 id="oidc-sign-in-heading">Sign-in policy</h2>
+            </div>
+            <div class="preference-form">
+                <label class="check-option"><input asp-for="Input.Enabled" /> Enable OpenID Connect sign-in</label>
+                <div>
+                    <label class="check-option">
+                        <input asp-for="Input.DisablePasswordLogin"
+                               disabled="@(!Model.CanDisablePasswordLogin && !Model.Saved.DisablePasswordLogin)"
+                               aria-describedby="oidc-password-login-error oidc-password-login-help" />
+                        Disable username and password sign-in
+                    </label>
+                    <span asp-validation-for="Input.DisablePasswordLogin" id="oidc-password-login-error"></span>
+                    <p id="oidc-password-login-help" class="field-help">
+                        @if (Model.PasswordRecoveryEnabled)
+                        {
+                            <text>Password sign-in is enabled by the server’s recovery setting.</text>
+                        }
+                        else if (!Model.CanDisablePasswordLogin && !Model.Saved.DisablePasswordLogin)
+                        {
+                            <text>Link your administrator account and sign in with your provider to enable this option.</text>
+                        }
+                        else
+                        {
+                            <text>Applies to new sign-ins immediately after saving.</text>
+                        }
+                    </p>
+                </div>
+                <button type="submit">Save OpenID Connect settings</button>
+            </div>
+        </section>
     </form>
 </section>
 <script src="~/js/oidc-callback.js" asp-append-version="true" defer></script>

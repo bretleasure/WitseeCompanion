@@ -6,94 +6,109 @@
     ViewData["Title"] = "Settings";
 }
 
-<section class="account-card" aria-labelledby="settings-heading">
-    <h1 id="settings-heading">Settings</h1>
+<div class="workspace">
+    <header class="workspace-heading">
+        <h1>Settings</h1>
+    </header>
     @if (Model.StatusMessage is { } status)
     {
-        <p role="status">@status</p>
+        <p class="workspace-status" role="status">@status</p>
     }
 
     @if (Model.ErrorMessage is { } error)
     {
-        <p class="form-errors" role="alert">@error</p>
+        <p class="form-errors workspace-status" role="alert">@error</p>
     }
 
-    <h2>Witsee API token</h2>
-    <p>@(Model.HasSavedToken ? "A token is saved for your account." : "Add a token to connect your account to Witsee.")</p>
-    <form method="post" asp-page-handler="Save" class="account-form">
-        <div class="form-field">
-            <label for="witsee-token">@(Model.HasSavedToken ? "New API token" : "API token")</label>
-            <input id="witsee-token" name="token" type="password" autocomplete="off" spellcheck="false" required />
+    <section class="preference-section" aria-labelledby="connection-heading">
+        <div class="preference-description">
+            <h2 id="connection-heading">Witsee connection</h2>
+            <p>@(Model.HasSavedToken ? "A token is saved for your account." : "Add a token to connect your account to Witsee.")</p>
         </div>
-        <button type="submit">@(Model.HasSavedToken ? "Replace token" : "Save token")</button>
-    </form>
-
-    @if (Model.HasSavedToken)
-    {
-        <div class="credential-actions">
-            <form method="post" asp-page-handler="Verify">
-                <button type="submit">Verify saved token</button>
+        <div class="preference-controls">
+            <form method="post" asp-page-handler="Save" class="preference-form">
+                <div class="form-field">
+                    <label for="witsee-token">@(Model.HasSavedToken ? "New API token" : "API token")</label>
+                    <input id="witsee-token" name="token" type="password" autocomplete="off" spellcheck="false" required />
+                </div>
+                <button type="submit">@(Model.HasSavedToken ? "Replace token" : "Save token")</button>
             </form>
-            <form method="post" asp-page-handler="Remove">
-                <button type="submit">Remove token</button>
-            </form>
-        </div>
-    }
-</section>
-<section class="account-card settings-section" aria-labelledby="archive-heading">
-    <h2 id="archive-heading">Witsee archive</h2>
-    <p>@Model.Archive.Sessions @(Model.Archive.Sessions == 1 ? "session" : "sessions") and
-       @Model.Archive.Throws @(Model.Archive.Throws == 1 ? "throw" : "throws") saved in Companion.</p>
-    @if (Model.Archive.LastSuccessfulImportAtUtc is { } success)
-    {
-        <p>Last successful import <time datetime="@success.ToString("s", System.Globalization.CultureInfo.InvariantCulture)Z">@success.ToString("yyyy-MM-dd HH:mm") UTC</time></p>
-    }
-    @if (Model.Sync is { } sync)
-    {
-        if (sync.Running)
-        {
-            <p role="status">Sync in progress.</p>
-        }
-        else if (sync.Queued)
-        {
-            <p role="status">Sync queued.</p>
-        }
-        else if (sync.LastResult is { } result)
-        {
-            <p role="status">@(result switch
+            @if (Model.HasSavedToken)
             {
-                ArchiveImportResult.Complete => "Sync complete.",
-                ArchiveImportResult.Partial => "Sync saved the available history. Companion will retry missing data on the next sync.",
-                ArchiveImportResult.UnreadableToken or ArchiveImportResult.RejectedToken => "Check your Witsee token before syncing again.",
-                ArchiveImportResult.ConnectionChanged => "The Witsee connection changed during sync.",
-                ArchiveImportResult.StorageUnavailable => "Companion could not save the sync. Check the server storage.",
-                ArchiveImportResult.MissingToken => "Connect Witsee to continue syncing.",
-                _ => "Witsee is unavailable. Your saved history is still available."
-            })</p>
-        }
-    }
-    @if (Model.HasSavedToken)
-    {
-        <form method="post" asp-page-handler="Import" class="account-form">
-            <label><input type="checkbox" name="recheck" value="true" /> Recheck previously imported sessions</label>
-            <button type="submit">Sync now</button>
-        </form>
-    }
-    else
-    {
-        <p>Connect Witsee to import more history.</p>
-    }
-</section>
-<section class="account-card settings-section" aria-labelledby="units-heading">
-    <h2 id="units-heading">Measurements</h2>
-    <form method="post" asp-page-handler="SaveUnits" class="account-form">
-        <div class="form-field">
-            <label for="unit-system">Display units</label>
-            <select id="unit-system" name="unitSystem">
-                <option value="@UnitSystem.Imperial" selected="@(Model.Units == UnitSystem.Imperial)">Imperial (ft/in, mph)</option>
-                <option value="@UnitSystem.Metric" selected="@(Model.Units == UnitSystem.Metric)">Metric (m/mm, km/h)</option>
-            </select>
+                <div class="preference-actions">
+                    <form method="post" asp-page-handler="Verify">
+                        <button type="submit" class="secondary-action">Verify saved token</button>
+                    </form>
+                    <form method="post" asp-page-handler="Remove">
+                        <button type="submit" class="danger-action">Remove token</button>
+                    </form>
+                </div>
+            }
         </div>
-        <button type="submit">Save display units</button>
-    </form>
-</section>
+    </section>
+
+    <section class="preference-section" aria-labelledby="archive-heading">
+        <div class="preference-description">
+            <h2 id="archive-heading">Witsee archive</h2>
+            <p>@Model.Archive.Sessions @(Model.Archive.Sessions == 1 ? "session" : "sessions") and
+               @Model.Archive.Throws @(Model.Archive.Throws == 1 ? "throw" : "throws") saved in Companion.</p>
+        </div>
+        <div class="preference-controls">
+            @if (Model.Sync is { } sync)
+            {
+                if (sync.Running)
+                {
+                    <p class="sync-status" role="status">Sync in progress.</p>
+                }
+                else if (sync.Queued)
+                {
+                    <p class="sync-status" role="status">Sync queued.</p>
+                }
+                else if (sync.LastResult is { } result)
+                {
+                    <p class="sync-status" role="status">@(result switch
+                    {
+                        ArchiveImportResult.Complete => "Sync complete.",
+                        ArchiveImportResult.Partial => "Sync saved the available history. Companion will retry missing data on the next sync.",
+                        ArchiveImportResult.UnreadableToken or ArchiveImportResult.RejectedToken => "Check your Witsee token before syncing again.",
+                        ArchiveImportResult.ConnectionChanged => "The Witsee connection changed during sync.",
+                        ArchiveImportResult.StorageUnavailable => "Companion could not save the sync. Check the server storage.",
+                        ArchiveImportResult.MissingToken => "Connect Witsee to continue syncing.",
+                        _ => "Witsee is unavailable. Your saved history is still available."
+                    })</p>
+                }
+            }
+            @if (Model.Archive.LastSuccessfulImportAtUtc is { } success)
+            {
+                <p class="sync-timestamp">Last successful import <time datetime="@success.ToString("s", System.Globalization.CultureInfo.InvariantCulture)Z">@success.ToString("yyyy-MM-dd HH:mm") UTC</time></p>
+            }
+            @if (Model.HasSavedToken)
+            {
+                <form method="post" asp-page-handler="Import" class="preference-form">
+                    <label class="check-option"><input type="checkbox" name="recheck" value="true" /> Recheck previously imported sessions</label>
+                    <button type="submit">Sync now</button>
+                </form>
+            }
+            else
+            {
+                <p>Connect Witsee to import more history.</p>
+            }
+        </div>
+    </section>
+
+    <section class="preference-section" aria-labelledby="units-heading">
+        <div class="preference-description">
+            <h2 id="units-heading">Measurements</h2>
+        </div>
+        <form method="post" asp-page-handler="SaveUnits" class="preference-form">
+            <div class="form-field">
+                <label for="unit-system">Display units</label>
+                <select id="unit-system" name="unitSystem">
+                    <option value="@UnitSystem.Imperial" selected="@(Model.Units == UnitSystem.Imperial)">Imperial (ft/in, mph)</option>
+                    <option value="@UnitSystem.Metric" selected="@(Model.Units == UnitSystem.Metric)">Metric (m/mm, km/h)</option>
+                </select>
+            </div>
+            <button type="submit">Save display units</button>
+        </form>
+    </section>
+</div>

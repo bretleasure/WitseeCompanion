@@ -1,6 +1,12 @@
-<a asp-page="/Index">Sessions</a>
-<a asp-page="/Settings/Index">Settings</a>
+@{
+    var currentPage = ViewContext.RouteData.Values["page"] as string ?? "";
+    var inSessions = currentPage == "/Index" || currentPage.StartsWith("/Sessions/", StringComparison.Ordinal);
+    var inSettings = currentPage.StartsWith("/Settings/", StringComparison.Ordinal);
+    var inAdmin = currentPage.StartsWith("/Admin/", StringComparison.Ordinal);
+}
+<a asp-page="/Index" aria-current="@(inSessions ? "page" : null)">Sessions</a>
+<a asp-page="/Settings/Index" aria-current="@(inSettings ? "page" : null)">Settings</a>
 @if (User.IsInRole(AccountAccess.Administrator))
 {
-    <a asp-page="/Admin/Index">Administration</a>
+    <a asp-page="/Admin/Index" aria-current="@(inAdmin ? "page" : null)">Administration</a>
 }
