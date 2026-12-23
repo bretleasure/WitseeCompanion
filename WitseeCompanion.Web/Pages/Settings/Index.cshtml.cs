@@ -2,15 +2,18 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using WitseeCompanion.Web.Accounts;
+using WitseeCompanion.Web.Archive;
 using WitseeCompanion.Web.Measurements;
 
 namespace WitseeCompanion.Web.Pages.Settings;
 
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class IndexModel(
-    WitseeCredentialService credentials, MeasurementPreferences measurements, UserManager<IdentityUser> users) : PageModel
+    WitseeCredentialService credentials, MeasurementPreferences measurements, ArchiveImporter archiveImporter,
+    ArchiveStore archiveStore, UserManager<IdentityUser> users) : PageModel
 {
     public UnitSystem Units { get; private set; }
+    public ArchiveSummary Archive { get; private set; } = new(0, 0, null, null, false);
     public bool HasSavedToken { get; private set; }
     public string? ErrorMessage { get; private set; }
 
@@ -73,6 +76,36 @@ public sealed class IndexModel(
         return await ShowResultAsync(userId, result, "The saved token connected to Witsee.", cancellationToken);
     }
 
+    public async Task<IActionResult> OnPostImportAsync([FromForm] bool recheck, CancellationToken cancellationToken)
+    {
+        if (users.GetUserId(User) is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        var result = await archiveImporter.ImportAsync(userId, recheck, cancellationToken);
+        if (result is ArchiveImportResult.Complete or ArchiveImportResult.Partial)
+        {
+            StatusMessage = result == ArchiveImportResult.Complete
+                ? "Import complete."
+                : "Import saved the available history. Run it again to retry missing data.";
+            return RedirectToPage("/Settings/Index");
+        }
+
+        var error = result switch
+        {
+            ArchiveImportResult.Busy => "An import is already running. Try again when it finishes.",
+            ArchiveImportResult.MissingToken => "Save a Witsee API token before importing.",
+            ArchiveImportResult.UnreadableToken => "Replace your saved Witsee API token before importing.",
+            ArchiveImportResult.RejectedToken => "Witsee rejected the token. Verify or replace it before importing.",
+            ArchiveImportResult.ConnectionChanged => "The Witsee connection changed during import. Run the import again.",
+            ArchiveImportResult.StorageUnavailable => "Companion could not save the import. Check the server storage and try again.",
+            _ => "Witsee could not be reached. Try again when the connection is available."
+        };
+
+        return await ShowErrorAsync(userId, error, cancellationToken);
+    }
+
     public async Task<IActionResult> OnPostRemoveAsync(CancellationToken cancellationToken)
     {
         if (users.GetUserId(User) is not { } userId)
@@ -118,5 +151,6 @@ public sealed class IndexModel(
     {
         HasSavedToken = await credentials.HasTokenAsync(userId, cancellationToken);
         Units = await measurements.ReadAsync(userId, cancellationToken);
+        Archive = await archiveStore.ReadSummaryAsync(userId, cancellationToken);
     }
 }

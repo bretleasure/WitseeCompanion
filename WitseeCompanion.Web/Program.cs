@@ -6,6 +6,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using WitseeCompanion.Api;
 using WitseeCompanion.Web.Accounts;
+using WitseeCompanion.Web.Archive;
 using WitseeCompanion.Web.Data;
 using WitseeCompanion.Web.Measurements;
 using WitseeCompanion.Web.Sessions;
@@ -47,6 +48,8 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(AccountAccess.Administrator, policy => policy.RequireRole(AccountAccess.Administrator));
 builder.Services.AddScoped<InitialSetup>();
 builder.Services.AddScoped<WitseeCredentialService>();
+builder.Services.AddScoped<ArchiveStore>();
+builder.Services.AddScoped<ArchiveImporter>();
 builder.Services.AddScoped<SessionBrowser>();
 builder.Services.AddScoped<BaselinePreferences>();
 builder.Services.AddSingleton<SessionThrowReader>();

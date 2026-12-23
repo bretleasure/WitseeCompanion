@@ -39,6 +39,30 @@
         </div>
     }
 </section>
+<section class="account-card settings-section" aria-labelledby="archive-heading">
+    <h2 id="archive-heading">Witsee archive</h2>
+    <p>@Model.Archive.Sessions @(Model.Archive.Sessions == 1 ? "session" : "sessions") and
+       @Model.Archive.Throws @(Model.Archive.Throws == 1 ? "throw" : "throws") saved in Companion.</p>
+    @if (Model.Archive.LastSuccessfulImportAtUtc is { } success)
+    {
+        <p>Last successful import <time datetime="@success.ToString("s", System.Globalization.CultureInfo.InvariantCulture)Z">@success.ToString("yyyy-MM-dd HH:mm") UTC</time></p>
+    }
+    @if (Model.Archive.LastImportIncomplete)
+    {
+        <p>The latest import was incomplete.</p>
+    }
+    @if (Model.HasSavedToken)
+    {
+        <form method="post" asp-page-handler="Import" class="account-form">
+            <label><input type="checkbox" name="recheck" value="true" /> Recheck previously imported sessions</label>
+            <button type="submit">Import history now</button>
+        </form>
+    }
+    else
+    {
+        <p>Connect Witsee to import more history.</p>
+    }
+</section>
 <section class="account-card settings-section" aria-labelledby="units-heading">
     <h2 id="units-heading">Measurements</h2>
     <form method="post" asp-page-handler="SaveUnits" class="account-form">

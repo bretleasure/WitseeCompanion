@@ -92,6 +92,11 @@ public sealed class WitseeCredentialService(
             }
             else
             {
+                if (existing.ArchiveSourceId is not null && !MatchesSavedToken(existing, token))
+                {
+                    existing.ArchiveSourceId = null;
+                }
+
                 existing.ProtectedToken = protectedToken;
                 existing.UpdatedAtUtc = updatedAtUtc;
             }
@@ -140,6 +145,18 @@ public sealed class WitseeCredentialService(
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             return WitseeCredentialResult.Unavailable;
+        }
+    }
+
+    private bool MatchesSavedToken(WitseeCredential existing, string candidate)
+    {
+        try
+        {
+            return string.Equals(GetProtector(existing.UserId).Unprotect(existing.ProtectedToken), candidate, StringComparison.Ordinal);
+        }
+        catch (CryptographicException)
+        {
+            return false;
         }
     }
 

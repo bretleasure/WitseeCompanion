@@ -209,6 +209,96 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("WitseeCompanion.Web.Data.ArchiveSource", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastImportAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("LastImportIncomplete")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastSuccessfulImportAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UserId", "Id");
+
+                    b.ToTable("ArchiveSources");
+                });
+
+            modelBuilder.Entity("WitseeCompanion.Web.Data.ArchivedSession", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("SessionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DiscoveryJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("HasDetails")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SessionJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ThrowsComplete")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("UserId", "SourceId", "SessionId");
+
+                    b.ToTable("ArchivedSessions");
+                });
+
+            modelBuilder.Entity("WitseeCompanion.Web.Data.ArchivedThrow", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("SessionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("ThrowId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("CalculationIncomplete")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CalculationJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SummaryJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("VisualizationIncomplete")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("VisualizationJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("VisualizationSampleCount")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("UserId", "SourceId", "SessionId", "ThrowId");
+
+                    b.ToTable("ArchivedThrows");
+                });
+
             modelBuilder.Entity("WitseeCompanion.Web.Data.BallPhoto", b =>
                 {
                     b.Property<string>("UserId")
@@ -284,6 +374,10 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.Property<string>("UserId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ArchiveSourceId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ProtectedToken")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -293,6 +387,8 @@ namespace WitseeCompanion.Web.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("UserId");
+
+                    b.HasIndex("UserId", "ArchiveSourceId");
 
                     b.ToTable("WitseeCredentials");
                 });
@@ -348,6 +444,33 @@ namespace WitseeCompanion.Web.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("WitseeCompanion.Web.Data.ArchiveSource", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WitseeCompanion.Web.Data.ArchivedSession", b =>
+                {
+                    b.HasOne("WitseeCompanion.Web.Data.ArchiveSource", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "SourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WitseeCompanion.Web.Data.ArchivedThrow", b =>
+                {
+                    b.HasOne("WitseeCompanion.Web.Data.ArchivedSession", null)
+                        .WithMany("Throws")
+                        .HasForeignKey("UserId", "SourceId", "SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("WitseeCompanion.Web.Data.BallPhoto", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
@@ -391,6 +514,16 @@ namespace WitseeCompanion.Web.Data.Migrations
                         .HasForeignKey("WitseeCompanion.Web.Data.WitseeCredential", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("WitseeCompanion.Web.Data.ArchiveSource", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "ArchiveSourceId")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("WitseeCompanion.Web.Data.ArchivedSession", b =>
+                {
+                    b.Navigation("Throws");
                 });
 #pragma warning restore 612, 618
         }

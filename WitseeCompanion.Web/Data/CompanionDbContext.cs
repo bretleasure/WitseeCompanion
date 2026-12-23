@@ -6,6 +6,9 @@ namespace WitseeCompanion.Web.Data;
 
 public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> options) : IdentityDbContext(options)
 {
+    public DbSet<ArchiveSource> ArchiveSources => Set<ArchiveSource>();
+    public DbSet<ArchivedSession> ArchivedSessions => Set<ArchivedSession>();
+    public DbSet<ArchivedThrow> ArchivedThrows => Set<ArchivedThrow>();
     public DbSet<SetupState> SetupStates => Set<SetupState>();
     public DbSet<BallPhoto> BallPhotos => Set<BallPhoto>();
     public DbSet<BaselineExclusion> BaselineExclusions => Set<BaselineExclusion>();
@@ -16,6 +19,25 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        builder.Entity<ArchiveSource>(source =>
+        {
+            source.HasKey(item => new { item.UserId, item.Id });
+            source.HasOne<IdentityUser>().WithMany().HasForeignKey(item => item.UserId);
+        });
+
+        builder.Entity<ArchivedSession>(session =>
+        {
+            session.HasKey(item => new { item.UserId, item.SourceId, item.SessionId });
+            session.HasOne<ArchiveSource>().WithMany().HasForeignKey(item => new { item.UserId, item.SourceId });
+        });
+
+        builder.Entity<ArchivedThrow>(item =>
+        {
+            item.HasKey(record => new { record.UserId, record.SourceId, record.SessionId, record.ThrowId });
+            item.HasOne<ArchivedSession>().WithMany(session => session.Throws)
+                .HasForeignKey(record => new { record.UserId, record.SourceId, record.SessionId });
+        });
 
         builder.Entity<BallPhoto>(photo =>
         {
@@ -47,6 +69,9 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
             credential.HasOne<IdentityUser>().WithOne()
                 .HasForeignKey<WitseeCredential>(item => item.UserId);
             credential.Property(item => item.ProtectedToken).IsConcurrencyToken();
+            credential.Property(item => item.ArchiveSourceId).IsConcurrencyToken();
+            credential.HasOne<ArchiveSource>().WithMany()
+                .HasForeignKey(item => new { item.UserId, item.ArchiveSourceId }).OnDelete(DeleteBehavior.NoAction);
         });
     }
 }

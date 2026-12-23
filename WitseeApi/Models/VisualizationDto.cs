@@ -56,6 +56,8 @@ public class VisualizationData
     [JsonIgnore]
     public double? ReportedPositionX { get; private set; }
 
+    public bool ShouldSerializePositionX() => ReportedPositionX.HasValue;
+
     [JsonProperty("positionY", NullValueHandling = NullValueHandling.Ignore)]
     public double PositionY
     {
@@ -66,6 +68,8 @@ public class VisualizationData
     [JsonIgnore]
     public double? ReportedPositionY { get; private set; }
 
+    public bool ShouldSerializePositionY() => ReportedPositionY.HasValue;
+
     [JsonProperty("positionZ", NullValueHandling = NullValueHandling.Ignore)]
     public double PositionZ
     {
@@ -75,6 +79,8 @@ public class VisualizationData
 
     [JsonIgnore]
     public double? ReportedPositionZ { get; private set; }
+
+    public bool ShouldSerializePositionZ() => ReportedPositionZ.HasValue;
 
     [JsonProperty("gyroLaneX")]
     public double GyroLaneX { get; set; }

@@ -18,6 +18,12 @@ Open http://localhost:5152 and choose a username and a password of at least 8 ch
 
 After signing in, open **Settings** and enter your Witsee API token. Companion verifies it with Witsee before saving it. Use **Verify saved token** to check the connection again or **Remove token** to disconnect this account. For self-hosting, use the HTTPS site when entering credentials.
 
+## Import Witsee history
+
+Open **Settings** and select **Import history now** to store accessible sessions, throws, calculations, and available visualization data in SQLite. Later imports add new records and retry incomplete ones. Select **Recheck previously imported sessions** to check for edits the session list may omit.
+
+Imported history stays in the archive when a token is removed or a record disappears from Witsee. Settings shows the saved counts and import status. The session pages continue to read live data until the archive-backed views are implemented.
+
 ## Browse sessions and add a ball photo
 
 Open a session card to see its date, throw count, and bowling balls. Use **Add photo** beside an identified ball to upload a JPEG, PNG, or WebP up to 8 MB and 24 megapixels. Companion stores a private thumbnail for your account and reuses it in other sessions with the same ball ID. The **Throws** table lets you choose or reorder columns for your account. Open a throw by selecting its number.

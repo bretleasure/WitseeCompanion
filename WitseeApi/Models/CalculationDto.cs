@@ -25,6 +25,10 @@ public class CalculationDto
     [JsonProperty("throwNumber")]
     public int ThrowNumber { get; set; }
 
+    public bool ShouldSerializeUserId() => UserId != Guid.Empty;
+    public bool ShouldSerializeBowlingSessionId() => BowlingSessionId > 0;
+    public bool ShouldSerializeThrowNumber() => ThrowNumber > 0;
+
     [JsonProperty("releaseRpm", NullValueHandling = NullValueHandling.Ignore)]
     public double ReleaseRpm
     {
@@ -34,6 +38,8 @@ public class CalculationDto
 
     [JsonIgnore]
     public double? ReportedReleaseRpm { get; private set; }
+
+    public bool ShouldSerializeReleaseRpm() => ReportedReleaseRpm.HasValue;
 
     [JsonProperty("ballReleaseSpeedMs", NullValueHandling = NullValueHandling.Ignore)]
     public double BallReleaseSpeedMs
@@ -45,6 +51,8 @@ public class CalculationDto
     [JsonIgnore]
     public double? ReportedBallReleaseSpeedMs { get; private set; }
 
+    public bool ShouldSerializeBallReleaseSpeedMs() => ReportedBallReleaseSpeedMs.HasValue;
+
     [JsonProperty("ballAverageSpeedMs", NullValueHandling = NullValueHandling.Ignore)]
     public double BallAverageSpeedMs
     {
@@ -54,6 +62,8 @@ public class CalculationDto
 
     [JsonIgnore]
     public double? ReportedBallAverageSpeedMs { get; private set; }
+
+    public bool ShouldSerializeBallAverageSpeedMs() => ReportedBallAverageSpeedMs.HasValue;
 
     [JsonProperty("axisRotate", NullValueHandling = NullValueHandling.Ignore)]
     public double AxisRotate
@@ -65,6 +75,8 @@ public class CalculationDto
     [JsonIgnore]
     public double? ReportedAxisRotate { get; private set; }
 
+    public bool ShouldSerializeAxisRotate() => ReportedAxisRotate.HasValue;
+
     [JsonProperty("axisTilt", NullValueHandling = NullValueHandling.Ignore)]
     public double AxisTilt
     {
@@ -74,6 +86,8 @@ public class CalculationDto
 
     [JsonIgnore]
     public double? ReportedAxisTilt { get; private set; }
+
+    public bool ShouldSerializeAxisTilt() => ReportedAxisTilt.HasValue;
 
     [JsonProperty("loft")]
     public double? Loft { get; set; }
@@ -174,6 +188,8 @@ public class CalculationDto
 
     [JsonIgnore]
     public double? ReportedApproachLength { get; private set; }
+
+    public bool ShouldSerializeApproachLength() => ReportedApproachLength.HasValue;
 
     [JsonProperty("createdAt")]
     public DateTimeOffset? CreatedAt { get; set; }
