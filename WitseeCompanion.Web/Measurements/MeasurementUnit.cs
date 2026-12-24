@@ -21,11 +21,29 @@ public sealed record MeasurementUnit(string? Symbol = null, double Scale = 1, bo
             return value.ToString("0.##");
         }
 
-        var totalInches = Math.Round(Math.Abs(value) * 12, 2);
-        var feet = Math.Floor(totalInches / 12);
-        var inches = totalInches % 12;
-        var sign = value < 0 && totalInches > 0 ? "-" : "";
-        return $"{sign}{feet:0} ft {inches:0.##} in";
+        const int partsPerInch = 16;
+        const int partsPerFoot = 12 * partsPerInch;
+        var totalParts = Math.Round(Math.Abs(value) * partsPerFoot, MidpointRounding.AwayFromZero);
+        if (!double.IsFinite(totalParts))
+        {
+            return null;
+        }
+
+        var feet = Math.Floor(totalParts / partsPerFoot);
+        var parts = (int)(totalParts % partsPerFoot);
+        var inches = parts / partsPerInch;
+        var numerator = parts % partsPerInch;
+        var denominator = partsPerInch;
+
+        while (numerator > 0 && numerator % 2 == 0)
+        {
+            numerator /= 2;
+            denominator /= 2;
+        }
+
+        var fraction = numerator > 0 ? $"-{numerator}/{denominator}" : "";
+        var sign = value < 0 && totalParts > 0 ? "-" : "";
+        return $"{sign}{feet:0} ft {inches}{fraction} in";
     }
 
     public string Heading(string label) =>
@@ -36,7 +54,8 @@ public sealed record MeasurementUnits(MeasurementUnit Metric, MeasurementUnit Im
 {
     public static MeasurementUnits Speed { get; } = new(new("km/h", 3.6), new("mph", 1 / 0.44704));
     public static MeasurementUnits Distance { get; } = new(new("m"), new("ft", 1 / 0.3048, UseFeetAndInches: true));
-    public static MeasurementUnits Millimeters { get; } = new(new("mm"), new("in", 1 / 25.4));
+    public static MeasurementUnits Millimeters { get; } = new(new("mm"), new("ft", 1 / 304.8, UseFeetAndInches: true));
+    public static MeasurementUnits Seconds { get; } = new(new("s"), new("s"));
     public static MeasurementUnits Degrees { get; } = new(new("°"), new("°"));
 
     public MeasurementUnit For(UnitSystem system) => system == UnitSystem.Metric ? Metric : Imperial;

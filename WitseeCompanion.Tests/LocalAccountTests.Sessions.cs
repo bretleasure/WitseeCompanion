@@ -117,7 +117,7 @@ public sealed partial class LocalAccountTests
 
         var details = await admin.GetStringAsync("/Sessions/101/Throws/1");
         Assert.Contains("<h2 id=\"throw-measurements-heading\">Measurements</h2>", details);
-        Assert.Contains("<dt>Swing height</dt>", details);
+        Assert.Contains("<dt>Swing height (ft/in)</dt>", details);
         Assert.Contains("/api/integrations/v1/throws/1/visualisation", requests);
         requests.Clear();
         await admin.GetStringAsync("/Sessions/101/Throws/1");
@@ -301,18 +301,48 @@ public sealed partial class LocalAccountTests
             Assert.Equal(SettingsPath, GetLocalRedirect(token));
             await ImportArchiveAsync(admin);
 
+            using var columns = await PostThrowColumnsAsync(admin, "SaveColumns",
+                "release-speed", "release-height", "approach-time", "release-rpm");
+            Assert.Equal("/Sessions/101", GetLocalRedirect(columns));
+
             var imperial = await admin.GetStringAsync("/Sessions/101");
             Assert.Contains("data-column=\"release-speed\">Release speed (mph)</th>", imperial);
             Assert.Contains("<td>18.79</td>", imperial);
+            Assert.Contains("data-column=\"release-height\">Release height (ft/in)</th>", imperial);
+            Assert.Contains("data-column=\"approach-time\">Approach time (s)</th>", imperial);
+            Assert.Contains("<td>0 ft 7-1/16 in</td>", imperial);
             Assert.Contains("data-point-value=\"18.79", imperial);
             var imperialThrow = await admin.GetStringAsync("/Sessions/101/Throws/1");
             Assert.Contains("<dt>Loft (ft/in)</dt>", imperialThrow);
-            Assert.Contains("<dd>4 ft 1.21 in</dd>", imperialThrow);
-            Assert.Contains("<dt>PAP right (in)</dt>", imperialThrow);
+            Assert.Contains("<dd>4 ft 1-3/16 in</dd>", imperialThrow);
+            Assert.Contains("<dt>PAP right (ft/in)</dt>", imperialThrow);
+            Assert.Contains("<dd>0 ft 2 in</dd>", imperialThrow);
+
+            (string Label, string Value)[] imperialMeasurements =
+            [
+                ("Swing height (ft/in)", "3 ft 1-3/8 in"),
+                ("Release height (ft/in)", "0 ft 7-1/16 in"),
+                ("Skid distance (ft/in)", "41 ft 8 in"),
+                ("Hook distance (ft/in)", "13 ft 5-7/16 in"),
+                ("Roll distance (ft/in)", "0 ft 0 in"),
+                ("Approach length (ft/in)", "12 ft 0-1/8 in"),
+                ("Downswing time (s)", "0.42"),
+                ("Approach time (s)", "2.35"),
+                ("Pushaway time (s)", "1.15"),
+                ("Backswing time (s)", "0.68"),
+                ("Release RPM", "250")
+            ];
+            foreach (var (label, value) in imperialMeasurements)
+            {
+                Assert.Matches($"<dt>{Regex.Escape(label)}</dt>\\s*<dd>{Regex.Escape(value)}</dd>", imperialThrow);
+            }
+
+            Assert.Contains("<strong>0 ft 7-1/16 in</strong>", imperial);
+            Assert.Contains("data-feet-and-inches=\"true\"", imperial);
 
             using var saved = await PostDisplayUnitsAsync(admin, "Metric");
             Assert.Equal(SettingsPath, GetLocalRedirect(saved));
-        await ImportArchiveAsync(admin);
+            await ImportArchiveAsync(admin);
             using var invalid = await PostDisplayUnitsAsync(admin, "99");
             Assert.Contains("Choose Imperial or Metric units.", await invalid.Content.ReadAsStringAsync());
 
@@ -323,6 +353,9 @@ public sealed partial class LocalAccountTests
             Assert.Contains("<dt>Loft (m)</dt>", metricThrow);
             Assert.Contains("<dd>1.25</dd>", metricThrow);
             Assert.Contains("<dt>PAP right (mm)</dt>", metricThrow);
+            Assert.Matches(@"<dt>Release height \(m\)</dt>\s*<dd>0\.18</dd>", metricThrow);
+            Assert.Matches(@"<dt>Downswing time \(s\)</dt>\s*<dd>0\.42</dd>", metricThrow);
+            Assert.Matches(@"<dt>Release RPM</dt>\s*<dd>250</dd>", metricThrow);
 
             await using (var scope = app.Services.CreateAsyncScope())
             {
@@ -342,6 +375,8 @@ public sealed partial class LocalAccountTests
         var baseline = await returningAdmin.GetStringAsync("/?handler=Baseline");
         Assert.Contains("Release speed (km/h)", baseline);
         Assert.Contains("<strong>30.24</strong>", baseline);
+        Assert.Contains("Release height (m)", baseline);
+        Assert.Contains("<strong>0.18</strong>", baseline);
     }
 
     private static async Task<HttpResponseMessage> PostDisplayUnitsAsync(HttpClient client, string units)
@@ -435,7 +470,9 @@ public sealed partial class LocalAccountTests
             "/api/integrations/v1/throws/1" => WitseeReply(HttpStatusCode.OK, """
                 {"id":1,"bowlingSessionId":101,"throwNumber":1,"swingStartPoint":1,"releasePoint":3,
                  "firstTouchDown":5,"secondTouchDown":7,"impactPoint":5,"totalBounce":2.35,
-                 "releaseRpm":250,"loft":1.25,"swingHeight":0.95}
+                 "releaseRpm":250,"loft":1.25,"swingHeight":0.95,"releaseHeight":0.18,
+                 "skidDistance":12.7,"hookDistance":4.1,"rollDistance":0,"approachLength":3.66,
+                 "downSwingTime":0.42,"approachTime":2.35,"pushawayTime":1.15,"backswingTime":0.68}
                 """),
             "/api/integrations/v1/throws/1/visualisation" => WitseeReply(HttpStatusCode.OK, """
                 {"id":111,"bowlingSessionId":101,"calculationsOutputId":1,"throwNumber":1,"values":[

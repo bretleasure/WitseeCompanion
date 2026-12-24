@@ -59,11 +59,8 @@
                     }
                     else
                     {
-                        @if (unit.UseFeetAndInches)
-                        {
-                            <p class="baseline-notice">Chart values in decimal feet</p>
-                        }
-                        <canvas class="baseline-chart" aria-hidden="true"></canvas>
+                        <canvas class="baseline-chart" data-feet-and-inches="@(unit.UseFeetAndInches ? "true" : "false")"
+                                aria-hidden="true"></canvas>
                     }
 
                     <details class="baseline-values">

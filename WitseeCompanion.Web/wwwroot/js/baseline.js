@@ -1,3 +1,21 @@
+function formatFeetAndInches(value) {
+    const partsPerInch = 16;
+    const partsPerFoot = partsPerInch * 12;
+    const totalParts = Math.round(Math.abs(value) * partsPerFoot);
+    const feet = Math.floor(totalParts / partsPerFoot);
+    const parts = totalParts % partsPerFoot;
+    const inches = Math.floor(parts / partsPerInch);
+    let numerator = parts % partsPerInch;
+    let denominator = partsPerInch;
+    while (numerator > 0 && numerator % 2 === 0) {
+        numerator /= 2;
+        denominator /= 2;
+    }
+    const fraction = numerator > 0 ? "-" + numerator + "/" + denominator : "";
+    const sign = value < 0 && totalParts > 0 ? "-" : "";
+    return sign + feet + " ft " + inches + fraction + " in";
+}
+
 function drawChart(panel) {
     const canvas = panel?.querySelector("canvas");
     if (!canvas) return;
@@ -24,7 +42,9 @@ function drawChart(panel) {
     const seriesColor = colors.getPropertyValue("--highlight").trim();
     const ink = colors.getPropertyValue("--muted-text").trim();
     const border = colors.getPropertyValue("--border").trim();
-    const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+    const formatTick = canvas.dataset.feetAndInches === "true"
+        ? formatFeetAndInches
+        : new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format;
     let min = values[0];
     let max = min;
     for (const value of values) {
@@ -38,7 +58,8 @@ function drawChart(panel) {
     }
 
     context.font = "12px system-ui";
-    const tickWidth = Math.max(context.measureText(number.format(min)).width, context.measureText(number.format(max)).width);
+    const tickLabels = Array.from({ length: 5 }, (_, tick) => formatTick(min + (max - min) * tick / 4));
+    const tickWidth = Math.max(...tickLabels.map(label => context.measureText(label).width));
     const left = Math.min(width * 0.3, tickWidth + 12);
     const right = width - 12;
     const top = 12;
@@ -58,7 +79,7 @@ function drawChart(panel) {
         context.stroke();
         context.globalAlpha = 1;
         context.textAlign = "right";
-        context.fillText(number.format(min + (max - min) * tick / 4), left - 6, lineY, left - 6);
+        context.fillText(tickLabels[tick], left - 6, lineY, left - 6);
     }
 
     context.globalAlpha = 1;
