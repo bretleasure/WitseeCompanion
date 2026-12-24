@@ -1,28 +1,41 @@
 name: Publish Proxmox release
 
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: proxmox-release-${{ github.ref }}
+  group: proxmox-release
   cancel-in-progress: false
 
 jobs:
   package:
     runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-dotnet@v6.1.0
         with:
           global-json-file: global.json
+
+      - name: Calculate release version with GitVersion
+        id: version
+        run: |
+          dotnet tool restore
+          version=$(dotnet gitversion --no-normalize --telemetry-opt-out --output json --show-variable SemVer)
+          if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo 'GitVersion did not return a valid release version.' >&2
+            exit 1
+          fi
+          printf 'tag=%s\n' "$version" >> "$GITHUB_OUTPUT"
+          printf 'Release version: %s\n' "$version"
 
       - name: Run offline tests
         run: dotnet test WitseeCompanion.slnx --configuration Release
@@ -34,8 +47,10 @@ jobs:
           done
 
       - name: Build release package
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
         run: |
-          bash deploy/proxmox/package-release.sh "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$RUNNER_TEMP/release"
+          bash deploy/proxmox/package-release.sh "$GITHUB_REPOSITORY" "$RELEASE_TAG" "$RUNNER_TEMP/release"
           bash -n "$RUNNER_TEMP/release/install-proxmox.sh"
           bash -n "$RUNNER_TEMP/release/update-witsee-companion.sh"
           cd "$RUNNER_TEMP/release"
@@ -46,23 +61,43 @@ jobs:
           name: proxmox-release
           path: ${{ runner.temp }}/release/
           if-no-files-found: error
+          overwrite: true
 
   release:
     needs: package
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      RELEASE_TAG: ${{ needs.package.outputs.tag }}
     steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
       - uses: actions/download-artifact@v8.0.2
         with:
           name: proxmox-release
           path: release
 
+      - name: Create and push version tag
+        run: |
+          tag_ref="refs/tags/$RELEASE_TAG"
+          if tagged_commit=$(git rev-parse --verify --quiet "$tag_ref^{commit}"); then
+            if [[ $tagged_commit != "$GITHUB_SHA" ]]; then
+              printf 'Tag %s already points to %s.\n' "$RELEASE_TAG" "$tagged_commit" >&2
+              exit 1
+            fi
+          else
+            git tag "$RELEASE_TAG" "$GITHUB_SHA"
+          fi
+          git push origin "$tag_ref"
+
       - name: Publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$GITHUB_REF_NAME
+          tag=$RELEASE_TAG
           if draft=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft); then
             if [[ $draft != true ]]; then
               echo "Release $tag is already published. Use a new tag for a new package."
@@ -71,11 +106,12 @@ jobs:
           else
             notes="$RUNNER_TEMP/proxmox-release-notes.md"
             {
-              printf '%s\n\n' '### Proxmox LXC' 'Run as root in an existing Debian 13 amd64 LXC. Make sure curl and ca-certificates are installed. Enter your public hostname at the installer prompt.'
-              printf '%s\n' '```sh' 'installer=$(mktemp)'
-              printf 'curl -fsSL -o "$installer" https://github.com/%s/releases/download/%s/install-proxmox.sh && bash "$installer"\n' "$GITHUB_REPOSITORY" "$tag"
+              printf '%s\n\n' '### Native Debian installer' 'Run as root on a Debian 13 amd64 system with systemd, including a Debian guest on Proxmox. Make sure curl and ca-certificates are installed. Enter your public hostname at the installer prompt.'
+              printf '%s\n' '```sh' "installer=\$(mktemp)"
+              printf "curl -fsSL -o \"\$installer\" https://github.com/%s/releases/download/%s/install-proxmox.sh && bash \"\$installer\"\n" "$GITHUB_REPOSITORY" "$tag"
               printf '%s\n\n' '```'
-              printf '%s\n\n' 'Companion listens on port 5080 on all IPv4 interfaces by default. Point your HTTPS proxy or Cloudflare Tunnel at http://<LXC_IP>:5080.' 'For future updates, run **update** as root inside the LXC.'
+              printf '%s\n\n' 'Companion listens on port 5080 on all IPv4 interfaces by default. Point your HTTPS proxy or Cloudflare Tunnel at http://<DEBIAN_IP>:5080.' 'For future updates, run **witsee-companion-update** as root on the Debian system.'
+              printf 'Upgrading from a v-prefixed release? [Refresh the updater first](https://github.com/%s/blob/%s/deploy/proxmox/README.md#refresh-the-updater-from-an-older-release).\n\n' "$GITHUB_REPOSITORY" "$tag"
               printf '[Install and setup guide](https://github.com/%s/blob/%s/deploy/proxmox/README.md)\n' "$GITHUB_REPOSITORY" "$tag"
             } > "$notes"
             options=(--draft --verify-tag --generate-notes --notes-file "$notes")

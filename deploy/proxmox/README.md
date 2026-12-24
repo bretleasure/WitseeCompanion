@@ -18,19 +18,18 @@ The installer verifies the archive, installs the ASP.NET Core runtime, and enabl
 
 ### Publish the installer on GitHub
 
-Push this repository to GitHub and enable Actions. Push a tag starting with `v`, for example `v0.1.0`. The **Publish Proxmox release** workflow runs the offline tests, builds and checks the package, and publishes the Linux x64 archive, its SHA-256 file, the installer, and the updater. The installer takes its repository and version from the workflow. A public release lets the guest download the assets without a token. [GitHub Releases CLI](https://cli.github.com/manual/gh_release_create)
+In GitHub, open **Actions → Publish Proxmox release → Run workflow**. Select `main` for a stable release, or select a branch whose GitVersion calculation produces a prerelease. The workflow uses GitVersion to calculate the version from Git history, runs the offline tests, and builds and verifies the package. It then tags the built commit with the version itself, such as `0.5.2`, before publishing the Linux x64 archive, checksum, installer, and updater. [Manually running a workflow](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
-```sh
-git tag v0.1.0
-git push <github-remote> v0.1.0
-```
+GitVersion bumps the patch version by default. Include `+semver: minor` or `+semver: major` in a commit message on `main` to request a larger bump. If publication fails after the tag is pushed, rerun the failed job to finish publishing the same version. [GitVersion version increments](https://gitversion.net/docs/reference/version-increments)
 
-Use your GitHub remote name in the push command. For a private repository, download both the installer and its matching archive using authenticated GitHub access on your workstation, copy them into the Debian guest, and pass `--archive /path/to/witsee-companion-linux-x64.tar.gz`. The same checksum check applies.
+A public release lets the guest download the assets without a token. For a private repository, download both the installer and its matching archive using authenticated GitHub access on your workstation, copy them into the Debian guest, and pass `--archive /path/to/witsee-companion-linux-x64.tar.gz`. The same checksum check applies.
 
 You can also build the release assets yourself from the repository root with the .NET 10 SDK.
 
 ```sh
-bash deploy/proxmox/package-release.sh OWNER/REPOSITORY v0.1.0 WitseeCompanion.Web/bin/Proxmox
+dotnet tool restore
+version=$(dotnet gitversion --no-normalize --telemetry-opt-out --output json --show-variable SemVer)
+bash deploy/proxmox/package-release.sh OWNER/REPOSITORY "$version" WitseeCompanion.Web/bin/Proxmox
 ```
 
 ## Manual install
@@ -163,6 +162,8 @@ If you later disable password sign-in and need to recover from a provider outage
 
 ## Update from the LXC console
 
+If your current release has a `v`-prefixed tag, [refresh the updater](#refresh-the-updater-from-an-older-release) before upgrading to a version-only tag.
+
 Inside the installed guest, run as root.
 
 ```sh
@@ -173,13 +174,24 @@ The command checks GitHub for the latest stable release and exits if that versio
 
 Backups are kept in root-only directories under `/var/backups` and contain the database, key ring, configuration, and previous service unit. The updater replaces the packaged service unit. Put local systemd overrides in `/etc/systemd/system/witsee-companion.service.d/`. The updater works with the standard guest-disk layout above. Use the manual upgrade instructions if your instance stores state on a custom mount or uses a custom service layout.
 
-For a guest that predates the updater, download `update-witsee-companion.sh` from the new release and run `bash update-witsee-companion.sh --install` in the guest as root. Use `witsee-companion-update` if your guest already has another `update` command.
-
 For a private release, copy the archive and its matching `.sha256` file into the same directory in the guest and run the updater with the archive path.
 
 ```sh
 update --archive /tmp/witsee-companion-linux-x64.tar.gz
 ```
+
+### Refresh the updater from an older release
+
+Older copies of the updater only recognize tags beginning with `v`. To upgrade an existing installation to a release with a version-only tag, run these commands as root on the Debian system. Replace `OWNER/REPOSITORY` with the GitHub repository that publishes your installer.
+
+```sh
+updater=$(mktemp)
+curl -fsSL -o "$updater" https://github.com/OWNER/REPOSITORY/releases/latest/download/update-witsee-companion.sh \
+  && bash "$updater" --install \
+  && witsee-companion-update
+```
+
+For a private release, download the updater through authenticated GitHub access, copy it to the Debian system, and run `bash update-witsee-companion.sh --install`. Then use `witsee-companion-update --archive` with the matching archive and checksum.
 
 ## Back up, upgrade, and restore
 

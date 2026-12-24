@@ -1,0 +1,8 @@
+workflow: GitHubFlow/v1
+calculation:
+  # Include existing v-prefixed tags when calculating the next version.
+  tag-prefix: '[vV]?'
+  branches:
+    main:
+      # Calculate a stable version for main before the release tag exists.
+      mode: ContinuousDeployment

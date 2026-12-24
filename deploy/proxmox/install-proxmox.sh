@@ -6,6 +6,7 @@ readonly repository='@RELEASE_REPOSITORY@'
 readonly release_tag='@RELEASE_TAG@'
 readonly package_sha256='@PACKAGE_SHA256@'
 readonly asset='witsee-companion-linux-x64.tar.gz'
+readonly tag_pattern='^(v[A-Za-z0-9._-]+|[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?)$'
 
 die() {
     printf 'Witsee Companion: %s\n' "$*" >&2
@@ -72,7 +73,7 @@ source /etc/os-release
     die 'The installer requires Debian 13 amd64.'
 systemctl show --property=Version --value >/dev/null 2>&1 ||
     die 'Start the Debian guest with systemd before running the installer.'
-[[ $repository =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && $release_tag =~ ^v[A-Za-z0-9._-]+$ &&
+[[ $repository =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && $release_tag =~ $tag_pattern &&
    $package_sha256 =~ ^[a-f0-9]{64}$ ]] || die 'Use the installer attached to a Witsee Companion GitHub release.'
 
 valid_ipv4 "$address" || die 'Use --address with a valid IPv4 address.'

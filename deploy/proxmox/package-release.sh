@@ -9,8 +9,9 @@ fi
 repository=$1
 tag=$2
 output=$3
-[[ $repository =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && $tag =~ ^v[A-Za-z0-9._-]+$ ]] || {
-    printf 'Specify the GitHub repository and a release tag beginning with v.\n' >&2
+version_pattern='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+[[ $repository =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && $tag =~ $version_pattern ]] || {
+    printf 'Specify the GitHub repository and a semantic version tag such as 0.1.0.\n' >&2
     exit 1
 }
 
@@ -22,7 +23,7 @@ stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 
 dotnet publish "$source_dir/WitseeCompanion.Web/WitseeCompanion.Web.csproj" -c Release -r linux-x64 \
-    --self-contained false -p:UseAppHost=false -o "$stage/app"
+    --self-contained false -p:UseAppHost=false -p:Version="$tag" -o "$stage/app"
 cp "$script_dir"/{README.md,install-in-guest.sh,witsee-companion.service,witsee-companion.env.example,witsee-companion.nginx.conf} "$stage/"
 printf '%s\n' "$tag" > "$stage/release-tag"
 sed "s|@RELEASE_REPOSITORY@|$repository|g" \

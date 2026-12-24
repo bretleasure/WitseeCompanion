@@ -10,7 +10,7 @@ readonly configuration=/etc/witsee-companion
 readonly unit=/etc/systemd/system/witsee-companion.service
 readonly updater=/usr/local/bin/witsee-companion-update
 readonly asset=witsee-companion-linux-x64.tar.gz
-readonly tag_pattern='^v[A-Za-z0-9._-]+$'
+readonly tag_pattern='^(v[A-Za-z0-9._-]+|[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?)$'
 
 die() {
     printf 'Witsee Companion: %s\n' "$*" >&2
@@ -146,9 +146,11 @@ if [[ $candidate_tag == "$previous_tag" ]]; then
     exit 0
 fi
 
-version_pattern='^v[0-9]+(\.[0-9]+)*$'
-if [[ $candidate_tag =~ $version_pattern && $previous_tag =~ $version_pattern ]] &&
-    dpkg --compare-versions "${candidate_tag#v}" lt "${previous_tag#v}"; then
+version_pattern='^[0-9]+(\.[0-9]+)*$'
+candidate_version=${candidate_tag#v}
+previous_version=${previous_tag#v}
+if [[ $candidate_version =~ $version_pattern && $previous_version =~ $version_pattern ]] &&
+    dpkg --compare-versions "$candidate_version" lt "$previous_version"; then
     die "Release $candidate_tag is older than $previous_tag. Use the backup restore procedure to roll back."
 fi
 

@@ -1,1 +1,2 @@
 deploy/proxmox/*.sh text eol=lf
+deploy/docker/*.sh text eol=lf

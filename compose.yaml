@@ -1,0 +1,17 @@
+services:
+  companion:
+    build: .
+    ports:
+      - "${WITSEE_BIND_ADDRESS:-127.0.0.1}:${WITSEE_PORT:-5080}:5080"
+    environment:
+      AllowedHosts: "${WITSEE_ALLOWED_HOSTS:-localhost;127.0.0.1}"
+      Hosting__AllowHttp: "${WITSEE_ALLOW_HTTP:-true}"
+      Oidc__PublicBaseUrl: "${WITSEE_PUBLIC_BASE_URL:-}"
+    volumes:
+      - companion-data:/var/lib/witsee-companion
+      - companion-protection:/var/lib/witsee-companion-protection
+    restart: unless-stopped
+
+volumes:
+  companion-data:
+  companion-protection:

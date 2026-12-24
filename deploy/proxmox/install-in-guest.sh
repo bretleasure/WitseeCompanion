@@ -14,6 +14,7 @@ release_tag=$3
 public_hostname=$4
 readonly service=witsee-companion
 readonly configuration=/etc/witsee-companion
+readonly tag_pattern='^(v[A-Za-z0-9._-]+|[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?)$'
 
 (( EUID == 0 )) || die 'Run the guest installer as root inside the LXC.'
 # shellcheck source=/dev/null
@@ -21,7 +22,7 @@ source /etc/os-release
 [[ $ID == debian && $VERSION_ID == 13 && $(dpkg --print-architecture) == amd64 ]] ||
     die 'The package requires Debian 13 amd64.'
 [[ $address =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ &&
-   $release_tag =~ ^v[A-Za-z0-9._-]+$ && $public_hostname =~ ^[A-Za-z0-9.-]+$ ]] ||
+   $release_tag =~ $tag_pattern && $public_hostname =~ ^[A-Za-z0-9.-]+$ ]] ||
     die 'Invalid bind address, release tag, or public hostname.'
 [[ -f $package_dir/app/WitseeCompanion.Web.dll && -f $package_dir/witsee-companion.service &&
    -f $package_dir/witsee-companion.env.example &&
