@@ -1,7 +1,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-COPY global.json ./
+COPY global.json Directory.Build.props LICENSE ./
 COPY WitseeApi/WitseeApi.csproj WitseeApi/
 COPY WitseeCompanion.Api/WitseeCompanion.Api.csproj WitseeCompanion.Api/
 COPY WitseeCompanion.Web/WitseeCompanion.Web.csproj WitseeCompanion.Web/

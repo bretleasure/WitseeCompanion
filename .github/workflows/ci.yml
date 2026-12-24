@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run offline tests
+        run: dotnet test WitseeCompanion.slnx --configuration Release -warnaserror
+
+      - name: Check browser scripts
+        run: |
+          for script in WitseeCompanion.Web/wwwroot/js/*.js; do
+            node --check "$script"
+          done
+
+      - name: Check deployment configuration and scripts
+        run: |
+          docker compose config --quiet
+          for script in deploy/proxmox/*.sh; do
+            bash -n "$script"
+          done
+          sh -n deploy/docker/entrypoint.sh

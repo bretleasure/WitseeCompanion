@@ -1,5 +1,7 @@
 *
 !global.json
+!Directory.Build.props
+!LICENSE
 !WitseeApi/
 !WitseeApi/**
 !WitseeCompanion.Api/

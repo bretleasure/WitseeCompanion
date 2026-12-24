@@ -23,6 +23,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <None Update="../LICENSE" CopyToPublishDirectory="PreserveNewest" />
         <ProjectReference Include="..\WitseeCompanion.Api\WitseeCompanion.Api.csproj" />
     </ItemGroup>
 

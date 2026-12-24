@@ -1,5 +1,11 @@
 bin/
 obj/
+.idea/
+.vs/
+*.sln.DotSettings.user
+*.slnx.DotSettings.user
+*.csproj.user
+TestResults/
 /packages/
 riderModule.iml
 /_ReSharper.Caches/
