@@ -89,6 +89,29 @@ public class WitseeCompanionServiceTests
 	}
 
 	[Fact]
+	public async Task ExpandedSessionsFollowCursorsAndPreserveMissingMeasurements()
+	{
+		using var services = CreateServices((request, _) => Task.FromResult(request.RequestUri!.PathAndQuery switch
+		{
+			SessionsPath => Json("""{"items":[{"id":101}],"nextCursor":"older"}"""),
+			SessionsPath + "?cursor=older" => Json("""{"items":[{"id":101},{"id":102}]}"""),
+			SessionsPath + "/101/throws" => Json("""{"items":[]}"""),
+			SessionsPath + "/102/throws" => Json("""{"items":[{"id":201,"axisTilt":0}]}"""),
+			ThrowsPath + "/201/visualisation" => Json("""{"id":301}"""),
+			_ => throw new InvalidOperationException("Unexpected Witsee request.")
+		}));
+
+		var service = services.GetRequiredService<WitseeCompanionService>();
+		var sessions = await service.GetSessions("fake-bowler");
+
+		Assert.Equal([101L, 102L], sessions.Select(session => session.Id));
+		Assert.False(sessions[1].ShouldSerializeOilPatternLength());
+		var item = Assert.Single(sessions[1].Throws);
+		Assert.Equal(0, item.ReportedAxisTilt);
+		Assert.Null(item.ReportedReleaseRpm);
+	}
+
+	[Fact]
 	public async Task MissingTokenStopsBeforeTheTransport()
 	{
 		using var services = CreateServices((_, _) => throw new InvalidOperationException("Transport must not run."));

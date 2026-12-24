@@ -4,7 +4,7 @@ namespace WitseeCompanion.Models;
 
 public class ItemsList<T> where T : class
 {
-	[JsonProperty("items")]
+	[JsonProperty("items", Required = Required.Always)]
 	public List<T> Items { get; set; } = [];
 
 	[JsonProperty("nextCursor")]

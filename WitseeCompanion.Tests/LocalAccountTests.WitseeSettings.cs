@@ -22,6 +22,8 @@ public sealed partial class LocalAccountTests
         const string rejectedToken = "fake-rejected-witsee-token";
         const string unavailableToken = "fake-witsee-token-during-outage";
         const string malformedToken = "fake-witsee-token-with-null-response";
+        const string missingItemsToken = "fake-witsee-token-without-items";
+        const string nullEntryToken = "fake-witsee-token-with-null-entry";
         var requests = new ConcurrentQueue<string>();
 
         Task<HttpResponseMessage> Reply(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -34,6 +36,8 @@ public sealed partial class LocalAccountTests
                 rejectedToken => WitseeReply(HttpStatusCode.Unauthorized, rejectedToken),
                 unavailableToken => WitseeReply(HttpStatusCode.ServiceUnavailable, unavailableToken),
                 malformedToken => WitseeReply(HttpStatusCode.OK, "null"),
+                missingItemsToken => WitseeReply(HttpStatusCode.OK, "{}"),
+                nullEntryToken => WitseeReply(HttpStatusCode.OK, """{"items":[null]}"""),
                 _ => throw new InvalidOperationException("Unexpected token sent to the test transport.")
             });
         }
@@ -83,9 +87,12 @@ public sealed partial class LocalAccountTests
             Assert.Contains("Witsee could not verify the token right now.", unavailablePage);
             Assert.DoesNotContain(unavailableToken, unavailablePage);
 
-            using var malformed = await PostWitseeSettingsAsync(admin, "Save", malformedToken);
-            Assert.Equal(HttpStatusCode.OK, malformed.StatusCode);
-            Assert.Contains("Witsee could not verify the token right now.", await malformed.Content.ReadAsStringAsync());
+            foreach (var candidate in new[] { malformedToken, missingItemsToken, nullEntryToken })
+            {
+                using var malformed = await PostWitseeSettingsAsync(admin, "Save", candidate);
+                Assert.Equal(HttpStatusCode.OK, malformed.StatusCode);
+                Assert.Contains("Witsee could not verify the token right now.", await malformed.Content.ReadAsStringAsync());
+            }
             Assert.Equal(protectedToken, (await database.WitseeCredentials.AsNoTracking().SingleAsync()).ProtectedToken);
         }
 

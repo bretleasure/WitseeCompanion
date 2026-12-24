@@ -14,7 +14,17 @@ Resolve `WitseeCompanionService` from the host or construct it with a `WitseeSer
 var sessions = await companionService.GetSessions(accessToken, cancellationToken);
 ```
 
-Use `GetSessionSummaryList` to read session summaries across pages and check whether the list is partial. `GetSessionSummaries` and `GetSessionSummaryPage` each make one session-list request. Use `GetSessionSummary` to read a session's metadata and `GetSessionThrows` to read its throws across pages without loading visualization data. Use `GetSessionThrowList` when you also need to know whether the throw list is partial. `GetSessions` also loads each session’s throws and visualizations. Direct calls to `WitseeService` and `IWitseeApi` also take an explicit bearer token and accept a cancellation token.
+Choose the smallest request that returns the data you need.
+
+| Method | Result |
+| --- | --- |
+| `GetSessionSummaries` / `GetSessionSummaryPage` | First page of sessions, with pagination metadata on the page variant |
+| `GetSessionSummaryList` | Session summaries across pages with a `Partial` flag |
+| `GetSessionSummary` | Metadata for one session |
+| `GetSessionThrows` / `GetSessionThrowList` | Throws across pages, with a `Partial` flag on the list variant |
+| `GetSessions` | Sessions across pages, including throws and a separate visualization request per throw |
+
+`GetSessions` expands up to four sessions concurrently and preserves list order. For large archives, use the list methods to detect incomplete results and request only the details you need.
 
 The host can override the trusted Witsee URL with `Witsee:BaseUrl`. Use an absolute HTTPS URL. Store the user's token separately and resolve it at the point of use.
 

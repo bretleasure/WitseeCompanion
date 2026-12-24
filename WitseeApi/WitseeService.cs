@@ -25,7 +25,7 @@ public class WitseeService(IWitseeApi witseeApi)
 		string accessToken, string? cursor, CancellationToken cancellationToken)
 	{
 		var sessions = await witseeApi.GetSessions(accessToken, cancellationToken, cursor);
-		return sessions?.Items is not null ? sessions : throw new InvalidDataException("Witsee returned an invalid session list.");
+		return ValidatePage(sessions);
 	}
 
 	public Task<SessionDto> GetSessionById(long sessionId, string accessToken, CancellationToken cancellationToken = default)
@@ -91,7 +91,17 @@ public class WitseeService(IWitseeApi witseeApi)
 		long sessionId, string accessToken, string? cursor, CancellationToken cancellationToken)
 	{
 		var throws = await witseeApi.GetThrowsBySessionId(sessionId, accessToken, cancellationToken, cursor);
-		return throws?.Items is not null ? throws : throw new InvalidDataException("Witsee returned an invalid throw list.");
+		return ValidatePage(throws);
+	}
+
+	private static ItemsList<T> ValidatePage<T>(ItemsList<T>? page) where T : class
+	{
+		if (page?.Items is null || page.Items.Any(item => item is null))
+		{
+			throw new InvalidDataException("Witsee returned an invalid list.");
+		}
+
+		return page;
 	}
 
 	public Task<CalculationDto> GetCalculationByThrowId(

@@ -4,5 +4,5 @@ namespace WitseeCompanion.Api;
 
 public class Session : SessionDto
 {
-	public List<Throw> Throws { get; set; }
+	public List<Throw> Throws { get; set; } = [];
 }

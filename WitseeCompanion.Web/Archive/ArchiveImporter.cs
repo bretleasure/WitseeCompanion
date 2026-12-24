@@ -259,48 +259,53 @@ public sealed class ArchiveImporter(
             session.ThrowsComplete = !listing.Partial && valid.Count == listing.Items.Count && valid.Count >= reportedCount;
 
             var deletedThrows = await deletions.ReadDeletedThrowsAsync(source.UserId, source.Id, summary.Id, cancellationToken);
-            foreach (var item in valid.Where(item => !deletedThrows.Contains(item.Id)))
-            {
-                await SaveThrowSummaryAsync(session, item, recheck, cancellationToken);
-            }
+            await MergeThrowSummariesAsync(session, valid.Where(item => !deletedThrows.Contains(item.Id)),
+                recheck, cancellationToken);
         }
 
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        foreach (var item in session.Throws.ToArray())
+        {
+            database.Entry(item).State = EntityState.Detached;
+        }
         database.Entry(session).State = EntityState.Detached;
         return session;
     }
 
-    private async Task SaveThrowSummaryAsync(
-        ArchivedSession session, ThrowDto summary, bool recheck, CancellationToken cancellationToken)
+    private async Task MergeThrowSummariesAsync(
+        ArchivedSession session, IEnumerable<ThrowDto> summaries, bool recheck, CancellationToken cancellationToken)
     {
-        var item = await database.ArchivedThrows.FindAsync(
-            [session.UserId, session.SourceId, session.SessionId, summary.Id], cancellationToken);
-        if (item is null)
+        // Keep large trajectory payloads out of the summary refresh.
+        var archived = database.ArchivedThrows.Where(item => item.UserId == session.UserId &&
+            item.SourceId == session.SourceId && item.SessionId == session.SessionId);
+        var existing = await archived.Select(item => new { item.ThrowId, item.SummaryJson })
+            .ToDictionaryAsync(item => item.ThrowId, item => item.SummaryJson, cancellationToken);
+
+        foreach (var summary in summaries)
         {
-            item = new ArchivedThrow
+            if (!existing.TryGetValue(summary.Id, out var saved))
             {
-                UserId = session.UserId,
-                SourceId = session.SourceId,
-                SessionId = session.SessionId,
-                ThrowId = summary.Id,
-                SummaryJson = ArchiveJson.Write(summary)
-            };
-            database.ArchivedThrows.Add(item);
-        }
-        else
-        {
-            var summaryJson = ArchiveJson.Merge(item.SummaryJson, summary);
-            if (recheck || item.SummaryJson != summaryJson)
+                session.Throws.Add(new ArchivedThrow
+                {
+                    UserId = session.UserId,
+                    SourceId = session.SourceId,
+                    SessionId = session.SessionId,
+                    ThrowId = summary.Id,
+                    SummaryJson = ArchiveJson.Write(summary)
+                });
+                continue;
+            }
+
+            var merged = ArchiveJson.Merge(saved, summary);
+            if (recheck || saved != merged)
             {
-                item.SummaryJson = summaryJson;
-                item.CalculationIncomplete = true;
-                item.VisualizationIncomplete = true;
+                await archived.Where(item => item.ThrowId == summary.Id)
+                    .ExecuteUpdateAsync(update => update.SetProperty(item => item.SummaryJson, merged)
+                        .SetProperty(item => item.CalculationIncomplete, true)
+                        .SetProperty(item => item.VisualizationIncomplete, true), cancellationToken);
             }
         }
-
-        await database.SaveChangesAsync(cancellationToken);
-        database.Entry(item).State = EntityState.Detached;
     }
 
     private async Task<bool> ImportThrowDetailsAsync(ArchivedThrow item, string token, CancellationToken cancellationToken)

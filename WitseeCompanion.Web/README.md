@@ -74,11 +74,13 @@ Sessions, throws, calculations, and available visualization data are stored in S
 
 Open a session card to see its date, throw count, and bowling balls. Use **Add photo** beside an identified ball to upload a JPEG, PNG, or WebP up to 8 MB and 24 megapixels. Companion stores a private thumbnail for your account and reuses it in other sessions with the same ball ID. The **Throws** table lets you choose or reorder columns for your account. Open a throw by selecting its number.
 
-The current integration client reads session ball IDs and throw-level ball IDs and names. Witsee documents a ball library and session deletion in its mobile app. Public integration documentation or an authorized live sample confirming a ball image route or deletion operation was unavailable during this task. The Companion uses local photo uploads and the existing read operations. [Witsee mobile app](https://www.witsee.com/mobile-app/)
+Companion uses ball IDs and names from Witsee to identify each ball. Photos stay on your server.
 
 ## Delete archived history
 
-Open a session or throw, select its **Delete from Companion** action, and confirm the named item. Companion removes the local copy and keeps a deletion record to skip it on later syncs. Deleting a session also removes its archived throws. Deleting an individual throw keeps the other throws and their original numbers. The action works with or without a Witsee connection.
+Open a session or throw, select **Delete from Companion**, and confirm the named item. Companion removes the local copy and skips it on later syncs from the same source. Deleting a session also removes its archived throws. Deleting an individual throw keeps the other throws and their original numbers. The action works with or without a Witsee connection.
+
+Replacing a token or reconnecting after removing it starts a separate archive source. The new source can import records you deleted from the old one.
 
 ## Review baseline averages and progression
 
