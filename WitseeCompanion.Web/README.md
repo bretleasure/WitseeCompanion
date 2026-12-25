@@ -1,5 +1,7 @@
 # Witsee Companion web host
 
+Witsee Companion is an independent project for self-hosting your Witsee bowling archive. Support is best effort.
+
 ## Run locally
 
 Run the development profile from the solution root.
@@ -53,6 +55,8 @@ For a provider that publishes token or signing-key endpoints on a separate HTTPS
 
 ## Manage users
 
+First-run setup is the only built-in way to create an account with a local password. To add users, grant them access to Companion in your OIDC provider. Each new user gets a standard Companion account on their first successful provider sign-in.
+
 Open **Administration → Users** to see Companion account names, sign-in methods, and roles. Save **User** or **Admin** to change a role. The affected user signs in again on their next request. Companion preserves at least one administrator with a local password. When password sign-in is disabled, it also preserves an administrator linked to the active provider.
 
 - **Clear data** removes the user's Witsee token, queued sync, saved sessions and throws, photos, and preferences. The account, role, and linked sign-ins stay available. Adding a Witsee token again can import sessions Witsee still provides.
@@ -66,7 +70,11 @@ After signing in, open **Settings** and enter your Witsee API token. Companion v
 
 ## Import Witsee history
 
-When automatic sync is enabled, saving a Witsee token queues an initial sync. Companion refreshes connected accounts every 60 minutes by default. Change the interval for all users under **Administration → Archive sync**. Changes apply without a restart. Set the interval to 0 to turn off automatic sync. In **Settings**, use **Sync now** to request an immediate refresh or **Recheck previously imported sessions** to look for edits the session list may omit. Refresh Settings to see the current status and saved counts.
+When automatic sync is enabled, saving a Witsee token queues an initial import. Companion checks for updates to connected accounts every 60 minutes by default. Refresh **Settings → Witsee archive** to see the current status, saved counts, and last successful import. Open **Sessions** to browse imported sessions and throws or review your baseline.
+
+An administrator can change the schedule for every connected account under **Administration → Archive sync**. Enter the **Polling interval (minutes)** and select **Save polling interval**. Changes apply without a restart. **Set the interval to `0` to turn off automatic sync.**
+
+To queue a manual import at any interval, including `0`, select **Sync now** in **Settings**. To look for edits the session list may omit, check **Recheck previously imported sessions** before selecting **Sync now**.
 
 Sessions, throws, calculations, and available visualization data are stored in SQLite. The session pages and baseline read the local archive. Imported history stays available when Witsee is offline, a token is removed, or Witsee stops returning a record.
 
@@ -78,7 +86,7 @@ Companion uses ball IDs and names from Witsee to identify each ball. Photos stay
 
 ## Delete archived history
 
-Open a session or throw, select **Delete from Companion**, and confirm the named item. Companion removes the local copy and skips it on later syncs from the same source. Deleting a session also removes its archived throws. Deleting an individual throw keeps the other throws and their original numbers. The action works with or without a Witsee connection.
+Open a session or throw, select **Delete from Companion**, and confirm the named item. This removes only the copy stored on your Companion server. Companion skips that item on later imports from the same Witsee source. Deleting a session also removes its archived throws. Deleting an individual throw keeps the other throws and their original numbers. The action works with or without a Witsee connection.
 
 Replacing a token or reconnecting after removing it starts a separate archive source. The new source can import records you deleted from the old one.
 
@@ -112,7 +120,7 @@ Provide the following through the service's configuration or environment. Use a 
 
 ## Database creation and upgrades
 
-The web host applies the EF Core migrations on startup, before serving requests. To initialize an instance, start it with an empty data directory. To upgrade, stop the instance, back up its SQLite database and Data Protection key ring, retain the certificate that protects the key ring, then start the new release with the same storage configuration. Keep only one instance pointed at the database.
+The web host applies the EF Core migrations on startup, before serving requests. To initialize an instance, start it with an empty data directory. Before upgrading, stop the instance and back up the SQLite database and Data Protection key ring together. Include any configured key protection certificate (`.pfx`) and its password if required. If you configured `Storage__KeyProtectionCertificatePasswordFile`, include the file it points to. Keep the backup private. Start the new release with the same storage configuration and keep only one instance pointed at the database.
 
 To add a development migration, use the .NET 10 `dotnet-ef` tool matching the project's EF Core version and select the Development environment.
 
