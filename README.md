@@ -16,9 +16,13 @@ The screenshots use synthetic sessions and measurements.
 
 ### Mobile
 
-| Sessions dashboard | Throw table |
-| --- | --- |
-| <a href="docs/screenshots/mobile-dashboard.png"><img src="docs/screenshots/mobile-dashboard.png" alt="Mobile dashboard with a baseline chart and a session card" width="280"></a> | <a href="docs/screenshots/mobile-throws.png"><img src="docs/screenshots/mobile-throws.png" alt="Mobile throw table with pinned throw numbers and horizontally scrollable measurements" width="280"></a> |
+<p align="center">
+  <a href="docs/screenshots/mobile-dashboard.png"><img src="docs/screenshots/mobile-dashboard.png" alt="Mobile dashboard with a baseline chart and a session card" width="38%"></a>
+  &nbsp;&nbsp;
+  <a href="docs/screenshots/mobile-throws.png"><img src="docs/screenshots/mobile-throws.png" alt="Mobile throw table with pinned throw numbers and horizontally scrollable measurements" width="38%"></a>
+</p>
+
+<p align="center"><sub>Sessions dashboard and throw table on mobile</sub></p>
 
 ## Install on your phone
 
