@@ -41,9 +41,16 @@ public sealed record MeasurementUnit(string? Symbol = null, double Scale = 1, bo
             denominator /= 2;
         }
 
-        var fraction = numerator > 0 ? $"-{numerator}/{denominator}" : "";
+        var inchText = inches.ToString();
+        if (numerator > 0)
+        {
+            var fraction = $"{numerator}/{denominator}";
+            inchText = inches > 0 ? $"{inches}-{fraction}" : fraction;
+        }
+
+        var feetText = feet > 0 ? $"{feet:0}' " : "";
         var sign = value < 0 && totalParts > 0 ? "-" : "";
-        return $"{sign}{feet:0} ft {inches}{fraction} in";
+        return $"{sign}{feetText}{inchText}\"";
     }
 
     public string Heading(string label) =>

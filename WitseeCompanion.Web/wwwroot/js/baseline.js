@@ -11,9 +11,15 @@ function formatFeetAndInches(value) {
         numerator /= 2;
         denominator /= 2;
     }
-    const fraction = numerator > 0 ? "-" + numerator + "/" + denominator : "";
+    let inchText = String(inches);
+    if (numerator > 0) {
+        const fraction = `${numerator}/${denominator}`;
+        inchText = inches > 0 ? `${inches}-${fraction}` : fraction;
+    }
+
+    const feetText = feet > 0 ? `${feet}' ` : "";
     const sign = value < 0 && totalParts > 0 ? "-" : "";
-    return sign + feet + " ft " + inches + fraction + " in";
+    return `${sign}${feetText}${inchText}"`;
 }
 
 function drawChart(panel) {

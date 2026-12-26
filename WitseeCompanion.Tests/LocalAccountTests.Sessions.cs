@@ -314,22 +314,22 @@ public sealed partial class LocalAccountTests
             Assert.Contains("<td>18.79</td>", imperial);
             Assert.Contains("data-column=\"release-height\">Release height (ft/in)</th>", imperial);
             Assert.Contains("data-column=\"approach-time\">Approach time (s)</th>", imperial);
-            Assert.Contains("<td>0 ft 7-1/16 in</td>", imperial);
+            Assert.Contains("<td>7-1/16\"</td>", WebUtility.HtmlDecode(imperial));
             Assert.Contains("data-point-value=\"18.79", imperial);
-            var imperialThrow = await admin.GetStringAsync("/Sessions/101/Throws/1");
+            var imperialThrow = WebUtility.HtmlDecode(await admin.GetStringAsync("/Sessions/101/Throws/1"));
             Assert.Contains("<dt>Loft (ft/in)</dt>", imperialThrow);
-            Assert.Contains("<dd>4 ft 1-3/16 in</dd>", imperialThrow);
+            Assert.Contains("<dd>4' 1-3/16\"</dd>", imperialThrow);
             Assert.Contains("<dt>PAP right (ft/in)</dt>", imperialThrow);
-            Assert.Contains("<dd>0 ft 2 in</dd>", imperialThrow);
+            Assert.Contains("<dd>2\"</dd>", imperialThrow);
 
             (string Label, string Value)[] imperialMeasurements =
             [
-                ("Swing height (ft/in)", "3 ft 1-3/8 in"),
-                ("Release height (ft/in)", "0 ft 7-1/16 in"),
-                ("Skid distance (ft/in)", "41 ft 8 in"),
-                ("Hook distance (ft/in)", "13 ft 5-7/16 in"),
-                ("Roll distance (ft/in)", "0 ft 0 in"),
-                ("Approach length (ft/in)", "12 ft 0-1/8 in"),
+                ("Swing height (ft/in)", "3' 1-3/8\""),
+                ("Release height (ft/in)", "7-1/16\""),
+                ("Skid distance (ft/in)", "41' 8\""),
+                ("Hook distance (ft/in)", "13' 5-7/16\""),
+                ("Roll distance (ft/in)", "0\""),
+                ("Approach length (ft/in)", "12' 1/8\""),
                 ("Downswing time (s)", "0.42"),
                 ("Approach time (s)", "2.35"),
                 ("Pushaway time (s)", "1.15"),
@@ -341,7 +341,7 @@ public sealed partial class LocalAccountTests
                 Assert.Matches($"<dt>{Regex.Escape(label)}</dt>\\s*<dd>{Regex.Escape(value)}</dd>", imperialThrow);
             }
 
-            Assert.Contains("<strong>0 ft 7-1/16 in</strong>", imperial);
+            Assert.Contains("<strong>7-1/16\"</strong>", WebUtility.HtmlDecode(imperial));
             Assert.Contains("data-feet-and-inches=\"true\"", imperial);
 
             using var saved = await PostDisplayUnitsAsync(admin, "Metric");
