@@ -18,7 +18,7 @@ The installer verifies the archive, installs the ASP.NET Core runtime, and enabl
 
 ### Publish the installer on GitHub
 
-In GitHub, open **Actions → Publish Proxmox release → Run workflow**. Select `main` for a stable release, or select a branch whose GitVersion calculation produces a prerelease. The workflow uses GitVersion to calculate the version from Git history, runs the offline tests, and builds and verifies the package. It then tags the built commit with the version itself, such as `0.5.2`, before publishing the Linux x64 archive, checksum, installer, and updater. [Manually running a workflow](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+In GitHub, open **Actions → Publish Witsee Companion release → Run workflow**. Select `main` for a stable release, or select a branch whose GitVersion calculation produces a prerelease. The workflow uses GitVersion to calculate the version from Git history, runs the offline tests, and builds and verifies the package. It then tags the built commit with the version itself, such as `0.5.2`, before publishing the Linux x64 archive, checksum, installer, and updater. Release notes include commit subjects, GitHub’s generated pull request notes, and installer instructions. [Manually running a workflow](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
 GitVersion bumps the patch version by default. Include `+semver: minor` or `+semver: major` in a commit message on `main` to request a larger bump. If publication fails after the tag is pushed, rerun the failed job to finish publishing the same version. [GitVersion version increments](https://gitversion.net/docs/reference/version-increments)
 

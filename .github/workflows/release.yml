@@ -1,4 +1,4 @@
-name: Publish Proxmox release
+name: Publish Witsee Companion release
 
 on:
   workflow_dispatch:
@@ -58,7 +58,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: proxmox-release
+          name: witsee-companion-release
           path: ${{ runner.temp }}/release/
           if-no-files-found: error
           overwrite: true
@@ -77,7 +77,7 @@ jobs:
 
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: proxmox-release
+          name: witsee-companion-release
           path: release
 
       - name: Create and push version tag
@@ -104,8 +104,35 @@ jobs:
               exit 0
             fi
           else
-            notes="$RUNNER_TEMP/proxmox-release-notes.md"
+            # Use published releases on this branch and skip prereleases for stable releases.
+            published_tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '.[] | select(.draft == false) | .tag_name')
+            matches=()
+            while IFS= read -r candidate; do
+              if [[ $candidate == "$tag" || ! $candidate =~ ^[vV]?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+                continue
+              fi
+              if [[ $tag != *-* && $candidate == *-* ]]; then
+                continue
+              fi
+              matches+=(--match "$candidate")
+            done <<< "$published_tags"
+
+            options=(--draft --verify-tag --title "Witsee Companion $tag" --generate-notes)
+            range=$tag
+            if (( ${#matches[@]} )) &&
+              previous=$(git describe --tags --first-parent --abbrev=0 "${matches[@]}" "$tag"); then
+              range="$previous..$tag"
+              options+=(--notes-start-tag "$previous")
+            fi
+
+            # GitHub's generated notes cover PRs. Include commits made directly on the release branch.
+            commits=$(git log --first-parent --no-merges --format='- %s (%h)' "$range" --)
+            notes="$RUNNER_TEMP/release-notes.md"
             {
+              if [[ -n $commits ]]; then
+                printf '%s\n\n' '### Commit summary' "$commits"
+              fi
               printf '%s\n\n' '### Native Debian installer' 'Run as root on a Debian 13 amd64 system with systemd, including a Debian guest on Proxmox. Make sure curl and ca-certificates are installed. Enter your public hostname at the installer prompt.'
               printf '%s\n' '```sh' "installer=\$(mktemp)"
               printf "curl -fsSL -o \"\$installer\" https://github.com/%s/releases/download/%s/install-proxmox.sh && bash \"\$installer\"\n" "$GITHUB_REPOSITORY" "$tag"
@@ -114,7 +141,7 @@ jobs:
               printf 'Upgrading from a v-prefixed release? [Refresh the updater first](https://github.com/%s/blob/%s/deploy/proxmox/README.md#refresh-the-updater-from-an-older-release).\n\n' "$GITHUB_REPOSITORY" "$tag"
               printf '[Install and setup guide](https://github.com/%s/blob/%s/deploy/proxmox/README.md)\n' "$GITHUB_REPOSITORY" "$tag"
             } > "$notes"
-            options=(--draft --verify-tag --generate-notes --notes-file "$notes")
+            options+=(--notes-file "$notes")
             if [[ $tag == *-* ]]; then
               options+=(--prerelease)
             fi
