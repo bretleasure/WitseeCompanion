@@ -1,6 +1,6 @@
 # Witsee Companion web host
 
-Witsee Companion is an independent project for self-hosting your Witsee bowling archive. Support is best effort.
+Witsee Companion is an independent project for self-hosting your Witsee bowling archive.
 
 ## Run locally
 
