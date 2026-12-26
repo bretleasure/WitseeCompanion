@@ -13,6 +13,7 @@ public sealed class IndexModel(
     UserManager<IdentityUser> users) : PageModel
 {
     public IReadOnlyList<SessionSummary> Sessions { get; private set; } = [];
+    public IReadOnlyList<SessionCardMetric> CardMetrics => SessionCardStats.DefaultMetrics;
     public bool HasConnection { get; private set; }
 
     [TempData]

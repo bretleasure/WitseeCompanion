@@ -66,7 +66,13 @@ public sealed class DetailsModel(
         return Page();
     }
 
-    public async Task<IActionResult> OnGetBallPreviewAsync(long id, string? sourceId, CancellationToken cancellationToken)
+    public Task<IActionResult> OnGetBallPreviewAsync(long id, string? sourceId, CancellationToken cancellationToken) =>
+        ReadPreviewAsync(id, sourceId, includeStats: false, cancellationToken);
+
+    public Task<IActionResult> OnGetCardPreviewAsync(long id, string? sourceId, CancellationToken cancellationToken) =>
+        ReadPreviewAsync(id, sourceId, includeStats: true, cancellationToken);
+
+    private async Task<IActionResult> ReadPreviewAsync(long id, string? sourceId, bool includeStats, CancellationToken cancellationToken)
     {
         if (users.GetUserId(User) is not { } userId)
         {
@@ -74,17 +80,25 @@ public sealed class DetailsModel(
         }
 
         await LoadAsync(userId, sourceId, id, cancellationToken);
-        if (Overview is null)
+        if (Overview is not { } overview)
         {
             return NotFound();
         }
 
-        return new JsonResult(Overview.Balls.Select(ball => new
+        var balls = overview.Balls.Select(ball => new
         {
             ball.Name,
             PhotoUrl = GetBallPhotoUrl(ball.Key),
             Color = GetBallColor(ball.Key)
-        }));
+        });
+        if (!includeStats)
+        {
+            return new JsonResult(balls);
+        }
+
+        var units = await measurements.ReadAsync(userId, cancellationToken);
+        var stats = SessionCardStats.Format(overview, SessionCardStats.DefaultMetrics, units);
+        return new JsonResult(new { Balls = balls, Stats = stats });
     }
 
     public async Task<IActionResult> OnPostBallPhotoAsync(

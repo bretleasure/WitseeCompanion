@@ -30,9 +30,10 @@ public sealed record BaselineDashboard(
                 var date = session.Summary.Date?.ToString("MMM d, yyyy");
                 var axisLabel = session.Summary.Date?.ToString("MMM d") ?? $"Session {session.Summary.Id}";
                 var label = date is null ? session.Summary.Name : $"{session.Summary.Name} · {date}";
-                return new BaselinePoint(label, axisLabel, Mean(session.Throws.Select(metric.ReadMeasurement)), session.Summary.Id, session.Summary.SourceId);
+                return new BaselinePoint(label, axisLabel, MeasurementAverage.Calculate(session.Throws.Select(metric.ReadMeasurement)),
+                    session.Summary.Id, session.Summary.SourceId);
             }).ToList();
-            return new BaselineSeries(metric, Mean(points.Select(point => point.Value)), points);
+            return new BaselineSeries(metric, MeasurementAverage.Calculate(points.Select(point => point.Value)), points);
         }).ToList(), included, partial);
     }
 
@@ -46,19 +47,7 @@ public sealed record BaselineDashboard(
                 var axisLabel = item.ThrowNumber > 0 ? $"#{item.ThrowNumber}" : item.Id.ToString();
                 return new BaselinePoint(label, axisLabel, metric.ReadMeasurement(item));
             }).ToList();
-            return new BaselineSeries(metric, Mean(points.Select(point => point.Value)), points);
+            return new BaselineSeries(metric, MeasurementAverage.Calculate(points.Select(point => point.Value)), points);
         }).ToList(), null, session.Partial);
-    }
-
-    private static double? Mean(IEnumerable<double?> values)
-    {
-        var valid = values.OfType<double>().ToArray();
-        if (valid.Length == 0)
-        {
-            return null;
-        }
-
-        var mean = valid.Sum(value => value / valid.Length);
-        return double.IsFinite(mean) ? mean : null;
     }
 }

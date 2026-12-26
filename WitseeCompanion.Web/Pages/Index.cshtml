@@ -27,30 +27,43 @@
     <div class="session-grid">
         @foreach (var session in Model.Sessions)
         {
-            <article class="session-card">
+            <article class="session-card"
+                     data-preview-url="@Url.Page("/Sessions/Details", "CardPreview", new { id = session.Id, sourceId = session.SourceId })">
                 <a class="session-card-link" asp-page="/Sessions/Details" asp-route-id="@session.Id"
                    asp-route-sourceId="@session.SourceId" aria-labelledby="session-title-@session.SourceId-@session.Id">
-                    <div class="session-card-body">
-                        <div class="session-meta">
-                            @if (session.Date is { } date)
-                            {
-                                <time datetime="@date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)">@date.ToString("MMM d, yyyy")</time>
-                            }
-                            else
-                            {
-                                <span>Date unavailable</span>
-                            }
-                            <span>@session.ThrowCountLabel</span>
-                        </div>
-                        <h2 id="session-title-@session.SourceId-@session.Id">@session.Name</h2>
+                    <div class="session-card-top">
+                        @if (session.Date is { } date)
+                        {
+                            <time datetime="@date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)">@date.ToString("MMM d, yyyy")</time>
+                        }
+                        else
+                        {
+                            <span>Date unavailable</span>
+                        }
+                        <ul class="session-preview" aria-label="Bowling balls" data-ball-preview>
+                            <li>
+                                <span class="ball-placeholder" aria-hidden="true"></span>
+                                <span class="visually-hidden">Ball details in session</span>
+                            </li>
+                        </ul>
                     </div>
-                    <ul class="session-preview" aria-label="Bowling balls"
-                        data-preview-url="@Url.Page("/Sessions/Details", "BallPreview", new { id = session.Id, sourceId = session.SourceId })">
-                        <li class="ball-preview">
-                            <span class="ball-placeholder" aria-hidden="true"></span>
-                            <span>Ball details in session</span>
-                        </li>
-                    </ul>
+                    <h2 id="session-title-@session.SourceId-@session.Id">@session.Name</h2>
+                    <dl class="session-card-stats">
+                        @foreach (var metric in Model.CardMetrics)
+                        {
+                            <div data-session-stat="@metric.Key">
+                                <dt title="@metric.AveragedColumn?.Label">@metric.Title</dt>
+                                @if (metric.InitialValue(session) is { } value)
+                                {
+                                    <dd>@value</dd>
+                                }
+                                else
+                                {
+                                    <dd><span aria-hidden="true">—</span><span class="visually-hidden">Unavailable</span></dd>
+                                }
+                            </div>
+                        }
+                    </dl>
                 </a>
             </article>
         }

@@ -640,7 +640,9 @@ button:disabled {
 .session-card-link {
     display: flex;
     flex-direction: column;
+    gap: 0.65rem;
     height: 100%;
+    padding: clamp(0.85rem, 2vw, 1.25rem);
     color: var(--page-text);
     text-decoration: none;
 }
@@ -669,18 +671,59 @@ button:disabled {
     }
 }
 
-.session-card-body {
-    display: grid;
-    gap: 0.55rem;
-    padding: 1.15rem 1.25rem;
+.session-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 2rem;
+    gap: 0.65rem;
+    color: var(--accent);
+    font-size: 0.85rem;
 }
 
-.session-card-body h2 {
+.session-card-link h2 {
     margin: 0;
     color: var(--page-text);
     font-size: clamp(1.18rem, 3vw, 1.4rem);
     line-height: 1.25;
     overflow-wrap: anywhere;
+}
+
+.session-card-stats {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    margin: auto 0 0;
+    padding-top: 0.35rem;
+}
+
+.session-card-stats > div {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 2;
+    row-gap: 0.2rem;
+    overflow-wrap: anywhere;
+}
+
+.session-card-stats dt {
+    color: var(--muted-text);
+    font-size: 0.8rem;
+    line-height: 1.3;
+}
+
+.session-card-stats dd {
+    margin: 0;
+    font-size: clamp(1rem, 2.5vw, 1.2rem);
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+}
+
+.session-card-unit,
+.session-preview-more {
+    color: var(--muted-text);
+    font-size: 0.75rem;
+    white-space: nowrap;
 }
 
 .session-meta {
@@ -702,13 +745,20 @@ button:disabled {
 
 .session-preview {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem 1rem;
-    margin-top: auto;
-    padding: 0.85rem 1.25rem;
-    border-top: 1px solid color-mix(in srgb, var(--border) 35%, transparent);
-    border-radius: 0 0 1rem 1rem;
-    background: color-mix(in srgb, var(--panel-background) 35%, var(--page-background));
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.session-preview > li {
+    display: flex;
+    align-items: center;
+}
+
+.session-preview .ball-placeholder,
+.session-preview .ball-thumbnail {
+    width: 2rem;
+    height: 2rem;
 }
 
 .ball-preview {

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -37,24 +38,37 @@ public sealed partial class LocalAccountTests
         var index = await admin.GetStringAsync("/");
         Assert.Contains("Saturday league", index);
         Assert.Contains("Nov 22, 2026", index);
-        Assert.Contains("3 throws", index);
+        Assert.Contains("data-session-stat=\"throw-count\"", index);
         Assert.Contains("Back-up ball practice", index);
         Assert.Contains("Session without ball metadata", index);
         Assert.True(index.IndexOf("Saturday league", StringComparison.Ordinal) <
             index.IndexOf("Back-up ball practice", StringComparison.Ordinal));
-        Assert.Contains("handler=BallPreview", index);
+        Assert.Contains("handler=CardPreview", index);
+        Assert.Contains("data-session-stat=\"release-speed\"", index);
+        Assert.Contains("data-session-stat=\"release-rpm\"", index);
         Assert.Empty(requests);
 
-        var multiBall = await ReadBallPreviewAsync(admin, 101);
+        var card = await admin.GetFromJsonAsync<SessionCardPreview>("/Sessions/101?handler=CardPreview");
+        Assert.NotNull(card);
+        var multiBall = card.Balls;
         Assert.Equal(new[] { "Phase II", "Spare Ball" }, multiBall.Select(ball => ball.Name));
         Assert.All(multiBall, ball => Assert.Null(ball.PhotoUrl));
+        Assert.Equal(new[]
+        {
+            new SessionCardStat("throw-count", "3", null),
+            new SessionCardStat("release-rpm", "250", null),
+            new SessionCardStat("release-speed", "18.79", "mph")
+        }, card.Stats);
         Assert.Empty(requests);
 
         var detail = await admin.GetStringAsync("/Sessions/102");
         Assert.Contains("Back-up ball practice", detail);
         Assert.Contains("Phase II", detail);
         Assert.Contains("1 throw", detail);
-        Assert.Equal("Unknown ball", Assert.Single(await ReadBallPreviewAsync(admin, 103)).Name);
+        var unknownCard = await admin.GetFromJsonAsync<SessionCardPreview>("/Sessions/103?handler=CardPreview");
+        Assert.NotNull(unknownCard);
+        Assert.Equal("Unknown ball", Assert.Single(unknownCard.Balls).Name);
+        Assert.All(unknownCard.Stats.Where(stat => stat.Key != "throw-count"), stat => Assert.Null(stat.Value));
 
         var throwPage = await admin.GetStringAsync("/Sessions/101/Throws/1");
         Assert.Contains("Throw #1", throwPage);
@@ -416,6 +430,9 @@ public sealed partial class LocalAccountTests
             var metric = await admin.GetStringAsync("/Sessions/101");
             Assert.Contains("data-column=\"release-speed\">Release speed (km/h)</th>", metric);
             Assert.Contains("<td>30.24</td>", metric);
+            var card = await admin.GetFromJsonAsync<SessionCardPreview>("/Sessions/101?handler=CardPreview");
+            Assert.NotNull(card);
+            Assert.Contains(new SessionCardStat("release-speed", "30.24", "km/h"), card.Stats);
             var metricThrow = await admin.GetStringAsync("/Sessions/101/Throws/1");
             Assert.Contains("<dt>Loft (m)</dt>", metricThrow);
             Assert.Contains("<dd>1.25</dd>", metricThrow);
@@ -570,5 +587,6 @@ public sealed partial class LocalAccountTests
         };
     }
 
+    private sealed record SessionCardPreview(SessionBallPreview[] Balls, SessionCardStat[] Stats);
     private sealed record SessionBallPreview(string Name, string? PhotoUrl, string? Color);
 }
