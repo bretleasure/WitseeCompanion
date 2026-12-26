@@ -1,7 +1,5 @@
 [![Witsee Companion banner showing the Sessions dashboard on desktop and mobile beside a bowling ball on a lane](docs/screenshots/readme-banner.jpg)](#screenshots)
 
-# Witsee Companion
-
 Witsee Companion is a self-hosted bowling journal for the [Witsee Shot Insight sensor](https://www.witsee.com/). Record your throws with the Witsee app, then use your Witsee API token to import available sessions, throws, and measurements into a local SQLite archive. You can review saved history even when Witsee is offline.
 
 This project is independent of Witsee Tech, UAB.
