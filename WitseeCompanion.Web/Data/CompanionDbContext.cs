@@ -14,6 +14,7 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
     public DbSet<OidcSettings> OidcSettings => Set<OidcSettings>();
     public DbSet<SetupState> SetupStates => Set<SetupState>();
     public DbSet<BallPhoto> BallPhotos => Set<BallPhoto>();
+    public DbSet<BallColorPreference> BallColorPreferences => Set<BallColorPreference>();
     public DbSet<BaselineExclusion> BaselineExclusions => Set<BaselineExclusion>();
     public DbSet<MeasurementPreference> MeasurementPreferences => Set<MeasurementPreference>();
     public DbSet<ThrowColumnPreference> ThrowColumnPreferences => Set<ThrowColumnPreference>();
@@ -55,6 +56,12 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
         {
             photo.HasKey(item => new { item.UserId, item.SourceId, item.IsUserBall, item.BallId });
             photo.HasOne<IdentityUser>().WithMany().HasForeignKey(item => item.UserId);
+        });
+
+        builder.Entity<BallColorPreference>(color =>
+        {
+            color.HasKey(item => new { item.UserId, item.SourceId, item.IsUserBall, item.BallId });
+            color.HasOne<ArchiveSource>().WithMany().HasForeignKey(item => new { item.UserId, item.SourceId });
         });
 
         builder.Entity<BaselineExclusion>(exclusion =>

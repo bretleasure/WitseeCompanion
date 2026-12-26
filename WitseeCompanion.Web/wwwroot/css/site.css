@@ -708,13 +708,23 @@ button:disabled {
 }
 
 .ball-placeholder {
-    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+    --ball-color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--ball-color) 40%, var(--border));
     background:
         radial-gradient(circle at 58% 28%, var(--panel-background) 0 4%, transparent 5%),
         radial-gradient(circle at 73% 36%, var(--panel-background) 0 4%, transparent 5%),
         radial-gradient(circle at 57% 52%, var(--panel-background) 0 5%, transparent 6%),
-        radial-gradient(circle at 24% 20%, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--page-text)));
+        radial-gradient(circle at 24% 20%, var(--ball-color), color-mix(in srgb, var(--ball-color) 55%, var(--page-text)));
 }
+
+.ball-placeholder[data-ball-color="red"] { --ball-color: #e56568; }
+.ball-placeholder[data-ball-color="orange"] { --ball-color: #ee8b51; }
+.ball-placeholder[data-ball-color="gold"] { --ball-color: #e6c051; }
+.ball-placeholder[data-ball-color="green"] { --ball-color: #79c46a; }
+.ball-placeholder[data-ball-color="teal"] { --ball-color: #57c5bf; }
+.ball-placeholder[data-ball-color="purple"] { --ball-color: #a987e4; }
+.ball-placeholder[data-ball-color="pink"] { --ball-color: #e689bd; }
+.ball-placeholder[data-ball-color="slate"] { --ball-color: #8696b0; }
 
 .ball-thumbnail {
     object-fit: cover;
@@ -752,6 +762,7 @@ button:disabled {
     padding: 1rem 1.25rem;
 }
 
+.equipment-ball h2,
 .equipment-ball h3 {
     margin: 0;
     font-size: 1rem;
@@ -779,6 +790,66 @@ button:disabled {
 
 .equipment-ball input[type="file"] {
     min-width: 0;
+}
+
+.ball-manager-grid {
+    align-items: start;
+}
+
+.ball-editor-controls [data-ball-color-form] {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-block-start: 1px solid var(--border);
+}
+
+.ball-palette {
+    display: grid;
+    min-width: 0;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.ball-palette legend {
+    padding: 0;
+    font-weight: 650;
+}
+
+.ball-palette .field-help {
+    margin: 0;
+}
+
+.ball-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.ball-swatch {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    cursor: pointer;
+}
+
+.ball-swatch:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--raised-background);
+}
+
+.ball-swatch input {
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+.equipment-ball .ball-swatch .ball-placeholder {
+    width: 1.1rem;
+    height: 1.1rem;
 }
 
 .throw-section {

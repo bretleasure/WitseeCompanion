@@ -100,7 +100,7 @@ builder.Services.AddSingleton<ArchiveSyncWorker>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ArchiveSyncWorker>());
 builder.Services.AddScoped<SessionBrowser>();
 builder.Services.AddScoped<BaselinePreferences>();
-builder.Services.AddScoped<BallPhotoStore>();
+builder.Services.AddScoped<BallAppearanceStore>();
 builder.Services.AddScoped<ThrowColumnPreferences>();
 builder.Services.AddScoped<MeasurementPreferences>();
 builder.Services.AddWitseeCompanion(builder.Configuration);

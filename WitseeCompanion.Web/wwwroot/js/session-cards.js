@@ -3,7 +3,7 @@ const visible = new Set();
 const maxConcurrent = 3;
 let active = 0;
 
-function makeBallItem(name, photoUrl) {
+function makeBallItem(name, photoUrl, color) {
     const row = document.createElement("li");
     row.className = "ball-preview";
 
@@ -15,6 +15,7 @@ function makeBallItem(name, photoUrl) {
         picture.loading = "lazy";
     } else {
         picture.className = "ball-placeholder";
+        if (color) picture.dataset.ballColor = color;
         picture.setAttribute("aria-hidden", "true");
     }
 
@@ -34,7 +35,7 @@ async function enrich(preview) {
         }
 
         const balls = await response.json();
-        preview.replaceChildren(...balls.map(ball => makeBallItem(ball.name, ball.photoUrl)));
+        preview.replaceChildren(...balls.map(ball => makeBallItem(ball.name, ball.photoUrl, ball.color)));
     } catch {
         preview.replaceChildren(makeBallItem("Ball details unavailable"));
     }

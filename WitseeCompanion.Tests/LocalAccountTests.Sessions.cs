@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
 using WitseeCompanion.Web.Sessions;
@@ -253,6 +254,58 @@ public sealed partial class LocalAccountTests
         Assert.Null(Assert.Single(await ReadBallPreviewAsync(member, 102)).PhotoUrl);
         using var memberPhoto = await member.GetAsync(BallPhotoUrl);
         Assert.Equal(HttpStatusCode.NotFound, memberPhoto.StatusCode);
+
+        const string manager = "/Settings/Balls";
+        var managementPage = await admin.GetStringAsync(manager);
+        Assert.Single(Regex.Matches(managementPage, "<h2>Phase II</h2>"));
+        var ownerPhotoUrl = new Uri(admin.BaseAddress!, otherSession.PhotoUrl);
+        var sourceId = QueryHelpers.ParseQuery(ownerPhotoUrl.Query)["sourceId"].ToString();
+        var editPath = QueryHelpers.AddQueryString(manager, new Dictionary<string, string?>
+        {
+            ["sourceId"] = sourceId,
+            ["kind"] = "library",
+            ["ballId"] = "301"
+        });
+
+        async Task<HttpResponseMessage> EditBallAsync(HttpClient client, string action, string? color = null)
+        {
+            var token = await ReadFormTokenAsync(client, manager);
+            using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token,
+                ["action"] = action,
+                ["color"] = color ?? ""
+            });
+            return await client.PostAsync(editPath, form);
+        }
+
+        using var forged = await EditBallAsync(member, "save-color", "red");
+        Assert.Equal(HttpStatusCode.NotFound, forged.StatusCode);
+
+        using var colored = await EditBallAsync(admin, "save-color", "teal");
+        Assert.Equal(manager, GetLocalRedirect(colored));
+        using var removed = await EditBallAsync(admin, "remove-photo");
+        Assert.Equal(manager, GetLocalRedirect(removed));
+        var restored = Assert.Single(await ReadBallPreviewAsync(admin, 102));
+        Assert.Null(restored.PhotoUrl);
+        Assert.Equal("teal", restored.Color);
+        var restoredSession = await admin.GetStringAsync("/Sessions/101");
+        Assert.Contains("data-ball-color=\"teal\"", restoredSession);
+        Assert.Contains("<td>Phase II</td>", restoredSession);
+
+        using var uploadForm = new MultipartFormDataContent
+        {
+            { new StringContent(await ReadFormTokenAsync(admin, manager)), "__RequestVerificationToken" },
+            { new StringContent("upload"), "action" },
+            { new ByteArrayContent(PhotoPng()), "photo", "ball.png" }
+        };
+        using var managedUpload = await admin.PostAsync(editPath, uploadForm);
+        Assert.Equal(manager, GetLocalRedirect(managedUpload));
+        Assert.Equal(otherSession.PhotoUrl, Assert.Single(await ReadBallPreviewAsync(admin, 102)).PhotoUrl);
+
+        using var reset = await EditBallAsync(admin, "reset-color");
+        Assert.Equal(manager, GetLocalRedirect(reset));
+        Assert.Null(Assert.Single(await ReadBallPreviewAsync(admin, 102)).Color);
     }
 
     [Fact]
@@ -513,5 +566,5 @@ public sealed partial class LocalAccountTests
         };
     }
 
-    private sealed record SessionBallPreview(string Name, string? PhotoUrl);
+    private sealed record SessionBallPreview(string Name, string? PhotoUrl, string? Color);
 }

@@ -331,6 +331,29 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.ToTable("ArchivedThrows");
                 });
 
+            modelBuilder.Entity("WitseeCompanion.Web.Data.BallColorPreference", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsUserBall")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("BallId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UserId", "SourceId", "IsUserBall", "BallId");
+
+                    b.ToTable("BallColorPreferences");
+                });
+
             modelBuilder.Entity("WitseeCompanion.Web.Data.BallPhoto", b =>
                 {
                     b.Property<string>("UserId")
@@ -561,6 +584,15 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.HasOne("WitseeCompanion.Web.Data.ArchivedSession", null)
                         .WithMany("Throws")
                         .HasForeignKey("UserId", "SourceId", "SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WitseeCompanion.Web.Data.BallColorPreference", b =>
+                {
+                    b.HasOne("WitseeCompanion.Web.Data.ArchiveSource", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "SourceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

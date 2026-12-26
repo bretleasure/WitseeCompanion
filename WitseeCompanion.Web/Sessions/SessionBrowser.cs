@@ -15,6 +15,40 @@ public sealed class SessionBrowser(ArchiveStore archive, BaselinePreferences bas
             .ToList();
     }
 
+    public async Task<IReadOnlyList<ArchivedBall>> ListBallsAsync(string userId, string? sourceId, CancellationToken cancellationToken)
+    {
+        var sessions = await archive.ReadEquipmentAsync(userId, sourceId, cancellationToken);
+        var balls = new Dictionary<(string SourceId, BallKey Key), ArchivedBall>();
+        foreach (var session in sessions.OrderByDescending(item => item.Session.CreatedAt ?? item.Session.EndedAt)
+                     .ThenByDescending(item => item.Session.Id))
+        {
+            var summary = SessionSummary.FromArchive(session.SourceId, session.Session, session.Throws.Count);
+            var libraryKeys = BallKey.FindLibraryKeysByCatalogId(session.Throws);
+            foreach (var ball in SessionBall.FromWitsee(session.Session, session.Throws, libraryKeys))
+            {
+                if (ball.Key is not { } key)
+                {
+                    continue;
+                }
+
+                var identity = (session.SourceId, key);
+                if (!balls.TryGetValue(identity, out var saved))
+                {
+                    balls.Add(identity, new ArchivedBall(key, ball.Name, summary));
+                }
+                else if (saved.Name == $"Ball #{key.Id}" && ball.Name != saved.Name)
+                {
+                    balls[identity] = saved with { Name = ball.Name };
+                }
+            }
+        }
+
+        return balls.Values.OrderBy(ball => ball.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ThenByDescending(ball => ball.LastUsed.Date).ThenBy(ball => ball.LastUsed.SourceId, StringComparer.Ordinal)
+            .ThenBy(ball => ball.Key.Kind, StringComparer.Ordinal).ThenBy(ball => ball.Key.Id)
+            .ToList();
+    }
+
     public async Task<SessionSummary?> FindSummaryAsync(
         string userId, string? sourceId, long sessionId, CancellationToken cancellationToken)
     {
@@ -81,14 +115,18 @@ public sealed record SessionSummary(string SourceId, long Id, string Name, DateT
 {
     public string ThrowCountLabel => ThrowCount == 1 ? "1 throw" : $"{ThrowCount} throws";
 
-    internal static SessionSummary FromArchive(ArchivedSessionSummary session) => new(
-        session.SourceId, session.Session.Id,
-        string.IsNullOrWhiteSpace(session.Session.Name) ? "Untitled session" : session.Session.Name,
-        session.Session.CreatedAt ?? session.Session.EndedAt, session.ThrowCount);
+    internal static SessionSummary FromArchive(ArchivedSessionSummary session) =>
+        FromArchive(session.SourceId, session.Session, session.ThrowCount);
+
+    internal static SessionSummary FromArchive(string sourceId, SessionDto session, int throwCount) => new(
+        sourceId, session.Id, string.IsNullOrWhiteSpace(session.Name) ? "Untitled session" : session.Name,
+        session.CreatedAt ?? session.EndedAt, throwCount);
 }
 
 public sealed record ThrowOverview(
     SessionSummary Session, ThrowDto Summary, CalculationDto? Calculation, VisualizationDto? Visualization);
+
+public sealed record ArchivedBall(BallKey Key, string Name, SessionSummary LastUsed);
 
 public sealed record SessionOverview(SessionSummary Summary, IReadOnlyList<SessionBall> Balls)
 {

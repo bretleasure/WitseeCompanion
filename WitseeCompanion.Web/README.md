@@ -84,6 +84,8 @@ Open a session card to see its date, throw count, and bowling balls. Use **Add p
 
 Companion uses ball IDs and names from Witsee to identify each ball. Photos stay on your server.
 
+Use **Settings → Manage bowling balls** to upload, replace, or remove photos for balls in your archive. You can also choose a color for the default ball icon. Removing a photo brings back the icon with its saved color. Use **Reset color** to restore the default.
+
 ## Delete archived history
 
 Open a session and select **Delete session**, or open a throw and select **Delete throw**. Check the named item on the confirmation page and select **Delete from Companion**. This removes only the copy stored on your Companion server. Companion skips that item on later imports from the same Witsee source. Deleting a session also removes its archived throws. Deleting an individual throw keeps the other throws and their original numbers. The action works with or without a Witsee connection.

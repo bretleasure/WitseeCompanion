@@ -1,0 +1,102 @@
+@page
+@using WitseeCompanion.Web.Pages.Settings
+@model WitseeCompanion.Web.Pages.Settings.BallsModel
+@{
+    ViewData["Title"] = "Manage bowling balls";
+}
+
+<a class="back-link" asp-page="/Settings/Index">Settings</a>
+<section class="workspace" aria-labelledby="manage-balls-heading">
+    <header class="workspace-heading">
+        <h1 id="manage-balls-heading">Manage bowling balls</h1>
+        <p>Set a ball photo or choose the default icon color for your sessions.</p>
+    </header>
+
+    @if (Model.StatusMessage is { } status)
+    {
+        <p class="workspace-status" role="status">@status</p>
+    }
+    @if (Model.ErrorMessage is { } error)
+    {
+        <p class="workspace-status form-errors" role="alert">@error</p>
+    }
+
+    @if (Model.Balls.Count == 0)
+    {
+        <p>Balls will appear here after you import sessions that identify them. <a asp-page="/Settings/Index">Open archive settings</a></p>
+    }
+    else
+    {
+        <ul class="equipment-grid ball-manager-grid">
+            @foreach (var card in Model.Balls)
+            {
+                var ball = card.Ball;
+                var sourceId = ball.LastUsed.SourceId;
+                var inputId = $"photo-{sourceId}-{ball.Key.Kind}-{ball.Key.Id}";
+                <li class="equipment-ball" data-ball-editor>
+                    <div class="ball-preview">
+                        @if (card.PhotoUrl is { } photoUrl)
+                        {
+                            <img class="ball-thumbnail" alt="" src="@photoUrl" loading="lazy" />
+                        }
+                        else
+                        {
+                            <span class="ball-placeholder" data-ball-color="@card.Color" data-ball-color-preview aria-hidden="true"></span>
+                        }
+                        <div>
+                            <h2>@ball.Name</h2>
+                            <small>Last seen in <a asp-page="/Sessions/Details" asp-route-id="@ball.LastUsed.Id"
+                                                  asp-route-sourceId="@sourceId">@ball.LastUsed.Name</a></small>
+                        </div>
+                    </div>
+
+                    <details class="ball-editor-controls">
+                        <summary>Customize appearance<span class="visually-hidden"> for @ball.Name</span></summary>
+                        <form method="post" asp-page="/Settings/Balls" enctype="multipart/form-data" class="account-form"
+                              asp-route-sourceId="@sourceId" asp-route-kind="@ball.Key.Kind" asp-route-ballId="@ball.Key.Id">
+                            <div class="form-field">
+                                <label for="@inputId">@(card.PhotoUrl is null ? "Upload photo" : "Replace photo")<span class="visually-hidden"> for @ball.Name</span></label>
+                                <input id="@inputId" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required />
+                                <small>JPEG, PNG, or WebP up to 8 MB and 24 megapixels.</small>
+                            </div>
+                            <button type="submit" name="action" value="upload">Save photo</button>
+                        </form>
+                        @if (card.PhotoUrl is not null)
+                        {
+                            <form method="post" asp-page="/Settings/Balls" class="detail-actions"
+                                  asp-route-sourceId="@sourceId" asp-route-kind="@ball.Key.Kind" asp-route-ballId="@ball.Key.Id">
+                                <button type="submit" name="action" value="remove-photo" class="secondary-action">Remove photo</button>
+                            </form>
+                        }
+                        <form method="post" asp-page="/Settings/Balls" class="account-form" data-ball-color-form
+                              asp-route-sourceId="@sourceId" asp-route-kind="@ball.Key.Kind" asp-route-ballId="@ball.Key.Id">
+                            <fieldset class="ball-palette">
+                                <legend>Default ball color</legend>
+                                <p class="field-help">Shown when this ball has no photo.</p>
+                                <span class="ball-placeholder" data-ball-color="@card.Color" data-ball-color-preview aria-hidden="true"></span>
+                                <div class="ball-swatches">
+                                    @foreach (var color in BallsModel.Palette)
+                                    {
+                                        <label class="ball-swatch">
+                                            <input type="radio" name="color" value="@color.Value" checked="@(color.Value == (card.Color ?? ""))" />
+                                            <span class="ball-placeholder" data-ball-color="@color.Value" aria-hidden="true"></span>
+                                            @color.Label
+                                        </label>
+                                    }
+                                </div>
+                            </fieldset>
+                            <div class="preference-actions">
+                                <button type="submit" name="action" value="save-color">Save color</button>
+                                @if (card.Color is not null)
+                                {
+                                    <button type="submit" name="action" value="reset-color" class="secondary-action">Reset color</button>
+                                }
+                            </div>
+                        </form>
+                    </details>
+                </li>
+            }
+        </ul>
+        <script src="~/js/ball-appearance.js" asp-append-version="true" defer></script>
+    }
+</section>

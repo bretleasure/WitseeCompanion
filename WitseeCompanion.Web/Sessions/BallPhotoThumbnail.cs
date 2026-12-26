@@ -5,6 +5,7 @@ namespace WitseeCompanion.Web.Sessions;
 internal static class BallPhotoThumbnail
 {
     public const long MaxUploadBytes = 8 * 1024 * 1024;
+    public const string UploadError = "Choose a valid JPEG, PNG, or WebP photo up to 8 MB and 24 megapixels.";
     private const long MaxPixels = 24_000_000;
     private const int MaxThumbnailEdge = 512;
 

@@ -24,6 +24,25 @@ public sealed class ArchiveStore(CompanionDbContext database)
     public Task<List<ArchivedSessionSummary>> ListSessionsAsync(string userId, CancellationToken cancellationToken) =>
         QuerySessions(userId).ToListAsync(cancellationToken);
 
+    internal async Task<IReadOnlyList<ArchivedSessionEquipment>> ReadEquipmentAsync(
+        string userId, string? sourceId, CancellationToken cancellationToken)
+    {
+        var rows = await database.ArchivedSessions.AsNoTracking().AsSplitQuery()
+            .Where(session => session.UserId == userId && (sourceId == null || session.SourceId == sourceId))
+            .Select(session => new
+            {
+                session.SourceId,
+                session.SessionJson,
+                Throws = session.Throws.Select(item => new { item.SummaryJson, item.CalculationJson }).ToList()
+            })
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(row => new ArchivedSessionEquipment(
+            row.SourceId, ArchiveJson.Read<SessionDto>(row.SessionJson),
+            row.Throws.Select(item => ReadMeasurements(item.SummaryJson, item.CalculationJson))
+                .OrderBy(item => item.ThrowNumber).ThenBy(item => item.Id).ToList())).ToList();
+    }
+
     public async Task<ArchivedSessionSummary?> FindSummaryAsync(
         string userId, string? sourceId, long sessionId, CancellationToken cancellationToken)
     {
@@ -115,6 +134,7 @@ public sealed record ArchiveSummary(
     int Sessions, int Throws, DateTime? LastImportAtUtc, DateTime? LastSuccessfulImportAtUtc, bool LastImportIncomplete);
 
 public sealed record ArchivedSessionSummary(string SourceId, SessionDto Session, int ThrowCount, bool Partial);
+internal sealed record ArchivedSessionEquipment(string SourceId, SessionDto Session, IReadOnlyList<ThrowDto> Throws);
 
 public sealed record ArchivedSessionDetails(SessionDto Session, IReadOnlyList<ArchivedThrowDetails> Throws);
 

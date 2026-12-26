@@ -11,12 +11,13 @@ namespace WitseeCompanion.Web.Pages.Sessions;
 [RequestSizeLimit(BallPhotoThumbnail.MaxUploadBytes + 64 * 1024)]
 [RequestFormLimits(MultipartBodyLengthLimit = BallPhotoThumbnail.MaxUploadBytes)]
 public sealed class DetailsModel(
-    SessionBrowser sessions, BallPhotoStore photos, ThrowColumnPreferences preferences,
+    SessionBrowser sessions, BallAppearanceStore appearance, ThrowColumnPreferences preferences,
     BaselinePreferences baselinePreferences, MeasurementPreferences measurements,
     UserManager<IdentityUser> users) : PageModel
 {
     public SessionOverview? Overview { get; private set; }
     public HashSet<BallKey> PhotoKeys { get; private set; } = [];
+    private Dictionary<BallKey, string> PlaceholderColors { get; set; } = [];
     public string? UploadError { get; private set; }
     public UnitSystem Units { get; private set; }
     public bool IncludeInBaseline { get; private set; } = true;
@@ -28,6 +29,8 @@ public sealed class DetailsModel(
         Overview is { } overview && key is { } photoKey && PhotoKeys.Contains(photoKey)
             ? Url.Page("/Sessions/BallPhoto", new { kind = photoKey.Kind, ballId = photoKey.Id, sourceId = overview.Summary.SourceId })
             : null;
+
+    public string? GetBallColor(BallKey? key) => key is { } ball ? PlaceholderColors.GetValueOrDefault(ball) : null;
 
     public (string Url, string Name)? GetThrowBallPhoto(ThrowDto item, string fallbackName)
     {
@@ -79,7 +82,8 @@ public sealed class DetailsModel(
         return new JsonResult(Overview.Balls.Select(ball => new
         {
             ball.Name,
-            PhotoUrl = GetBallPhotoUrl(ball.Key)
+            PhotoUrl = GetBallPhotoUrl(ball.Key),
+            Color = GetBallColor(ball.Key)
         }));
     }
 
@@ -113,11 +117,15 @@ public sealed class DetailsModel(
         if (thumbnail is null)
         {
             await LoadDisplayPreferencesAsync(userId, overview.Summary, cancellationToken);
-            UploadError = "Choose a valid JPEG, PNG, or WebP photo up to 8 MB and 24 megapixels.";
+            UploadError = BallPhotoThumbnail.UploadError;
             return Page();
         }
 
-        await photos.SaveAsync(userId, overview.Summary.SourceId, key.Value, thumbnail, cancellationToken);
+        if (await appearance.SavePhotoAsync(userId, overview.Summary.SourceId, key.Value, thumbnail, cancellationToken) == 0)
+        {
+            return NotFound();
+        }
+
         StatusMessage = "Ball photo saved.";
         return RedirectToPage("/Sessions/Details", new { id, sourceId });
     }
@@ -178,7 +186,9 @@ public sealed class DetailsModel(
         Overview = await sessions.FindAsync(userId, sourceId, id, cancellationToken);
         if (Overview is not null)
         {
-            PhotoKeys = await photos.FindKeysAsync(userId, Overview.Summary.SourceId, Overview.Balls, cancellationToken);
+            PhotoKeys = await appearance.FindPhotosAsync(userId, Overview.Summary.SourceId,
+                Overview.Balls.Select(ball => ball.Key).OfType<BallKey>(), cancellationToken);
+            PlaceholderColors = await appearance.ReadColorsAsync(userId, Overview.Summary.SourceId, cancellationToken);
         }
     }
 }
