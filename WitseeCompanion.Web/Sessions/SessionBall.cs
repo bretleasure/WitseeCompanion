@@ -13,43 +13,47 @@ public readonly record struct BallKey(bool IsUserBall, long Id)
         _ => null
     };
 
-    internal static BallKey? FromThrow(CalculationDto item)
+    internal static BallKey? FromThrow(CalculationDto item, IReadOnlyDictionary<long, BallKey>? libraryKeysByCatalogId = null)
     {
         if (item.UserBallId is > 0)
         {
             return new BallKey(true, item.UserBallId.Value);
         }
 
-        return item.BallId is > 0 ? new BallKey(false, item.BallId.Value) : null;
-    }
-}
+        if (item.BallId is not > 0)
+        {
+            return null;
+        }
 
-public sealed record SessionBall(BallKey? Key, string Name)
-{
-    internal static IReadOnlyList<SessionBall> FromWitsee(SessionDto session, IEnumerable<ThrowDto> throws)
-    {
-        var throwList = throws.ToList();
-        var libraryKeysByCatalogId = throwList
+        var catalogId = item.BallId.Value;
+        return libraryKeysByCatalogId?.TryGetValue(catalogId, out var key) == true
+            ? key
+            : new BallKey(false, catalogId);
+    }
+
+    internal static IReadOnlyDictionary<long, BallKey> FindLibraryKeysByCatalogId(IEnumerable<ThrowDto> throws) =>
+        throws
             .Where(item => item.UserBallId is > 0 && item.BallId is > 0)
             .GroupBy(item => item.BallId!.Value)
             .Select(group => (CatalogId: group.Key, LibraryIds: group.Select(item => item.UserBallId!.Value).Distinct().Take(2).ToArray()))
             .Where(item => item.LibraryIds.Length == 1)
             .ToDictionary(item => item.CatalogId, item => new BallKey(true, item.LibraryIds[0]));
+}
 
+public sealed record SessionBall(BallKey? Key, string Name)
+{
+    internal static IReadOnlyList<SessionBall> FromWitsee(
+        SessionDto session, IEnumerable<ThrowDto> throws, IReadOnlyDictionary<long, BallKey> libraryKeysByCatalogId)
+    {
         var identified = new Dictionary<BallKey, string?>();
         var unkeyedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var observedCatalogIds = new HashSet<long>();
 
-        foreach (var item in throwList)
+        foreach (var item in throws)
         {
             var name = string.IsNullOrWhiteSpace(item.UserBallName) ? null : item.UserBallName.Trim();
-            if (BallKey.FromThrow(item) is { } key)
+            if (BallKey.FromThrow(item, libraryKeysByCatalogId) is { } key)
             {
-                if (!key.IsUserBall && libraryKeysByCatalogId.TryGetValue(key.Id, out var libraryKey))
-                {
-                    key = libraryKey;
-                }
-
                 if (!identified.TryGetValue(key, out var knownName) || knownName is null)
                 {
                     identified[key] = name;

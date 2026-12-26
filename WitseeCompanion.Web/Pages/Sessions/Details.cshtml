@@ -57,10 +57,9 @@
             {
                 <li class="equipment-ball">
                     <div class="ball-preview">
-                        @if (ball.Key is { } photoKey && Model.PhotoKeys.Contains(photoKey))
+                        @if (Model.GetBallPhotoUrl(ball.Key) is { } photoUrl)
                         {
-                            <img class="ball-thumbnail" alt=""
-                                 src="@Url.Page("/Sessions/BallPhoto", new { kind = photoKey.Kind, ballId = photoKey.Id, sourceId = overview.Summary.SourceId })" />
+                            <img class="ball-thumbnail" alt="" src="@photoUrl" />
                         }
                         else
                         {

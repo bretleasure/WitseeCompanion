@@ -1,4 +1,5 @@
 @model WitseeCompanion.Web.Pages.Sessions.DetailsModel
+@using WitseeCompanion.Web.Sessions
 @{
     var overview = Model.Overview!;
 }
@@ -58,7 +59,15 @@
                             </th>
                             @foreach (var column in Model.Columns)
                             {
-                                @if (column.DisplayValue(item, Model.Units) is { } value)
+                                var value = column.DisplayValue(item, Model.Units);
+                                if (value is not null && column == ThrowColumns.Ball && Model.GetThrowBallPhoto(item, value) is { } photo)
+                                {
+                                    <td>
+                                        <img class="ball-thumbnail throw-ball-thumbnail" src="@photo.Url" alt="@photo.Name" title="@photo.Name"
+                                             width="32" height="32" loading="lazy" />
+                                    </td>
+                                }
+                                else if (value is not null)
                                 {
                                     <td>@value</td>
                                 }

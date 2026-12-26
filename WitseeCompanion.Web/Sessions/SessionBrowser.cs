@@ -32,9 +32,11 @@ public sealed class SessionBrowser(ArchiveStore archive, BaselinePreferences bas
         }
 
         var throws = await archive.ReadMeasurementsAsync(userId, session.SourceId, sessionId, cancellationToken);
-        return new SessionOverview(SessionSummary.FromArchive(session), SessionBall.FromWitsee(session.Session, throws))
+        var libraryKeysByCatalogId = BallKey.FindLibraryKeysByCatalogId(throws);
+        return new SessionOverview(SessionSummary.FromArchive(session), SessionBall.FromWitsee(session.Session, throws, libraryKeysByCatalogId))
         {
             Throws = throws,
+            LibraryKeysByCatalogId = libraryKeysByCatalogId,
             Partial = session.Partial
         };
     }
@@ -91,5 +93,6 @@ public sealed record ThrowOverview(
 public sealed record SessionOverview(SessionSummary Summary, IReadOnlyList<SessionBall> Balls)
 {
     public IReadOnlyList<ThrowDto> Throws { get; init; } = [];
+    internal IReadOnlyDictionary<long, BallKey>? LibraryKeysByCatalogId { get; init; }
     public bool Partial { get; init; }
 }

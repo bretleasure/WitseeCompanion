@@ -896,6 +896,12 @@ button:disabled {
     color: var(--page-text);
 }
 
+.throws-table .throw-ball-thumbnail {
+    width: 2rem;
+    height: 2rem;
+    vertical-align: middle;
+}
+
 .missing-value {
     color: var(--muted-text);
 }

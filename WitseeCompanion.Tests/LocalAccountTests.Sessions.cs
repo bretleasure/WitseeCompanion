@@ -222,7 +222,13 @@ public sealed partial class LocalAccountTests
 
         using var uploaded = await UploadBallPhotoAsync(admin, "301", PhotoPng());
         Assert.Equal("/Sessions/101", GetLocalRedirect(uploaded));
-        Assert.Contains("Ball photo saved.", await admin.GetStringAsync("/Sessions/101"));
+        var savedSession = await admin.GetStringAsync("/Sessions/101");
+        Assert.Contains("Ball photo saved.", savedSession);
+        var throws = Regex.Match(savedSession, @"<table[^>]*data-throws-table[^>]*>.*?</table>", RegexOptions.Singleline).Value;
+        Assert.Equal(2, Regex.Matches(throws, Regex.Escape(BallPhotoUrl + "?sourceId=")).Count);
+        Assert.Contains("alt=\"Phase II\" title=\"Phase II\"", throws);
+        Assert.DoesNotContain("<td>Phase II</td>", throws);
+        Assert.Contains("<td>Spare Ball</td>", throws);
 
         var otherSession = Assert.Single(await ReadBallPreviewAsync(admin, 102));
         Assert.StartsWith(BallPhotoUrl + "?sourceId=", otherSession.PhotoUrl);

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using WitseeCompanion.Models;
 using WitseeCompanion.Web.Measurements;
 using WitseeCompanion.Web.Sessions;
 
@@ -22,6 +23,25 @@ public sealed class DetailsModel(
     public IReadOnlyList<ThrowColumn> Columns { get; private set; } = ThrowColumns.Defaults;
     public IEnumerable<ThrowColumn> ColumnOptions =>
         Columns.Concat(ThrowColumns.Available.Except(Columns));
+
+    public string? GetBallPhotoUrl(BallKey? key) =>
+        Overview is { } overview && key is { } photoKey && PhotoKeys.Contains(photoKey)
+            ? Url.Page("/Sessions/BallPhoto", new { kind = photoKey.Kind, ballId = photoKey.Id, sourceId = overview.Summary.SourceId })
+            : null;
+
+    public (string Url, string Name)? GetThrowBallPhoto(ThrowDto item, string fallbackName)
+    {
+        if (Overview is not { } overview || BallKey.FromThrow(item, overview.LibraryKeysByCatalogId) is not { } key ||
+            GetBallPhotoUrl(key) is not { } url)
+        {
+            return null;
+        }
+
+        var name = string.IsNullOrWhiteSpace(item.UserBallName)
+            ? overview.Balls.FirstOrDefault(ball => ball.Key == key)?.Name ?? fallbackName
+            : item.UserBallName;
+        return (url, name);
+    }
 
     [TempData]
     public string? StatusMessage { get; set; }
@@ -59,9 +79,7 @@ public sealed class DetailsModel(
         return new JsonResult(Overview.Balls.Select(ball => new
         {
             ball.Name,
-            PhotoUrl = ball.Key is { } key && PhotoKeys.Contains(key)
-                ? Url.Page("/Sessions/BallPhoto", new { kind = key.Kind, ballId = key.Id, sourceId = Overview.Summary.SourceId })
-                : null
+            PhotoUrl = GetBallPhotoUrl(ball.Key)
         }));
     }
 
