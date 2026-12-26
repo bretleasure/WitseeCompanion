@@ -118,7 +118,7 @@ jobs:
               matches+=(--match "$candidate")
             done <<< "$published_tags"
 
-            options=(--draft --verify-tag --title "Witsee Companion $tag" --generate-notes)
+            options=(--draft --verify-tag --title "$tag" --generate-notes)
             range=$tag
             if (( ${#matches[@]} )) &&
               previous=$(git describe --tags --first-parent --abbrev=0 "${matches[@]}" "$tag"); then
@@ -152,4 +152,4 @@ jobs:
             release/update-witsee-companion.sh \
             release/witsee-companion-linux-x64.tar.gz \
             release/witsee-companion-linux-x64.tar.gz.sha256
-          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "$tag" --draft=false
