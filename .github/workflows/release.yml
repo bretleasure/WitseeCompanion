@@ -131,7 +131,7 @@ jobs:
             notes="$RUNNER_TEMP/release-notes.md"
             {
               if [[ -n $commits ]]; then
-                printf '%s\n\n' '### Commit summary' "$commits"
+                printf '%s\n\n' '### Whats New' "$commits"
               fi
               printf '%s\n\n' '### Native Debian installer' 'Run as root on a Debian 13 amd64 system with systemd, including a Debian guest on Proxmox. Make sure curl and ca-certificates are installed. Enter your public hostname at the installer prompt.'
               printf '%s\n' '```sh' "installer=\$(mktemp)"
