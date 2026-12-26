@@ -92,7 +92,7 @@ Replacing a token or reconnecting after removing it starts a separate archive so
 
 ## Review baseline averages and progression
 
-The home baseline gives each included session equal weight. Open a session and use **Include in baseline** to change whether it counts toward your home averages. Each session still shows its own averages and throw-by-throw progression. Use **Progression metric** to switch charts, or expand the values table for the individual data points.
+The home baseline gives each included session equal weight. Open a session and use **Include in baseline** to change whether it counts toward your home averages. Each session still shows its own averages and throw-by-throw progression. Use the dropdown above the chart to switch metrics, or expand the values table for the individual data points.
 
 If session details, throws, or calculations are still missing, the dashboard shows a partial import notice. Averages use the measurements saved so far. Missing visualization samples alone do not affect averages or trigger this notice.
 

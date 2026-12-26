@@ -4,13 +4,27 @@
     ViewData["Title"] = "Sign in";
 }
 
-<section class="account-card" aria-labelledby="sign-in-heading">
-    <h1 id="sign-in-heading">Sign in</h1>
+<section class="account-card sign-in-card" aria-labelledby="sign-in-heading">
+    <header class="sign-in-heading">
+        <img src="~/icons/app-192.png" asp-append-version="true" alt="" width="64" height="64" />
+        <h1 id="sign-in-heading">Sign in</h1>
+    </header>
     @if (Model.OidcError)
     {
         <p class="form-errors" role="alert">OpenID Connect sign-in could not be completed. @(Model.PasswordLoginAllowed
             ? "Try again or sign in with a local account."
             : "Try again or contact your administrator.")</p>
+    }
+    @if (Model.ProviderName is { } providerName)
+    {
+        <form method="post" asp-page-handler="Oidc" class="account-form">
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+            <button type="submit">Sign in with @providerName</button>
+        </form>
+        @if (Model.PasswordLoginAllowed)
+        {
+            <div class="sign-in-divider" aria-hidden="true">or</div>
+        }
     }
     @if (Model.PasswordLoginAllowed)
     {
@@ -27,18 +41,11 @@
                 <input asp-for="Input.Password" autocomplete="current-password" maxlength="128" required />
                 <span asp-validation-for="Input.Password"></span>
             </div>
-            <button type="submit">Sign in</button>
+            <button type="submit" class="@(Model.ProviderName is null ? null : "secondary-action")">Sign in</button>
         </form>
     }
     else if (Model.ProviderName is null && !Model.OidcError)
     {
         <p role="alert">Sign-in is temporarily unavailable. Contact your administrator.</p>
-    }
-    @if (Model.ProviderName is { } providerName)
-    {
-        <form method="post" asp-page-handler="Oidc" class="account-form">
-            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
-            <button type="submit" class="sign-out">Sign in with @providerName</button>
-        </form>
     }
 </section>

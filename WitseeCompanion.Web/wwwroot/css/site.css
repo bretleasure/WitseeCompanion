@@ -216,6 +216,46 @@ a {
     margin-top: 1.5rem;
 }
 
+.sign-in-card {
+    width: min(100%, 27rem);
+    margin-inline: auto;
+    box-shadow: 0 1rem 3rem rgb(0 0 0 / 25%);
+}
+
+.sign-in-card button {
+    overflow-wrap: anywhere;
+}
+
+.sign-in-heading {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+}
+
+.sign-in-heading img {
+    border-radius: 0.9rem;
+}
+
+.sign-in-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-block: 1.25rem;
+    color: var(--muted-text);
+    font-size: 0.875rem;
+}
+
+.sign-in-divider::before,
+.sign-in-divider::after {
+    flex: 1;
+    border-block-start: 1px solid var(--border);
+    content: "";
+}
+
+.sign-in-divider + .account-form {
+    margin-top: 0;
+}
+
 .workspace {
     max-width: 64rem;
 }
@@ -1039,14 +1079,7 @@ button:disabled {
     padding: clamp(0.65rem, 3vw, 1rem);
 }
 
-.baseline-choice {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem 0.75rem;
-    align-items: center;
-}
-
-.baseline-choice select {
+.baseline-progression > select {
     min-height: 2.75rem;
     max-width: 100%;
     padding-inline: 0.6rem;

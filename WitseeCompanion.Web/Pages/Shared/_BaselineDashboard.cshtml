@@ -38,15 +38,12 @@
             }
         </div>
         <div class="baseline-progression">
-            <div class="baseline-choice">
-                <label for="baseline-metric">Progression metric</label>
-                <select id="baseline-metric" data-baseline-select>
-                    @foreach (var series in Model.Series)
-                    {
-                        <option value="@series.Metric.Key" selected="@(series.Metric.Key == current)">@series.Metric.Heading(Model.Units)</option>
-                    }
-                </select>
-            </div>
+            <select id="baseline-metric" data-baseline-select aria-label="Progression metric">
+                @foreach (var series in Model.Series)
+                {
+                    <option value="@series.Metric.Key" selected="@(series.Metric.Key == current)">@series.Metric.Heading(Model.Units)</option>
+                }
+            </select>
 
             @foreach (var series in Model.Series)
             {
