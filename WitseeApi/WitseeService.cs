@@ -45,12 +45,14 @@ public class WitseeService(IWitseeApi witseeApi)
 		long sessionId, string accessToken, CancellationToken cancellationToken = default)
 	{
 		var (items, partial) = await ReadList(
-			cursor => ReadThrowPage(sessionId, accessToken, cursor, cancellationToken), item => item.Id, cancellationToken);
+			cursor => ReadThrowPage(sessionId, accessToken, cursor, cancellationToken), item => item.Id, cancellationToken,
+			allowCompleteOnRepeatedCursor: true);
 		return new SessionThrowList(items, partial);
 	}
 
 	private static async Task<(IReadOnlyList<T> Items, bool Partial)> ReadList<T>(
-		Func<string?, Task<ItemsList<T>>> readPage, Func<T, long> getId, CancellationToken cancellationToken)
+		Func<string?, Task<ItemsList<T>>> readPage, Func<T, long> getId, CancellationToken cancellationToken,
+		bool allowCompleteOnRepeatedCursor = false)
 		where T : class
 	{
 		var items = new List<T>();
@@ -89,7 +91,9 @@ public class WitseeService(IWitseeApi witseeApi)
 		}
 		while (seenCursors.Add(cursor));
 
-		return (items, true);
+		// Witsee can repeat the last throw cursor after returning the full list.
+		var complete = allowCompleteOnRepeatedCursor && totalCount > 0 && seenIds.Count >= totalCount;
+		return (items, !complete);
 	}
 
 	private static bool IsPageFailure(Exception error) => error switch

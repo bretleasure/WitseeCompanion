@@ -129,14 +129,17 @@ public sealed partial class LocalAccountTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task SessionViewsIncludeThrowsFromTheNextPage(bool repeatCursor)
+    [InlineData(false, 12)]
+    [InlineData(true, 12)]
+    [InlineData(true, 11)]
+    public async Task SessionViewsWarnWhenPaginatedThrowsAreMissing(bool repeatCursor, int importedCount)
     {
         const string sessionsPath = "/api/integrations/v1/bowling-sessions";
         const string sessionPath = sessionsPath + "/501";
         const string cursor = "next+10/==";
         const string summary = """{"id":501,"name":"League night","throwsCount":12}""";
+        var partial = importedCount < 12;
+        var average = partial ? "127.27" : "150";
         var continuationRequests = 0;
 
         using var app = new AccountApp(_storage.FullName, (request, _) =>
@@ -160,7 +163,7 @@ public sealed partial class LocalAccountTests
                         Assert.Equal(1, Interlocked.Increment(ref continuationRequests));
                     }
 
-                    var items = (secondPage ? Enumerable.Range(10, 3) : Enumerable.Range(1, 10))
+                    var items = (secondPage ? Enumerable.Range(10, importedCount - 9) : Enumerable.Range(1, 10))
                         .Select(number => new
                         {
                             id = number,
@@ -192,14 +195,15 @@ public sealed partial class LocalAccountTests
         await ImportArchiveAsync(admin);
 
         var details = await admin.GetStringAsync("/Sessions/501");
-        Assert.Equal(12, Regex.Matches(details, "/Sessions/501/Throws/\\d+\\?sourceId=").Count);
-        Assert.Contains("<strong>150</strong>", BaselineRpmPanel(details));
-        Assert.Equal(repeatCursor, details.Contains("Some sessions are partially imported.", StringComparison.Ordinal));
+        Assert.Equal(importedCount, Regex.Matches(details, "/Sessions/501/Throws/\\d+\\?sourceId=").Count);
+        Assert.Contains($"<strong>{average}</strong>", BaselineRpmPanel(details));
+        Assert.Equal(partial, details.Contains("Some sessions are partially imported.", StringComparison.Ordinal));
 
-        var throwPage = await admin.GetStringAsync("/Sessions/501/Throws/12");
-        Assert.Contains("Throw #12", throwPage);
+        var throwPage = await admin.GetStringAsync($"/Sessions/501/Throws/{importedCount}");
+        Assert.Contains($"Throw #{importedCount}", throwPage);
         var baseline = await admin.GetStringAsync(BaselinePath);
-        Assert.Contains("<strong>150</strong>", BaselineRpmPanel(baseline));
+        Assert.Contains($"<strong>{average}</strong>", BaselineRpmPanel(baseline));
+        Assert.Equal(partial, baseline.Contains("Some sessions are partially imported.", StringComparison.Ordinal));
         Assert.Equal(1, continuationRequests);
     }
 
