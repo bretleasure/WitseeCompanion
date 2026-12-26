@@ -31,16 +31,16 @@ The screenshots use synthetic sessions and measurements.
 
 ### Desktop
 
-[![Sessions dashboard with personal baseline averages, a release speed progression chart, and six session cards](docs/screenshots/sessions-dashboard.png)](docs/screenshots/sessions-dashboard.png)
+[![Sessions dashboard with a baseline chart and six cards showing ball previews, throw counts, average RPM, and average release speed](docs/screenshots/sessions-dashboard.png)](docs/screenshots/sessions-dashboard.png)
 
-[![Session detail with average measurements, a throw-by-throw release speed chart, and a configurable throw table](docs/screenshots/session-throws.png)](docs/screenshots/session-throws.png)
+[![Session details with a release speed chart and a throw table showing ball photos and imperial lengths](docs/screenshots/session-throws.png)](docs/screenshots/session-throws.png)
 
 ### Mobile
 
 <p align="center">
-  <a href="docs/screenshots/mobile-dashboard.png"><img src="docs/screenshots/mobile-dashboard.png" alt="Mobile dashboard with a baseline chart and a session card" width="38%"></a>
+  <a href="docs/screenshots/mobile-dashboard.png"><img src="docs/screenshots/mobile-dashboard.png" alt="Mobile dashboard with a baseline chart and a card showing throw count, average RPM, and average release speed" width="38%"></a>
   &nbsp;&nbsp;
-  <a href="docs/screenshots/mobile-throws.png"><img src="docs/screenshots/mobile-throws.png" alt="Mobile throw table with pinned throw numbers and horizontally scrollable measurements" width="38%"></a>
+  <a href="docs/screenshots/mobile-throws.png"><img src="docs/screenshots/mobile-throws.png" alt="Mobile throw table with pinned throw numbers, ball photos, and ball names where no photo is available" width="38%"></a>
 </p>
 
 <p align="center"><sub>Sessions dashboard and throw table on mobile</sub></p>
