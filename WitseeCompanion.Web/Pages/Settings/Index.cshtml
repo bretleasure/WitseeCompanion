@@ -4,6 +4,8 @@
 @model WitseeCompanion.Web.Pages.Settings.IndexModel
 @{
     ViewData["Title"] = "Settings";
+    var askAboutAccount = Model.HasSavedToken || Model.Archive.LastImportAtUtc.HasValue;
+    var saveTokenLabel = Model.HasSavedToken ? "Replace token" : "Save token";
 }
 
 <div class="workspace">
@@ -23,19 +25,37 @@
     <section class="preference-section" aria-labelledby="connection-heading">
         <div class="preference-description">
             <h2 id="connection-heading">Witsee connection</h2>
-            <p>@(Model.HasSavedToken ? "A token is saved for your account." : "Add a token to connect your account to Witsee.")</p>
+            <p id="witsee-token-status">@(Model.HasSavedToken ? "A token is saved for your account." : "Add a token to connect your account to Witsee.")</p>
         </div>
         <div class="preference-controls">
-            <form method="post" asp-page-handler="Save" class="preference-form">
+            <form id="witsee-token-form" method="post" asp-page-handler="Save" class="preference-form">
                 <div class="form-field">
                     <label for="witsee-token">@(Model.HasSavedToken ? "New API token" : "API token")</label>
-                    <input id="witsee-token" name="token" type="password" autocomplete="off" spellcheck="false" required />
+                    <input id="witsee-token" name="token" type="password" autocomplete="off" spellcheck="false"
+                           placeholder="@(Model.HasSavedToken ? "••••••••" : null)" aria-describedby="witsee-token-status" required />
                 </div>
-                @if (Model.HasSavedToken || Model.Archive.LastImportAtUtc.HasValue)
+                @if (askAboutAccount)
                 {
-                    <label class="check-option"><input type="checkbox" name="startNewArchive" value="true" /> Use a separate archive for a different Witsee account</label>
+                    <button id="witsee-token-continue" type="submit" aria-haspopup="dialog" hidden>@saveTokenLabel</button>
+                    <div id="witsee-token-account">
+                        <h3 id="witsee-token-account-title">Is this token for the same Witsee account?</h3>
+                        <p id="witsee-token-account-description">
+                            The same account continues syncing to your existing archive. A different account starts a separate archive and keeps your saved history.
+                            Companion uses one token at a time.
+                        </p>
+                        <div class="detail-actions">
+                            <button type="submit" name="startNewArchive" value="false">Same account</button>
+                            <button type="submit" name="startNewArchive" value="true" class="secondary-action">Different account</button>
+                            <button id="witsee-token-cancel" type="button" class="secondary-action" hidden>Cancel</button>
+                        </div>
+                    </div>
+                    <dialog id="witsee-token-dialog" aria-labelledby="witsee-token-account-title"
+                            aria-describedby="witsee-token-account-description"></dialog>
                 }
-                <button type="submit">@(Model.HasSavedToken ? "Replace token" : "Save token")</button>
+                else
+                {
+                    <button type="submit">@saveTokenLabel</button>
+                }
             </form>
             @if (Model.HasSavedToken)
             {
@@ -126,3 +146,7 @@
         </form>
     </section>
 </div>
+@if (askAboutAccount)
+{
+    <script src="~/js/witsee-token.js" asp-append-version="true" defer></script>
+}

@@ -90,7 +90,7 @@ Use **Settings → Manage bowling balls** to upload, replace, or remove photos f
 
 Open a session and select **Delete session**, or open a throw and select **Delete throw**. Check the named item on the confirmation page and select **Delete from Companion**. This removes only the copy stored on your Companion server. Companion skips that item on later imports from the same Witsee source. Deleting a session also removes its archived throws. Deleting an individual throw keeps the other throws and their original numbers. The action works with or without a Witsee connection.
 
-Replacing a token continues syncing to the current archive. Reconnecting after removing a token resumes the most recently synced archive. If you switch to a different Witsee account, select **Use a separate archive for a different Witsee account** when you save its token.
+When you replace a token, choose **Same account** to continue syncing to your current archive or **Different account** to start a separate archive. Reconnecting to the same account after removing a token resumes the most recently synced archive. Companion stores one token at a time and keeps the saved history from both archives.
 
 ## Review baseline averages and progression
 

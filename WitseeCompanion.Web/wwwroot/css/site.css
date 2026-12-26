@@ -268,7 +268,8 @@ a {
     margin-bottom: clamp(1.25rem, 4vw, 2.5rem);
 }
 
-#oidc-link-guide {
+#oidc-link-guide,
+#witsee-token-dialog {
     width: min(34rem, 100% - 2rem);
     padding: clamp(1rem, 4vw, 1.75rem);
     border: 1px solid var(--border);
@@ -277,16 +278,23 @@ a {
     background: var(--panel-background);
 }
 
-#oidc-link-guide::backdrop {
+#oidc-link-guide::backdrop,
+#witsee-token-dialog::backdrop {
     background: rgb(0 0 0 / 65%);
 }
 
-#oidc-link-guide h2 {
+#oidc-link-guide h2,
+#witsee-token-account-title {
     margin: 0;
 }
 
 #oidc-link-guide li + li {
     margin-top: 0.6rem;
+}
+
+#witsee-token-dialog:not([open]),
+#witsee-token-form button[hidden] {
+    display: none;
 }
 
 .oidc-fields {

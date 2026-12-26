@@ -64,6 +64,8 @@ public sealed partial class LocalAccountTests
             Assert.All(saved.Headers.GetValues("Set-Cookie"), cookie => Assert.DoesNotContain(AdminWitseeToken, cookie));
             var settings = await admin.GetStringAsync(SettingsPath);
             Assert.Contains("A token is saved for your account.", settings);
+            Assert.Contains("placeholder=\"••••••••\"", WebUtility.HtmlDecode(settings));
+            Assert.Contains("Is this token for the same Witsee account?", settings);
             Assert.DoesNotContain(AdminWitseeToken, settings);
 
             await using var scope = app.Services.CreateAsyncScope();
