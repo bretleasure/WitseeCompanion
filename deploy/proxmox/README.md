@@ -163,7 +163,7 @@ Open your public HTTPS address with first-run access restricted at your proxy an
 
 ### Optional OpenID Connect
 
-Open **Administration → OpenID Connect settings** and confirm the **Public base URL** is the external HTTPS address. Register the displayed callback URL with your provider, for example `https://companion.example.com/signin-oidc`. Enter the issuer and confidential client credentials, save, and run `systemctl restart witsee-companion`. Link the administrator from the settings page before signing in through the provider. In Pocket ID, create a confidential client and grant access to your intended users or groups. [Pocket ID client setup](https://pocket-id.org/docs/setup/connect-an-app)
+Open **Administration → OpenID Connect settings**, check **Enable OIDC**, and confirm the **Public base URL** is the external HTTPS address. Register the displayed callback URL with your provider, for example `https://companion.example.com/signin-oidc`. Enter the issuer and confidential client credentials, save, and select **Test connection**. The test returns you to settings without creating an account. Link the administrator before using the provider on the login page. In Pocket ID, create a confidential client and grant access to your intended users or groups. [Pocket ID client setup](https://pocket-id.org/docs/setup/connect-an-app)
 
 If you later disable password sign-in and need to recover from a provider outage, add `Oidc__AllowPasswordRecovery=true` to `service.env` and restart. Sign in with the local administrator password, restore password sign-in in the UI, then remove the recovery flag and restart.
 

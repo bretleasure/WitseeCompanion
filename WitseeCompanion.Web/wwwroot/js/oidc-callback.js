@@ -1,3 +1,35 @@
+const settings = document.getElementById("oidc-settings");
+const enabled = document.getElementById("Input_Enabled");
+const passwordPolicy = document.getElementById("Input_DisablePasswordLogin");
+const test = document.getElementById("oidc-test");
+const canTest = !test.disabled;
+
+function updateOidcControls() {
+    for (const fields of settings.querySelectorAll(".oidc-fields")) {
+        fields.disabled = !enabled.checked;
+    }
+    passwordPolicy.disabled = !enabled.checked || passwordPolicy.dataset.available !== "true";
+    if (passwordPolicy.disabled) {
+        passwordPolicy.checked = false;
+    }
+
+    const edited = [...settings.querySelectorAll("input[name^='Input.']")].some(input =>
+        input.type === "checkbox" ? input.checked !== input.defaultChecked : input.value !== input.defaultValue);
+    test.disabled = !canTest || !enabled.checked || edited;
+}
+
+settings.addEventListener("input", updateOidcControls);
+window.addEventListener("pageshow", updateOidcControls);
+updateOidcControls();
+
+const linkGuide = document.getElementById("oidc-link-guide");
+if (linkGuide?.showModal) {
+    document.getElementById("oidc-link-start").addEventListener("click", event => {
+        event.preventDefault();
+        linkGuide.showModal();
+    });
+}
+
 const publicBaseUrl = document.getElementById("Input_PublicBaseUrl");
 const callback = document.getElementById("oidc-callback");
 const emptyPlaceholder = callback.placeholder;

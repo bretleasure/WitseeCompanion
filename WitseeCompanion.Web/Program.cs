@@ -144,7 +144,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var database = scope.ServiceProvider.GetRequiredService<CompanionDbContext>().Database;
     await database.MigrateAsync();
-    await app.Services.GetRequiredService<OidcRuntime>().InitializeAsync(
+    await app.Services.GetRequiredService<OidcRuntime>().ReloadAsync(
         scope.ServiceProvider.GetRequiredService<OidcSettingsStore>(), app.Lifetime.ApplicationStopping);
 }
 

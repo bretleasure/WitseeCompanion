@@ -31,19 +31,19 @@ Open http://localhost:5152 and choose a username and a password of at least 8 ch
 
 Companion supports one OIDC issuer using discovery, a confidential client, authorization code flow, PKCE, and client-secret POST authentication. Username and password sign-in is enabled by default.
 
-1. Sign in as the local admin and open **Administration → OpenID Connect settings**. **Public base URL** defaults to the address Companion sees for this request. Set it to the public HTTPS origin, such as `https://companion.example.com`. If a reverse proxy terminates HTTPS and the form shows an internal address, enter the external HTTPS address.
+1. Sign in as the local admin and open **Administration → OpenID Connect settings**. Check **Enable OIDC**. **Public base URL** defaults to the address Companion sees for this request. Set it to the public HTTPS origin, such as `https://companion.example.com`. If a reverse proxy terminates HTTPS and the form shows an internal address, enter the external HTTPS address.
 2. Copy **Callback URL for your provider** into your provider’s redirect URI settings. The value updates as you edit the public base URL and ends with `/signin-oidc`.
-3. Assign users to the client in your provider. In Companion, enter the exact issuer, client ID, and secret. Set **Provider name** to the label you want on the sign-in button, such as **Pocket ID**. Enable OpenID Connect and save.
-4. Restart Companion to activate the provider. When you change only the provider name, the button updates immediately.
+3. Assign users to the client in your provider. In Companion, enter the exact issuer, client ID, and secret. Set **Provider name** to the label you want on the sign-in button, such as **Pocket ID**. Choose **Save OpenID Connect settings**. Changes apply immediately.
+4. Select **Test connection** and sign in at your provider. Companion verifies the saved configuration through the callback and returns you to settings without creating or linking an account.
 
-The OIDC app session lasts up to eight hours. Changes to the issuer, client, secret, or callback configuration invalidate existing OIDC sessions and pause provider sign-in until restart.
+The OIDC app session lasts up to eight hours. Changes to the issuer, client, secret, or callback configuration invalidate existing OIDC sessions. Turning off OIDC restores password sign-in and keeps the saved registration for later.
 
 ### Link the administrator and optionally turn off passwords
 
-1. Sign in with your local administrator username and password. From **Administration → OpenID Connect settings**, choose **Link your administrator account**.
+1. Sign in with your local administrator username and password. From **Administration → OpenID Connect settings**, choose **Link your administrator account**, review the steps, and select **Continue to linking**.
 2. Verify your password, sign in to the provider, and confirm the account shown. Start here before signing in with the provider from the main login page. The main login page creates a standard Companion account for a new provider identity. An identity already linked to a different account cannot be linked to the administrator.
 3. Sign out, then use the provider button to sign back into the same administrator account. Your role, Witsee token, and archived data stay with that account.
-4. To require provider sign-in for everyone, check **Disable username and password sign-in** in the OIDC settings and save. The setting applies immediately to new sign-ins. Turn off this setting before changing or disabling the active provider.
+4. To require provider sign-in for everyone, check **Disable username and password sign-in** in the OIDC settings and save. The setting applies immediately to new sign-ins. Turn off this setting before changing the active provider.
 
 For recovery when the provider is unavailable, set `Oidc__AllowPasswordRecovery=true` in the service environment and restart Companion. Sign in with the existing administrator password and turn off **Disable username and password sign-in** in Administration. Remove the recovery setting from the service environment and restart again.
 

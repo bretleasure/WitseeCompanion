@@ -60,10 +60,17 @@ public sealed partial class LocalAccountTests
 
             var settings = await admin.GetStringAsync(ProviderPage);
             Assert.Contains(Callback, settings);
-            Assert.Contains("Restart Companion", settings);
+            Assert.Contains("sign-in is active.", settings);
             Assert.DoesNotContain(TestSecret, settings);
+            using var challenge = await TestConnectionAsync(admin);
+            using var callback = await admin.GetAsync(PrepareOidcCallback(challenge, provider));
+            Assert.Equal(ProviderPage, GetLocalRedirect(callback));
+            Assert.Contains("Connection successful.", await admin.GetStringAsync(ProviderPage));
+
             await using var scope = initial.Services.CreateAsyncScope();
             var database = scope.ServiceProvider.GetRequiredService<CompanionDbContext>();
+            Assert.False(await database.UserLogins.AnyAsync());
+            Assert.Equal(1, await database.Users.CountAsync());
             var secret = (await database.OidcSettings.SingleAsync()).ProtectedSecret;
             Assert.NotNull(secret);
             Assert.NotEqual(TestSecret, secret);
@@ -115,12 +122,21 @@ public sealed partial class LocalAccountTests
             Assert.Equal(2, await database.Users.CountAsync());
         }
 
-        using var disabled = await SaveOidcAsync(administrator, enabled: false);
+        var token = await ReadFormTokenAsync(administrator, ProviderPage);
+        using var disabled = await administrator.PostAsync(ProviderPage, new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token,
+            ["Input.Enabled"] = "false"
+        }));
         Assert.Equal(ProviderPage, GetLocalRedirect(disabled));
         using var revoked = await member.GetAsync("/");
         Assert.StartsWith(LocalLoginPage, GetLocalRedirect(revoked));
         Assert.DoesNotContain("Sign in with " + TestProviderName, await member.GetStringAsync(LocalLoginPage));
         Assert.Contains("Administration", await administrator.GetStringAsync("/Admin"));
+
+        using var reenabled = await SaveOidcAsync(administrator, enabled: true);
+        Assert.Equal(ProviderPage, GetLocalRedirect(reenabled));
+        await CompleteOidcAsync(member, provider);
     }
 
     [Fact]
@@ -134,6 +150,8 @@ public sealed partial class LocalAccountTests
             Assert.Contains(Callback, await admin.GetStringAsync(ProviderPage));
             using var saved = await SaveOidcAsync(admin, enabled: true, TestSecret, publicBaseUrl: "");
             Assert.Equal(ProviderPage, GetLocalRedirect(saved));
+            using var test = await TestConnectionAsync(admin);
+            Assert.Contains("Connection test failed.", await admin.GetStringAsync(GetLocalRedirect(test)));
         }
 
         using var restarted = CreateOidcApp(provider, PublicBaseUrl);
@@ -232,6 +250,11 @@ public sealed partial class LocalAccountTests
         using var recovered = await SignInAsync(recoveredAdmin, "localAdmin", "/Admin");
         Assert.Equal("/Admin", GetLocalRedirect(recovered));
         Assert.Contains("recovery setting.", await recoveredAdmin.GetStringAsync(ProviderPage));
+        using var turnOff = await SaveOidcAsync(recoveredAdmin, enabled: false);
+        Assert.Equal(ProviderPage, GetLocalRedirect(turnOff));
+        await using var recoveryScope = recovery.Services.CreateAsyncScope();
+        var settings = await recoveryScope.ServiceProvider.GetRequiredService<CompanionDbContext>().OidcSettings.SingleAsync();
+        Assert.False(settings.DisablePasswordLogin);
     }
 
     [Fact]
@@ -324,6 +347,13 @@ public sealed partial class LocalAccountTests
             ["Input.ClientSecret"] = secret ?? ""
         });
         return await client.PostAsync(ProviderPage, fields);
+    }
+
+    private static async Task<HttpResponseMessage> TestConnectionAsync(HttpClient client)
+    {
+        var token = await ReadFormTokenAsync(client, ProviderPage);
+        using var fields = new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token });
+        return await client.PostAsync(ProviderPage + "?handler=Test", fields);
     }
 
     private static async Task<HttpResponseMessage> StartOidcAsync(HttpClient client)

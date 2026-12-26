@@ -111,7 +111,7 @@ public sealed class LoginModel(
     private async Task LoadSignInOptionsAsync(CancellationToken cancellationToken)
     {
         var saved = await oidcSettings.ReadAsync(cancellationToken);
-        PasswordLoginAllowed = oidcHost.AllowPasswordRecovery || !saved.DisablePasswordLogin;
+        PasswordLoginAllowed = oidcHost.AllowPasswordRecovery || !saved.Enabled || !saved.DisablePasswordLogin;
         if (saved.Enabled && saved.Revision is not null && saved.Revision == oidc.ActiveRevision)
         {
             ProviderName = saved.ProviderName ?? OidcSettingsView.DefaultProviderName;

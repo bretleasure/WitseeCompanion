@@ -16,7 +16,7 @@ public sealed record OidcSettingsView(
 internal sealed record ActiveOidcSettings(
     string Issuer, string ClientId, string ClientSecret, string CallbackUrl, string Revision);
 
-public sealed class OidcSettingsStore(CompanionDbContext database, IDataProtectionProvider protection, OidcHost host)
+public sealed class OidcSettingsStore(CompanionDbContext database, IDataProtectionProvider protection, OidcHost host, OidcRuntime runtime)
 {
     private readonly IDataProtector _secretProtector = protection.CreateProtector("WitseeCompanion.Web.OidcClientSecret.v1");
 
@@ -56,6 +56,24 @@ public sealed class OidcSettingsStore(CompanionDbContext database, IDataProtecti
         bool enabled, bool disablePasswordLogin, string? providerName, string? issuer, string? clientId,
         string? publicBaseUrl, string? clientSecret, string? signedInProviderRevision, CancellationToken cancellationToken)
     {
+        if (!enabled)
+        {
+            if (disablePasswordLogin)
+            {
+                return (nameof(disablePasswordLogin), "Activate OpenID Connect before turning off password sign-in.");
+            }
+
+            // Disabled controls are omitted from the form. Keep the registration for re-enabling.
+            var revision = Guid.NewGuid().ToString("N");
+            await database.OidcSettings.Where(item => item.Id == OidcSettings.SingletonId && item.Enabled)
+                .ExecuteUpdateAsync(update => update
+                    .SetProperty(item => item.Enabled, false)
+                    .SetProperty(item => item.DisablePasswordLogin, false)
+                    .SetProperty(item => item.Revision, revision), cancellationToken);
+            await runtime.ReloadAsync(this, CancellationToken.None);
+            return null;
+        }
+
         issuer = string.IsNullOrWhiteSpace(issuer) ? null : issuer.Trim();
         clientId = string.IsNullOrWhiteSpace(clientId) ? null : clientId.Trim();
         var publicOrigin = OidcHost.NormalizePublicBaseUrl(publicBaseUrl);
@@ -70,17 +88,17 @@ public sealed class OidcSettingsStore(CompanionDbContext database, IDataProtecti
             return (nameof(issuer), "Enter an HTTPS issuer URL without a query or fragment.");
         }
 
-        if (enabled && OidcHost.BuildCallbackUrl(publicOrigin ?? host.ConfiguredPublicBaseUrl) is null)
+        if (OidcHost.BuildCallbackUrl(publicOrigin ?? host.ConfiguredPublicBaseUrl) is null)
         {
             return (nameof(publicBaseUrl), "OpenID Connect needs an HTTPS base URL. Enter the HTTPS address where you open Companion.");
         }
 
-        if (enabled && issuer is null)
+        if (issuer is null)
         {
             return (nameof(issuer), "Enter the issuer URL from your identity provider.");
         }
 
-        if (enabled && clientId is null)
+        if (clientId is null)
         {
             return (nameof(clientId), "Enter the client ID from your identity provider.");
         }
@@ -94,18 +112,18 @@ public sealed class OidcSettingsStore(CompanionDbContext database, IDataProtecti
             protectedSecret = _secretProtector.Protect(clientSecret);
         }
 
-        if (enabled && protectedSecret is null)
+        if (protectedSecret is null)
         {
             return (nameof(clientSecret), "Enter the client secret for this issuer and client ID.");
         }
 
-        var providerChanged = saved is null || saved.Enabled != enabled || !sameClient ||
+        var providerChanged = saved is null || !saved.Enabled || !sameClient ||
             saved.ProtectedSecret != protectedSecret ||
             (saved.PublicBaseUrl ?? host.ConfiguredPublicBaseUrl) != (publicOrigin ?? host.ConfiguredPublicBaseUrl);
 
         if (disablePasswordLogin)
         {
-            if (saved is not { Enabled: true } || !enabled)
+            if (saved is not { Enabled: true } || saved.Revision != runtime.ActiveRevision)
             {
                 return (nameof(disablePasswordLogin), "Activate OpenID Connect before turning off password sign-in.");
             }
@@ -131,7 +149,7 @@ public sealed class OidcSettingsStore(CompanionDbContext database, IDataProtecti
             saved.Revision = Guid.NewGuid().ToString("N");
         }
 
-        saved.Enabled = enabled;
+        saved.Enabled = true;
         saved.DisablePasswordLogin = disablePasswordLogin;
         saved.ProviderName = string.IsNullOrWhiteSpace(providerName) ? null : providerName.Trim();
         saved.Issuer = issuer;
@@ -140,6 +158,7 @@ public sealed class OidcSettingsStore(CompanionDbContext database, IDataProtecti
         saved.ProtectedSecret = protectedSecret;
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        await runtime.ReloadAsync(this, CancellationToken.None);
         return null;
     }
 }

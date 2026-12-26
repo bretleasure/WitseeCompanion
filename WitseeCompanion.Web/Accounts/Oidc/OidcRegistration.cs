@@ -11,6 +11,14 @@ namespace WitseeCompanion.Web.Accounts.Oidc;
 
 internal static class OidcRegistration
 {
+    // A request may still hold the previous handler options while settings are being reloaded.
+    internal sealed class ProviderConfiguration(string address, ActiveOidcSettings provider, HttpClient client)
+        : ConfigurationManager<OpenIdConnectConfiguration>(address, new OidcConfigurationRetriever(provider.Issuer),
+            new HttpDocumentRetriever(client) { RequireHttps = true })
+    {
+        internal string Revision { get; } = provider.Revision;
+    }
+
     public static void AddCompanionOidc(this IServiceCollection services)
     {
         services.AddSingleton<OidcHost>();
@@ -59,9 +67,7 @@ internal static class OidcRegistration
                 options.ClientSecret = provider.ClientSecret;
                 options.MetadataAddress = provider.Issuer.TrimEnd('/') + "/.well-known/openid-configuration";
                 options.Backchannel = clients.CreateClient(OidcHost.Backchannel);
-                options.ConfigurationManager = new ConfigurationManager<OpenIdConnectConfiguration>(
-                    options.MetadataAddress, new OidcConfigurationRetriever(provider.Issuer),
-                    new HttpDocumentRetriever(options.Backchannel) { RequireHttps = true });
+                options.ConfigurationManager = new ProviderConfiguration(options.MetadataAddress, provider, options.Backchannel);
                 options.TokenValidationParameters.ValidateIssuer = true;
                 options.TokenValidationParameters.ValidateAudience = true;
                 options.TokenValidationParameters.ValidateLifetime = true;

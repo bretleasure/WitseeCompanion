@@ -71,14 +71,8 @@ public sealed class LinkOpenIdConnectModel(
         }
 
         await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
-        var attempt = new AuthenticationProperties
-        {
-            RedirectUri = Url.Page("/Admin/LinkOpenIdConnect"),
-            ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(5)
-        };
-        attempt.Items[OidcLinkSession.UserId] = administrator.Id;
-        attempt.Items[OidcLinkSession.SessionId] = sessionId;
-        attempt.Items[OidcHost.ChallengeRevision] = revision;
+        var attempt = OidcLinkSession.CreateAttempt(administrator.Id, sessionId, revision);
+        attempt.RedirectUri = Url.Page("/Admin/LinkOpenIdConnect");
 
         try
         {

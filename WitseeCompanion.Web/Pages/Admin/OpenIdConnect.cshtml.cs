@@ -5,12 +5,14 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using WitseeCompanion.Web.Accounts.Oidc;
 
 namespace WitseeCompanion.Web.Pages.Admin;
 
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime runtime, OidcHost host) : PageModel
+public sealed class OpenIdConnectModel(
+    OidcSettingsStore settings, OidcRuntime runtime, OidcHost host, UserManager<IdentityUser> users) : PageModel
 {
     private const int PublicBaseUrlMaxLength = 512;
 
@@ -24,12 +26,19 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
     public string? CallbackUrl => GetCallbackUrl(Input.PublicBaseUrl);
     public bool IsActive => Saved.Enabled && Saved.Revision is not null && Saved.Revision == runtime.ActiveRevision;
     public bool CanDisablePasswordLogin { get; private set; }
+    public bool CanEditPasswordPolicy => IsActive && (CanDisablePasswordLogin || Saved.DisablePasswordLogin);
+    public bool TestFailed { get; private set; }
     public bool PasswordRecoveryEnabled => host.AllowPasswordRecovery;
-    public bool RestartPending => Saved.Revision != runtime.ActiveRevision && (Saved.Enabled || runtime.ActiveRevision is not null);
 
-    public async Task OnGetAsync(CancellationToken cancellationToken)
+    public async Task OnGetAsync(bool testFailed, CancellationToken cancellationToken)
     {
         await LoadStatusAsync(cancellationToken);
+        TestFailed = testFailed;
+        if (!testFailed && TempData[OidcHost.TestedRevision] is string revision && IsActive && revision == Saved.Revision)
+        {
+            StatusMessage = "Connection successful. Your administrator account and sign-in settings are unchanged.";
+        }
+
         Input = new ProviderInput
         {
             Enabled = Saved.Enabled,
@@ -44,6 +53,30 @@ public sealed class OpenIdConnectModel(OidcSettingsStore settings, OidcRuntime r
 
     public JsonResult OnGetCallbackPreview(string? publicBaseUrl) =>
         new(new { callbackUrl = GetCallbackUrl(publicBaseUrl) });
+
+    public async Task<IActionResult> OnPostTestAsync(CancellationToken cancellationToken)
+    {
+        var auth = await HttpContext.AuthenticateAsync(IdentityConstants.ApplicationScheme);
+        if (auth.Properties?.GetString(OidcHost.ApplicationSession) is not { } sessionId ||
+            users.GetUserId(User) is not { } userId || runtime.ActiveRevision is not { } revision ||
+            !await settings.IsCurrentAsync(revision, cancellationToken))
+        {
+            return RedirectToPage(new { testFailed = true });
+        }
+
+        var attempt = OidcLinkSession.CreateAttempt(userId, sessionId, revision);
+        attempt.Items[OidcHost.ConnectionTest] = "true";
+        try
+        {
+            await HttpContext.ChallengeAsync(OidcHost.Scheme, attempt);
+            return new EmptyResult();
+        }
+        catch (Exception exception) when (exception is OpenIdConnectProtocolException or HttpRequestException or InvalidOperationException ||
+            exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            return RedirectToPage(new { testFailed = true });
+        }
+    }
 
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {

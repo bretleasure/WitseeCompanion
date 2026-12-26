@@ -228,12 +228,36 @@ a {
     margin-bottom: clamp(1.25rem, 4vw, 2.5rem);
 }
 
-.oidc-status {
-    margin-top: 1rem;
+#oidc-link-guide {
+    width: min(34rem, 100% - 2rem);
+    padding: clamp(1rem, 4vw, 1.75rem);
+    border: 1px solid var(--border);
+    border-radius: 0.85rem;
+    color: var(--page-text);
+    background: var(--panel-background);
 }
 
-.oidc-status p {
+#oidc-link-guide::backdrop {
+    background: rgb(0 0 0 / 65%);
+}
+
+#oidc-link-guide h2 {
     margin: 0;
+}
+
+#oidc-link-guide li + li {
+    margin-top: 0.6rem;
+}
+
+.oidc-fields {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.oidc-fields:disabled input {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 .field-help {

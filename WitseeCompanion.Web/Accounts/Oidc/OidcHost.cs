@@ -9,6 +9,9 @@ public sealed class OidcHost(IConfiguration configuration)
     internal const string SessionRevision = "oidc.session-revision";
     internal const string SessionDeadline = "oidc.session-deadline";
     internal const string ApplicationSession = "companion.session";
+    internal const string SettingsPage = "/Admin/OpenIdConnect";
+    internal const string ConnectionTest = "oidc.connection-test";
+    internal const string TestedRevision = "oidc.tested-revision";
     internal const string LinkPage = "/Admin/LinkOpenIdConnect";
 
     internal bool AllowPasswordRecovery { get; } = configuration.GetValue<bool>("Oidc:AllowPasswordRecovery");

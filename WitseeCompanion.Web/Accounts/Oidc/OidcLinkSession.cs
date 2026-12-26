@@ -10,7 +10,16 @@ public sealed class OidcLinkSession(
     internal const string SessionId = "oidc.link-session";
     internal const string Confirmation = "oidc.link-confirmation";
 
-    internal static bool IsLink(AuthenticationProperties? properties) => properties?.Items.ContainsKey(UserId) == true;
+    internal static AuthenticationProperties CreateAttempt(string userId, string sessionId, string revision)
+    {
+        var attempt = new AuthenticationProperties { ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(5) };
+        attempt.Items[UserId] = userId;
+        attempt.Items[SessionId] = sessionId;
+        attempt.Items[OidcHost.ChallengeRevision] = revision;
+        return attempt;
+    }
+
+    internal static bool IsAdminAttempt(AuthenticationProperties? properties) => properties?.Items.ContainsKey(UserId) == true;
 
     internal async Task<IdentityUser?> ValidateAsync(
         HttpContext context, AuthenticationProperties? attempt, CancellationToken cancellationToken)
