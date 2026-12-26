@@ -86,7 +86,7 @@ Companion uses ball IDs and names from Witsee to identify each ball. Photos stay
 
 ## Delete archived history
 
-Open a session or throw, select **Delete from Companion**, and confirm the named item. This removes only the copy stored on your Companion server. Companion skips that item on later imports from the same Witsee source. Deleting a session also removes its archived throws. Deleting an individual throw keeps the other throws and their original numbers. The action works with or without a Witsee connection.
+Open a session and select **Delete session**, or open a throw and select **Delete throw**. Check the named item on the confirmation page and select **Delete from Companion**. This removes only the copy stored on your Companion server. Companion skips that item on later imports from the same Witsee source. Deleting a session also removes its archived throws. Deleting an individual throw keeps the other throws and their original numbers. The action works with or without a Witsee connection.
 
 Replacing a token or reconnecting after removing it starts a separate archive source. The new source can import records you deleted from the old one.
 
@@ -94,7 +94,7 @@ Replacing a token or reconnecting after removing it starts a separate archive so
 
 The home baseline gives each included session equal weight. Open a session and use **Include in baseline** to change whether it counts toward your home averages. Each session still shows its own averages and throw-by-throw progression. Use **Progression metric** to switch charts, or expand the values table for the individual data points.
 
-If a session was only partially imported, its averages use the measurements Companion has saved.
+If session details, throws, or calculations are still missing, the dashboard shows a partial import notice. Averages use the measurements saved so far. Missing visualization samples alone do not affect averages or trigger this notice.
 
 ## Configure a self-hosted instance
 

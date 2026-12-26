@@ -279,8 +279,8 @@ public sealed class ArchiveImporter(
         // Keep large trajectory payloads out of the summary refresh.
         var archived = database.ArchivedThrows.Where(item => item.UserId == session.UserId &&
             item.SourceId == session.SourceId && item.SessionId == session.SessionId);
-        var existing = await archived.Select(item => new { item.ThrowId, item.SummaryJson })
-            .ToDictionaryAsync(item => item.ThrowId, item => item.SummaryJson, cancellationToken);
+        var existing = await archived.Select(item => new { item.ThrowId, item.SummaryJson, item.CalculationJson })
+            .ToDictionaryAsync(item => item.ThrowId, cancellationToken);
 
         foreach (var summary in summaries)
         {
@@ -297,11 +297,18 @@ public sealed class ArchiveImporter(
                 continue;
             }
 
-            var merged = ArchiveJson.Merge(saved, summary);
-            if (recheck || saved != merged)
+            var incoming = ArchiveJson.Write(summary);
+            var merged = ArchiveJson.MergePayloads(saved.SummaryJson, incoming);
+            if (recheck || saved.SummaryJson != merged)
             {
+                // Only fields reported this time supersede the previous calculation.
+                // The next calculation can still refine them or fill in missing fields.
+                var calculation = saved.CalculationJson is null
+                    ? null
+                    : ArchiveJson.MergePayloads(saved.CalculationJson, incoming);
                 await archived.Where(item => item.ThrowId == summary.Id)
                     .ExecuteUpdateAsync(update => update.SetProperty(item => item.SummaryJson, merged)
+                        .SetProperty(item => item.CalculationJson, calculation)
                         .SetProperty(item => item.CalculationIncomplete, true)
                         .SetProperty(item => item.VisualizationIncomplete, true), cancellationToken);
             }

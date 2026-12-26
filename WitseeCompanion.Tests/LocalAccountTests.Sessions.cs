@@ -177,6 +177,10 @@ public sealed partial class LocalAccountTests
 
                 default:
                     Assert.StartsWith(ArchiveThrowsPath + "/", uri.AbsolutePath);
+                    if (long.TryParse(uri.Segments[^1], out var throwId))
+                    {
+                        return Task.FromResult(WitseeReply(HttpStatusCode.OK, $$"""{"id":{{throwId}}}"""));
+                    }
                     return Task.FromResult(WitseeReply(HttpStatusCode.NotFound));
             }
         });

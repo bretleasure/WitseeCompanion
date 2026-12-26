@@ -112,6 +112,27 @@ public class WitseeCompanionServiceTests
 	}
 
 	[Fact]
+	public async Task FailedContinuationKeepsEarlierItemsUnlessAccessWasRejected()
+	{
+		var status = HttpStatusCode.TooManyRequests;
+		using var services = CreateServices((request, _) => Task.FromResult(request.RequestUri!.PathAndQuery switch
+		{
+			SessionsPath => Json("""{"items":[{"id":101}],"nextCursor":"older"}"""),
+			SessionsPath + "?cursor=older" => new HttpResponseMessage(status) { RequestMessage = request },
+			_ => throw new InvalidOperationException("Unexpected Witsee request.")
+		}));
+		var service = services.GetRequiredService<WitseeCompanionService>();
+
+		var result = await service.GetSessionSummaryList("fake-bowler");
+		Assert.True(result.Partial);
+		Assert.Equal(101, Assert.Single(result.Items).Id);
+
+		status = HttpStatusCode.Forbidden;
+		var failure = await Assert.ThrowsAsync<ApiException>(() => service.GetSessionSummaryList("fake-bowler"));
+		Assert.Equal(status, failure.StatusCode);
+	}
+
+	[Fact]
 	public async Task MissingTokenStopsBeforeTheTransport()
 	{
 		using var services = CreateServices((_, _) => throw new InvalidOperationException("Transport must not run."));
@@ -144,6 +165,10 @@ public class WitseeCompanionServiceTests
 			}
 
 			Assert.Equal($"{SessionsPath}/101/throws", request.RequestUri.AbsolutePath);
+			if (request.RequestUri.Query.Length == 0)
+			{
+				return Json("""{"items":[{"id":102}],"nextCursor":"more"}""");
+			}
 			throwsRequested.TrySetResult();
 			await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
 			throw new InvalidOperationException("The test transport was expected to be canceled.");

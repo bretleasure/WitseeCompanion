@@ -82,7 +82,7 @@ public sealed class ArchiveStore(CompanionDbContext database)
 
     private static IQueryable<ArchivedSessionSummary> SelectSummaries(IQueryable<ArchivedSession> sessions) =>
         sessions.Select(item => new ArchivedSessionSummary(item.SourceId, ArchiveJson.Read<SessionDto>(item.SessionJson),
-            item.Throws.Count, !item.HasDetails || !item.ThrowsComplete));
+            item.Throws.Count, !item.HasDetails || !item.ThrowsComplete || item.Throws.Any(t => t.CalculationIncomplete)));
 
     private IQueryable<ArchivedThrow> SessionThrows(string userId, string sourceId, long sessionId) =>
         database.ArchivedThrows.AsNoTracking().Where(item => item.UserId == userId &&

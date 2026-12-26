@@ -119,6 +119,13 @@ Store the TLS certificate for the reverse proxy separately. The password file in
 
 ### 4. Start the service
 
+Before starting Companion, edit `/etc/witsee-companion/service.env`. Replace both example values with the hostname and HTTPS origin your browser will use.
+
+```dotenv
+AllowedHosts=bowling.example.com
+Oidc__PublicBaseUrl=https://bowling.example.com
+```
+
 From the application guest, enable and start Companion.
 
 ```sh
@@ -129,7 +136,7 @@ systemctl status witsee-companion --no-pager
 
 ## Connect your proxy
 
-The release installer sets `AllowedHosts` from the browser-facing hostname you enter. For a manual install or hostname change, edit the value in `/etc/witsee-companion/service.env`. Use the hostname without a scheme or port.
+The release installer sets both `AllowedHosts` and `Oidc__PublicBaseUrl` from the hostname you enter. When changing hostnames, update [both settings](#4-start-the-service) in `/etc/witsee-companion/service.env`. Use a hostname without a scheme or port for `AllowedHosts`. A public base URL saved in Administration overrides the environment setting. If you use OIDC, also update the saved URL and the provider's callback URL, then restart Companion.
 
 | Where the proxy or connector runs | Proxy upstream |
 | --- | --- |
@@ -164,10 +171,10 @@ If you later disable password sign-in and need to recover from a provider outage
 
 If your current release has a `v`-prefixed tag, [refresh the updater](#refresh-the-updater-from-an-older-release) before upgrading to a version-only tag.
 
-Inside the installed guest, run as root.
+Inside the installed guest, run the following command as root. The installer also creates an optional `update` shortcut when that name is available.
 
 ```sh
-update
+witsee-companion-update
 ```
 
 The command checks GitHub for the latest stable release and exits if that version is already installed. For a new release, it verifies the archive against the published SHA-256 checksum, updates the ASP.NET Core runtime through APT, and stops Companion long enough to back up its state and switch releases. The new process runs the SQLite migrations at startup. The updater waits for systemd readiness and restores the previous release and state if startup fails. [GitHub latest release links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) · [ASP.NET Core systemd readiness](https://learn.microsoft.com/dotnet/api/microsoft.extensions.hosting.systemdhostbuilderextensions.usesystemd)
@@ -177,7 +184,7 @@ Backups are kept in root-only directories under `/var/backups` and contain the d
 For a private release, copy the archive and its matching `.sha256` file into the same directory in the guest and run the updater with the archive path.
 
 ```sh
-update --archive /tmp/witsee-companion-linux-x64.tar.gz
+witsee-companion-update --archive /tmp/witsee-companion-linux-x64.tar.gz
 ```
 
 ### Refresh the updater from an older release
@@ -237,20 +244,51 @@ Take a backup before upgrading. Copy the new package into the guest, choose a ne
 
 ### Restore
 
-For a fresh guest, install the runtime, service account, and the release recorded in the backup. For a rollback, use the pre-upgrade backup with its matching release. Point `/opt/witsee-companion/current` to that release. Stop the service before moving existing state and configuration aside. Then restore your trusted backup as root.
+For a fresh guest, install the runtime, service account, and the release recorded in the backup. For a rollback, use the pre-upgrade backup with its matching release. Run this block as root with the standard guest-disk layout. Replace `backup` and `release` with your trusted archive and the installed directory for that release. Allow space for an extracted copy under `/var/backups`.
 
 ```sh
-systemctl stop witsee-companion
-stamp=$(date -u +%Y%m%dT%H%M%SZ)
-for directory in /var/lib/witsee-companion /etc/witsee-companion; do
-  if [ -d "$directory" ]; then
-    mv "$directory" "$directory.before-restore-$stamp"
+(
+  set -eu
+  umask 077
+  backup=/path/to/instance.tar.gz
+  release=/opt/witsee-companion/releases/your-matching-release
+  unit=/etc/systemd/system/witsee-companion.service
+  test -s "$release/WitseeCompanion.Web.dll"
+  stage=$(mktemp -d /var/backups/witsee-restore.XXXXXXXX)
+  trap 'rm -rf -- "$stage"' EXIT
+  tar -xzf "$backup" -C "$stage"
+
+  check_instance() {
+    data=$1/var/lib/witsee-companion
+    config=$1/etc/witsee-companion
+    test "$(head -c 15 "$data/witsee-companion.db")" = "SQLite format 3"
+    test -n "$(find "$data/keys" -name 'key-*.xml' -type f -size +0c -print -quit)"
+    test -s "$config/service.env"
+    openssl pkcs12 -in "$config/key-protection.pfx" -noout \
+      -passin "file:$config/key-protection.password"
+    test -s "$1$unit"
+  }
+  check_instance "$stage"
+
+  if [ -f "$unit" ]; then
+    systemctl stop witsee-companion
   fi
-done
-tar -C / -xzf /path/to/instance.tar.gz
-systemctl daemon-reload
-systemctl start witsee-companion
+  stamp=$(date -u +%Y%m%dT%H%M%SZ)
+  for path in /var/lib/witsee-companion /etc/witsee-companion "$unit"; do
+    if [ -e "$path" ]; then
+      test ! -e "$path.before-restore-$stamp"
+      mv -T -- "$path" "$path.before-restore-$stamp"
+    fi
+    mv -T -- "$stage$path" "$path"
+  done
+  check_instance ""
+  ln -sfnT "$release" /opt/witsee-companion/current
+  systemctl daemon-reload
+  systemctl enable --now witsee-companion
+)
 ```
+
+If a check fails after the service stops, leave it stopped. Inspect the error and the `.before-restore-` copies before retrying. The checks confirm that the expected files exist and the certificate opens. They do not verify every database record or decrypt the key ring.
 
 Verify a local administrator can sign in, the saved Witsee token still verifies, and an archived session and throw still open. If you use OIDC, verify provider sign-in as well. Restore proxy configuration and its TLS certificate separately if they were lost.
 
@@ -260,7 +298,7 @@ Verify a local administrator can sign in, the saved Witsee token still verifies,
 - [ ] Run the release installer inside an existing unprivileged Debian 13 LXC, connect an existing HTTPS proxy or Cloudflare Tunnel, complete setup, and import and browse a Witsee session and throw.
 - [ ] Configure an OIDC provider through the proxy, link the local administrator, and sign in to that account through the provider.
 - [ ] Reboot the LXC and confirm `systemctl is-active witsee-companion` reports `active`. Verify the saved token.
-- [ ] Run `update` inside the guest after publishing a newer stable release. Verify the release, pre-upgrade backup, and archived data after startup.
+- [ ] Run `witsee-companion-update` inside the guest after publishing a newer stable release. Verify the release, pre-upgrade backup, and archived data after startup.
 - [ ] Restore a backup in a test guest and verify that the saved credentials and a previously imported session that Witsee no longer returns are still available.
 
 Run the last two checks on a test guest before relying on the backup for a production instance.

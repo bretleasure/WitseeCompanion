@@ -1,3 +1,5 @@
+using System.Net;
+using Refit;
 using WitseeCompanion.Models;
 
 namespace WitseeCompanion;
@@ -59,7 +61,16 @@ public class WitseeService(IWitseeApi witseeApi)
 		do
 		{
 			cancellationToken.ThrowIfCancellationRequested();
-			var page = await readPage(cursor);
+			ItemsList<T> page;
+			try
+			{
+				page = await readPage(cursor);
+			}
+			catch (Exception error) when (cursor is not null && IsPageFailure(error))
+			{
+				cancellationToken.ThrowIfCancellationRequested();
+				return (items, true);
+			}
 			foreach (var item in page.Items)
 			{
 				var id = getId(item);
@@ -80,6 +91,13 @@ public class WitseeService(IWitseeApi witseeApi)
 
 		return (items, true);
 	}
+
+	private static bool IsPageFailure(Exception error) => error switch
+	{
+		ApiException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden } => false,
+		ApiExceptionBase or InvalidDataException or OperationCanceledException or HttpRequestException => true,
+		_ => false
+	};
 
 	public Task<ItemsList<ThrowDto>> GetThrowPage(
 		long sessionId, string accessToken, CancellationToken cancellationToken = default)

@@ -84,7 +84,7 @@ public sealed partial class LocalAccountTests
 
         var dashboard = await admin.GetStringAsync(BaselinePath);
         Assert.Contains("12 included sessions", dashboard);
-        Assert.DoesNotContain("Some sessions are partially imported.", dashboard);
+        Assert.Contains("Some sessions are partially imported.", dashboard);
         var rpmPanel = BaselineRpmPanel(dashboard);
         Assert.Contains("<strong>150</strong>", rpmPanel);
         Assert.Contains("Practice #1 ", rpmPanel);

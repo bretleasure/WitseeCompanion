@@ -28,7 +28,7 @@ public sealed partial class LocalAccountTests
             requests.Enqueue(uri.PathAndQuery);
             var query = QueryHelpers.ParseQuery(uri.Query);
             var firstSession = stage < 2
-                ? """{"id":101,"name":"League","throwsCount":2,"oilPatternLength":42}"""
+                ? """{"id":101,"name":"League","throwsCount":2,"oilPatternLength":42,"createdAt":"2026-12-25T01:30:00+02:00"}"""
                 : """{"id":101,"name":"League","throwsCount":1}""";
             var otherSession = stage == 0
                 ? """{"id":102,"name":"Practice","throwsCount":1}"""
@@ -51,13 +51,13 @@ public sealed partial class LocalAccountTests
                 ArchiveSessionsPath + "/101/throws" when stage < 2 && query["cursor"].ToString() == "throws+later" =>
                     WitseeReply(HttpStatusCode.OK, """{"totalCount":2,"items":[{"id":12,"bowlingSessionId":101,"throwNumber":2}]}"""),
                 ArchiveSessionsPath + "/101/throws" when stage == 2 => WitseeReply(HttpStatusCode.OK,
-                    """{"items":[{"id":11,"bowlingSessionId":101,"throwNumber":1}]}"""),
+                    """{"items":[{"id":11,"bowlingSessionId":101,"throwNumber":1,"axisRotate":0}]}"""),
                 ArchiveSessionsPath + "/102/throws" when stage == 0 => WitseeReply(HttpStatusCode.OK,
                     """{"items":[{"id":21,"bowlingSessionId":102,"throwNumber":1,"ballReleaseSpeedMs":7.5}]}"""),
                 ArchiveSessionsPath + "/103/throws" when stage > 0 => WitseeReply(HttpStatusCode.OK,
                     """{"items":[{"id":31,"bowlingSessionId":103,"throwNumber":1}]}"""),
                 ArchiveThrowsPath + "/11" when stage < 2 => WitseeReply(HttpStatusCode.OK,
-                    """{"id":11,"bowlingSessionId":101,"axisTilt":0,"loft":1.25}"""),
+                    """{"id":11,"bowlingSessionId":101,"axisTilt":0,"axisRotate":45,"loft":1.25}"""),
                 ArchiveThrowsPath + "/11" => WitseeReply(HttpStatusCode.OK, """{"id":11,"bowlingSessionId":101,"loft":1.5}"""),
                 ArchiveThrowsPath + "/12" => WitseeReply(HttpStatusCode.OK, """{"id":12,"bowlingSessionId":101}"""),
                 ArchiveThrowsPath + "/21" => WitseeReply(HttpStatusCode.OK, """{"id":21,"bowlingSessionId":102}"""),
@@ -123,6 +123,10 @@ public sealed partial class LocalAccountTests
             var updated = (await store.ReadSessionAsync(userId, sourceId, 101, default))!;
             Assert.Equal(2, updated.Throws.Count);
             Assert.Equal(42, updated.Session.OilPatternLength);
+            Assert.Equal(TimeSpan.FromHours(2), updated.Session.CreatedAt?.Offset);
+            Assert.Equal(25, updated.Session.CreatedAt?.Day);
+            var measurements = await store.ReadMeasurementsAsync(userId, sourceId, 101, default);
+            Assert.Equal(0, measurements[0].ReportedAxisRotate);
             Assert.Equal(1, updated.Throws[0].Summary.ThrowNumber);
             Assert.Equal(0, updated.Throws[0].Summary.ReportedReleaseRpm);
             Assert.Equal(0, updated.Throws[0].Calculation!.ReportedAxisTilt);

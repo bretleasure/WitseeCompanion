@@ -24,7 +24,7 @@ Choose the smallest request that returns the data you need.
 | `GetSessionThrows` / `GetSessionThrowList` | Throws across pages, with a `Partial` flag on the list variant |
 | `GetSessions` | Sessions across pages, including throws and a separate visualization request per throw |
 
-`GetSessions` expands up to four sessions concurrently and preserves list order. For large archives, use the list methods to detect incomplete results and request only the details you need.
+`GetSessions` expands up to four sessions concurrently and preserves list order. Use `GetSessionSummaryList` and `GetSessionThrowList` when completeness matters. Check `Partial` for a repeated cursor, a shortfall against the reported total, or a failed continuation request. Earlier pages are retained. First-page failures, caller cancellation, and HTTP 401 or 403 responses still propagate to the caller. Methods returning only the items do not expose the `Partial` flag.
 
 The host can override the trusted Witsee URL with `Witsee:BaseUrl`. Use an absolute HTTPS URL. Store the user's token separately and resolve it at the point of use.
 
