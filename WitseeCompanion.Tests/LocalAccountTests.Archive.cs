@@ -150,18 +150,30 @@ public sealed partial class LocalAccountTests
     }
 
     [Fact]
-    public async Task ResavingTheSameCredentialKeepsItsArchiveAndReplacementStartsASeparateSource()
+    public async Task RotatingATokenReusesItsArchiveAndSwitchingAccountsCanStartASeparateSource()
     {
-        const string replacementToken = "different-witsee-account";
+        const string rotatedToken = "rotated-witsee-token";
+        const string otherAccountToken = "different-witsee-account";
+        var revoked = false;
         using var app = new AccountApp(_storage.FullName, (request, _) =>
         {
-            var title = request.Headers.Authorization?.Parameter == replacementToken ? "Second source" : "First source";
-            var session = $$"""{"id":101,"name":"{{title}}","throwsCount":0}""";
+            var token = request.Headers.Authorization?.Parameter;
+            if (revoked && token == AdminWitseeToken)
+            {
+                return Task.FromResult(WitseeReply(HttpStatusCode.Unauthorized));
+            }
+
+            var title = token == otherAccountToken ? "Second source" : "First source";
+            var session = $$"""{"id":101,"name":"{{title}}","throwsCount":1}""";
             return Task.FromResult(request.RequestUri!.AbsolutePath switch
             {
                 ArchiveSessionsPath => WitseeReply(HttpStatusCode.OK, $$"""{"items":[{{session}}]}"""),
                 ArchiveSessionsPath + "/101" => WitseeReply(HttpStatusCode.OK, session),
-                ArchiveSessionsPath + "/101/throws" => WitseeReply(HttpStatusCode.OK),
+                ArchiveSessionsPath + "/101/throws" => WitseeReply(HttpStatusCode.OK, """
+                    {"items":[{"id":11,"bowlingSessionId":101,"throwNumber":1,"userBallId":301,"userBallName":"Phase II"}]}
+                    """),
+                ArchiveThrowsPath + "/11" => WitseeReply(HttpStatusCode.OK, """{"id":11,"bowlingSessionId":101}"""),
+                ArchiveThrowsPath + "/11/visualisation" => ArchiveVisualization(101, 11),
                 _ => throw new InvalidOperationException("Unexpected credential-source test request.")
             });
         });
@@ -169,16 +181,40 @@ public sealed partial class LocalAccountTests
         using var member = CreateClient(app);
         await CreateAndSignInAdminAsync(admin);
 
-        foreach (var token in new[] { AdminWitseeToken, AdminWitseeToken, replacementToken })
-        {
-            using var saved = await PostWitseeSettingsAsync(admin, "Save", token);
-            Assert.Equal(SettingsPath, GetLocalRedirect(saved));
-            using var imported = await PostArchiveImportAsync(admin);
-            Assert.Equal(SettingsPath, GetLocalRedirect(imported));
-        }
+        using var saved = await PostWitseeSettingsAsync(admin, "Save", AdminWitseeToken);
+        Assert.Equal(SettingsPath, GetLocalRedirect(saved));
+        await ImportArchiveAsync(admin);
+        using var uploaded = await UploadBallPhotoAsync(admin, "301", PhotoPng());
+        Assert.Equal("/Sessions/101", GetLocalRedirect(uploaded));
+        var photoUrl = Assert.Single(await ReadBallPreviewAsync(admin, 101)).PhotoUrl;
+        Assert.NotNull(photoUrl);
 
         await using var scope = app.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<CompanionDbContext>();
+        var originalSourceId = await database.ArchiveSources.Select(source => source.Id).SingleAsync();
+        revoked = true;
+        using var verifyRevoked = await PostWitseeSettingsAsync(admin, "Verify");
+        Assert.Contains("Witsee rejected the token.", await verifyRevoked.Content.ReadAsStringAsync());
+
+        using var replaced = await PostWitseeSettingsAsync(admin, "Save", rotatedToken);
+        Assert.Equal(SettingsPath, GetLocalRedirect(replaced));
+        await ImportArchiveAsync(admin);
+        Assert.Equal(originalSourceId, await database.ArchivedSessions.Select(session => session.SourceId).SingleAsync());
+
+        using var removed = await PostWitseeSettingsAsync(admin, "Remove");
+        Assert.Equal(SettingsPath, GetLocalRedirect(removed));
+        using var reconnected = await PostWitseeSettingsAsync(admin, "Save", rotatedToken);
+        Assert.Equal(SettingsPath, GetLocalRedirect(reconnected));
+        await ImportArchiveAsync(admin);
+        Assert.Equal(originalSourceId, await database.ArchiveSources.Select(source => source.Id).SingleAsync());
+        Assert.Equal(originalSourceId, await database.ArchivedSessions.Select(session => session.SourceId).SingleAsync());
+        Assert.Equal(originalSourceId, await database.ArchivedThrows.Select(item => item.SourceId).SingleAsync());
+        Assert.Equal(photoUrl, Assert.Single(await ReadBallPreviewAsync(admin, 101)).PhotoUrl);
+
+        using var switched = await PostWitseeSettingsAsync(admin, "Save", otherAccountToken, startNewArchive: true);
+        Assert.Equal(SettingsPath, GetLocalRedirect(switched));
+        await ImportArchiveAsync(admin);
+
         var sources = await database.ArchiveSources.AsNoTracking().ToListAsync();
         Assert.Equal(2, sources.Count);
         var store = scope.ServiceProvider.GetRequiredService<ArchiveStore>();

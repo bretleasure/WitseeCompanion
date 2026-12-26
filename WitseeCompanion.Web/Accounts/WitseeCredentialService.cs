@@ -70,7 +70,7 @@ public sealed class WitseeCredentialService(
     }
 
     public async Task<WitseeCredentialResult> SaveAsync(
-        string userId, string token, CancellationToken cancellationToken)
+        string userId, string token, bool startNewArchive, CancellationToken cancellationToken)
     {
         var existing = await database.WitseeCredentials.FindAsync([userId], cancellationToken);
         var validation = await ValidateAsync(token, cancellationToken);
@@ -92,6 +92,12 @@ public sealed class WitseeCredentialService(
                 {
                     UserId = userId,
                     ProtectedToken = protectedToken,
+                    ArchiveSourceId = startNewArchive ? null : await database.ArchiveSources
+                        .Where(source => source.UserId == userId)
+                        .OrderByDescending(source => source.LastImportAtUtc)
+                        .ThenBy(source => source.Id)
+                        .Select(source => source.Id)
+                        .FirstOrDefaultAsync(cancellationToken),
                     SyncRequestedAtUtc = syncAutomatically ? updatedAtUtc : null,
                     UpdatedAtUtc = updatedAtUtc
                 });
@@ -100,7 +106,11 @@ public sealed class WitseeCredentialService(
             {
                 if (!MatchesSavedToken(existing, token))
                 {
-                    existing.ArchiveSourceId = null;
+                    if (startNewArchive)
+                    {
+                        existing.ArchiveSourceId = null;
+                    }
+
                     existing.SyncRequestedAtUtc = syncAutomatically ? updatedAtUtc : null;
                     existing.RecheckRequested = false;
                     existing.LastSyncAttemptAtUtc = null;

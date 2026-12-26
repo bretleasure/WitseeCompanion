@@ -20,7 +20,7 @@ Witsee Companion runs as a single ASP.NET Core process with a SQLite database. T
 
 ## Data ownership
 
-An archived session belongs to a local user and an archive source. Changing the token starts a separate source on the next import. Two sources can contain the same Witsee session ID, so queries include both the user and source IDs. Removing a token disconnects the account and keeps its history.
+An archived session belongs to a local user and an archive source. Token replacement reuses the current source by default. Removing a token disconnects the account and keeps its history. Reconnecting defaults to the most recently synced source. A user switching Witsee accounts can choose a separate archive when saving the new token. Two sources can contain the same Witsee session ID, so queries include both the user and source IDs.
 
 Sync never infers a deletion from a missing upstream record. An explicit local deletion removes the payload and stores a marker for that source. A session marker covers all its throws. See [ArchiveDeletions](../WitseeCompanion.Web/Archive/ArchiveDeletions.cs).
 

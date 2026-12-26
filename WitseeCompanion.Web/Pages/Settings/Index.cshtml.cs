@@ -49,7 +49,8 @@ public sealed class IndexModel(
         return RedirectToPage("/Settings/Index");
     }
 
-    public async Task<IActionResult> OnPostSaveAsync([FromForm] string? token, CancellationToken cancellationToken)
+    public async Task<IActionResult> OnPostSaveAsync(
+        [FromForm] string? token, [FromForm] bool startNewArchive, CancellationToken cancellationToken)
     {
         if (users.GetUserId(User) is not { } userId)
         {
@@ -62,7 +63,7 @@ public sealed class IndexModel(
             return await ShowErrorAsync(userId, "Enter a Witsee API token without spaces.", cancellationToken);
         }
 
-        var result = await credentials.SaveAsync(userId, candidate, cancellationToken);
+        var result = await credentials.SaveAsync(userId, candidate, startNewArchive, cancellationToken);
         if (result == WitseeCredentialResult.Success)
         {
             syncRequests.NotifyCredentialSaved();

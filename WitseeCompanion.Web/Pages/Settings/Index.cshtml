@@ -31,6 +31,10 @@
                     <label for="witsee-token">@(Model.HasSavedToken ? "New API token" : "API token")</label>
                     <input id="witsee-token" name="token" type="password" autocomplete="off" spellcheck="false" required />
                 </div>
+                @if (Model.HasSavedToken || Model.Archive.LastImportAtUtc.HasValue)
+                {
+                    <label class="check-option"><input type="checkbox" name="startNewArchive" value="true" /> Use a separate archive for a different Witsee account</label>
+                }
                 <button type="submit">@(Model.HasSavedToken ? "Replace token" : "Save token")</button>
             </form>
             @if (Model.HasSavedToken)

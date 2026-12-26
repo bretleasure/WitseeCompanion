@@ -224,7 +224,7 @@ public sealed partial class LocalAccountTests
     }
 
     private static async Task<HttpResponseMessage> PostWitseeSettingsAsync(
-        HttpClient client, string handler, string? token = null, string? claimedUserId = null)
+        HttpClient client, string handler, string? token = null, string? claimedUserId = null, bool startNewArchive = false)
     {
         var fields = new Dictionary<string, string>
         {
@@ -238,6 +238,11 @@ public sealed partial class LocalAccountTests
         if (claimedUserId is not null)
         {
             fields["userId"] = claimedUserId;
+        }
+
+        if (startNewArchive)
+        {
+            fields["startNewArchive"] = "true";
         }
 
         using var content = new FormUrlEncodedContent(fields);
