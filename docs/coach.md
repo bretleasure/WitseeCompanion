@@ -2,6 +2,8 @@
 
 **Status — proposed feature, in four phases.** This document describes planned behavior.
 
+See the [implementation guide](coach-implementation.md) for the first release boundary, repository paths, export contract, verification steps and later milestones.
+
 Coach helps a bowler answer three questions after practice. What happened today? What changed since previous sessions? What should I work on next?
 
 The first release gives the bowler a ready-to-paste prompt and compact JSON. Anyone can use it with a chat service or local model of their choice. Companion needs no AI account, subscription, API key or network connection to generate the export. The chosen service may have its own usage limits.
@@ -120,8 +122,8 @@ Explore follow-up conversations, long-term progression reports and practice plan
 
 ## Implementation boundaries
 
-- **WitseeCompanion.Api** prepares provider-independent bowling measurements and comparisons from scoped session data.
-- **WitseeCompanion.Web** handles archive authorization, preferences, prompt assembly, preview, clipboard and downloads. Later phases add provider clients, protected credentials, saved reviews and background work.
+- **WitseeCompanion.Web** owns the local archive, measurement definitions and baseline logic. Build Coach here, keeping calculations separate from page handlers and provider clients. Later phases add protected credentials, saved reviews and background work.
+- **WitseeCompanion.Api** and **WitseeApi** need no changes for local exports. Coach works without contacting Witsee.
 - **WitseeCompanion.Tests** verifies export accuracy and isolation with small representative archives. Use fake provider responses for connection and persistence tests when those phases arrive.
 
 Keep one preparation path for previews, downloads, clipboard copies and provider requests. Adding a provider should never require changing the bowling calculations or installing an AI service to use Coach.
