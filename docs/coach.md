@@ -21,12 +21,24 @@ Copying puts one plain-text message on the clipboard, with the prompt first and 
 
 ### Settings → Coach
 
-Save preferences per local user. Changes made in the review dialog apply once unless the user explicitly saves them as defaults.
+Start with **Coaching method** and ask **How would you like to use Coach?** Save the choice per local user. Show only methods available in the installed release.
+
+| Method | What happens in a session | Settings shown |
+| --- | --- | --- |
+| **Copy and paste** (default, phase 1) | Copy the prompt and JSON into any AI chat. The user decides where and when to send it. | Optional preferred chat shortcut. No connection setup. |
+| **Connected AI** (phase 2) | Preview the review, then choose **Send to provider** to get a response in Companion. **Copy prompt and data** remains available alongside it. | Provider, connection details and **Test connection**. Show automatic reviews as a separate opt-in from phase 4. |
+
+In phase 1, display **Copy and paste** as the current method. Add the selector when a second method is available. Choosing a preferred chat only changes the shortcut. It never connects an account or authorizes sending data.
+
+Switching back to **Copy and paste** disables automatic reviews and prevents queued reviews from sending. Switching to **Connected AI** requires a new opt-in for automation. Changing methods preserves saved feedback and shared preferences.
+
+#### Review preferences
+
+Changes made in the review dialog apply once unless the user explicitly saves them as defaults.
 
 | Preference | Initial default | Behavior |
 | --- | --- | --- |
-| Default action | Copy prompt and data | Always available. A connected provider can become the default in phase 2. |
-| Preferred chat | Any | Optionally show a separate **Open ChatGPT** or **Open Gemini** shortcut after copying. Never put the prompt or data in a URL. |
+| Preferred chat (copy and paste only) | Any | Optionally show a separate **Open ChatGPT** or **Open Gemini** shortcut after copying. Never put the prompt or data in a URL. |
 | Previous sessions | 5 | Allow zero for a standalone review. Show how many earlier sessions are actually available. |
 | Compare with baseline | On | Use the bowler's baseline selections and explain when no comparison is available. |
 | Compare bowling balls | On | Include per-ball summaries when the data supports comparison. |
