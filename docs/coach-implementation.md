@@ -2,7 +2,7 @@
 
 Read [the product plan](coach.md) first. These are proposed implementation decisions for this repository. Existing paths below are relative to `WitseeCompanion.Web/` unless otherwise indicated. New names are suggestions.
 
-**First assignment: implement phase 1 only, steps 1–5 below.** Stop after a user can prepare, preview, copy and download a single session review and save personal defaults. Leave dashboard exports, provider calls, credentials, saved responses and automation for separate assignments. Do not scaffold unused future tables, jobs, provider interfaces or disabled controls.
+**First assignment: implement phase 1 only, steps 1–6 below.** Stop after a user can prepare, preview, copy and download a single session review and save personal defaults, personal notes and pasted feedback. Verify that later reviews can use earlier feedback. Leave dashboard exports, provider calls, credentials, revision history and automation for separate assignments. Do not scaffold unused future tables, jobs, provider interfaces or disabled controls.
 
 ## Phase 1
 
@@ -11,31 +11,43 @@ Read [the product plan](coach.md) first. These are proposed implementation decis
 - Add a Coach section to `Pages/Settings/Index.cshtml` linking to a dedicated `Pages/Settings/Coach.cshtml` and PageModel. Follow the existing Balls page pattern and keep unrelated forms independent. Show **Coaching method — Copy and paste** with a short explanation. Add a method selector only when a second method works.
 - Add `Data/CoachPreference.cs`, its DbSet and one-to-one Identity mapping in `Data/CompanionDbContext.cs`. Follow `Data/MeasurementPreference.cs` and `Measurements/MeasurementPreferences.cs` for the user key and persistence. Register a scoped preference service in `Program.cs`. Read missing rows as defaults without inserting on GET. Save atomically. Add explicit cleanup in `Accounts/AccountAdministration.ClearDataAsync` and verify account removal cascades.
 - Store the fields below. Validate on the server for both preferences and one-time edits. Reject invalid values with field errors. Only bind the fields the user may edit. Derive the owner from `UserManager<IdentityUser>.GetUserId(User)` every time.
-- Use one built-in prompt from [the plan](coach.md#built-in-session-review-prompt). Store a null override for the default so fixes reach existing users. **Restore default prompt** resets just the prompt. No template language or arbitrary data placeholders.
+- Use one built-in prompt from [the plan](coach.md#built-in-session-review-prompt). Store a null override for the default so fixes reach existing users. **Restore default prompt** resets just the editable instructions. After resolving the override, append the fixed [feedback format](coach.md#feedback-format) once to the effective prompt for both combined and prompt-only copies. Never save that suffix into the override. No template language or arbitrary data placeholders.
 
 | Field | Default | Validation and use |
 | --- | --- | --- |
 | PreferredChat | Any | Allow Any, ChatGPT or Gemini. Map to fixed HTTPS home pages. Any shows no shortcut. |
-| PreviousSessionCount | 5 | Integer 0–20. Zero omits recent history. Baseline is independent. |
+| PreviousSessionCount | 5 | Integer 0–20. Zero omits recent history. Controls previous measurements and their notes. Baseline and previous feedback are independent. |
 | IncludeBaseline, CompareBalls | Both true | Independent checkboxes. Turning off ball comparison also removes throw ball labels. |
 | Handedness, DeliveryStyle, Experience | Empty | Optional plain text, 80 characters each. |
 | Goals | Empty | Optional plain text, 1,000 characters. |
+| IncludeCurrentNotes, IncludePreviousNotes | True, false | Independent sharing controls. Only saved notes are eligible. |
+| IncludePreviousFeedback, PreviousReviewCount | True, 3 | Count 0–10. Disabled or zero means no past feedback. |
 | CustomPrompt | Null | Plain text, 8,000 characters maximum. Normalize line endings to LF. |
 
 Use a separate **Include my bowler profile** checkbox in each review, initially unchecked. A one-time exclusion must not erase the saved profile. Make it clear that text typed into a custom prompt remains part of that prompt.
+
+### 2. Store and display notes and feedback
+
+- Add a Coach section to `Pages/Sessions/Details.cshtml`. Show personal notes, feedback or their empty states and actions to prepare a review, edit notes and paste feedback. Reuse a feedback partial for saved and previewed content. Load only this session's two records on Details. Keep these actions available even when there are no throws to analyze.
+- Add `SessionNote` and `CoachReview` to `Data/` and map both in `CompanionDbContext`. Use required composite foreign keys to `ArchivedSession` on (UserId, SourceId, SessionId), with database cascade deletion. Use those keys as the note primary key. Give each review a stable ID and a unique index on the session triple. This supports one review now and revision rows later. Keep records separate from imported payloads so re-sync cannot overwrite them.
+- Notes store plain text up to 4,000 characters. Reviews store original Markdown up to 20,000 characters, origin (Pasted initially), optional provider label up to 80 characters and creation time in UTC. Never infer the provider from a shortcut. Both records need a UTC modification time and an application-managed concurrency token. Normalize newlines, reject empty or oversized saves with clear field errors and never silently truncate. No raw prompt or export snapshots.
+- Add a scoped store under `Coach/`. Scope every read and mutation to the authenticated owner, source and session. Validate the parent before saving. Use separate antiforgery-protected forms and named handlers for each edit, preview and delete. Never bind database entities or accept an origin from the browser. Redirect to the session after successful writes. Reject stale updates or deletes and duplicate creates without overwriting the other edit. Preserve unsaved input on validation errors.
+- **Paste feedback** opens a textarea for ordinary paste. Never read the clipboard automatically. Preview without saving, accept arbitrary headings or plain text and confirm replacement of an existing review. Edit the original text, copy the original Markdown and confirm deletion separately. Notes and feedback must never overwrite one another.
+- Render notes as Razor-encoded text with line breaks. For feedback use a small safe Markdown subset (headings, paragraphs, bullets, emphasis). Render only allowlisted elements, encode content and keep links and images inert. Never render raw HTML, load embedded resources or pass unsanitized output to `Html.Raw`. Use the same renderer for preview and saved reviews. Heading recognition is never a save requirement.
+- Verify `Archive/ArchiveDeletions.DeleteAsync` cascades on session deletion, including bulk SQL deletes. A throw deletion retains texts. Ensure clear-data and account removal erase notes, reviews and preferences. Text already quoted in another review remains until edited or deleted there.
 
 #### Database migration
 
 Use the .NET SDK from `global.json` and an installed `dotnet-ef` matching the Web project's EF Core version. The repository tool manifest currently only restores GitVersion. From the repository root in a development shell with disposable storage:
 
 ```powershell
-dotnet ef migrations add AddCoachPreferences --project WitseeCompanion.Web --startup-project WitseeCompanion.Web --output-dir Data/Migrations -- --environment Development
+dotnet ef migrations add AddCoachFoundation --project WitseeCompanion.Web --startup-project WitseeCompanion.Web --output-dir Data/Migrations -- --environment Development
 dotnet ef migrations has-pending-model-changes --project WitseeCompanion.Web --startup-project WitseeCompanion.Web -- --environment Development
 ```
 
-Review the migration, designer and snapshot. Ensure the ID sorts after the latest existing migration. Expect just the new preference table and user relationship. Never edit a shipped migration. Startup already runs `MigrateAsync`. Check both a clean database and an upgrade from the previous schema using temporary data.
+Review the migration, designer and snapshot. Ensure the ID sorts after the latest existing migration. Expect only preferences, notes, reviews, their indexes and relationships. Never edit a shipped migration. Startup already runs `MigrateAsync`. Check both a clean database and an upgrade from the previous schema using temporary data.
 
-### 2. Assemble authorized input
+### 3. Assemble authorized input
 
 Create a scoped service under `Coach/` with a single preparation operation accepting the authenticated user ID, source ID, session ID, validated review options and cancellation token. Return a prepared review containing prompt text, JSON text, combined message and preview counts. Do not store mutable state across requests.
 
@@ -43,10 +55,12 @@ Create a scoped service under `Coach/` with a single preparation operation accep
 2. Use the resulting `SessionOverview`. Its throws already merge summary and calculation payloads and sort by throw number then ID. Preserve that order even with gaps. Include partial sessions with a visible warning and a JSON flag. For zero throws, show an empty state and a back link. For throws with no usable metrics, explain the limitation before copying.
 3. Use `SessionSummary.Date` (CreatedAt, falling back to EndedAt). Compare instants, preserve offsets in output. If the reviewed date is missing, omit both historical comparisons with an explanation. Exclude undated and equal-time candidates. Never guess order from IDs alone.
 4. In `Archive/ArchiveStore.cs` add a source-filtered summary query using the existing summary projection. Restrict by user and source in SQL. From strictly earlier candidates, select the newest N by descending date then descending session ID. Output oldest to newest. Apply `Sessions/BaselinePreferences.ReadExcludedAsync` only to the baseline, using `BaselineSessionKey`. Baseline covers **all** eligible earlier sessions, independent of N. An excluded session can still appear in recent history.
-5. Read measurements for the union of these sets once per batch. Filter by user, source and requested session IDs before projecting just summary and calculation JSON. Reuse the store's existing merge logic. Accumulate session summaries and discard throw lists between batches. Skip history queries when both comparisons are disabled. Avoid loading trajectories, photos, other sources or one query per session. Do not use the home `ReadBaselineAsync` result directly. It can include multiple sources and later sessions, and the baseline-only measurement query excludes throws needed for recent history.
+5. Read measurements for the union of these sets once per batch. Filter by user, source and requested session IDs before projecting just summary and calculation JSON. Reuse the store's existing merge logic. Accumulate session summaries and discard throw lists between batches. Skip historical measurement reads when both measurement comparisons are disabled. Earlier feedback may still require session dates. Avoid loading trajectories, photos, other sources or one query per session. Do not use the home `ReadBaselineAsync` result directly. It can include multiple sources and later sessions, and the baseline-only measurement query excludes throws needed for recent history.
 6. Read the user's units via `Measurements/MeasurementPreferences.ReadAsync`. Keep database calls sequential on the scoped DbContext. Pass cancellation through. Never trigger a sync to complete missing data.
+7. Fetch selected text with scoped batch queries. Current notes work even without a session date. For earlier notes reuse the recent measurement set. For earlier feedback use the same strict date cutoff and tie-break, filtering to sessions with saved reviews **before** taking the newest requested count. Send those reviews oldest first, even if some fall outside the measurement window. Exclude the target review, other sources and undated comparisons. Use session dates, never review edit times, for progression. Do not infer which data informed a pasted review.
+8. Display actual context dates, counts and text in the preview with one-time toggles. A summaries-only export removes raw throws but leaves the chosen text controls intact. Warn that old feedback can quote private notes. Avoid persisting inclusion overrides unless explicitly saving defaults.
 
-### 3. Build and verify the export
+### 4. Build and verify the export
 
 Use typed export records and an explicit allowlist. Never serialize an EF entity, Witsee DTO, page model or the full preferences object. Keep statistics pure so tests can exercise them without a browser.
 
@@ -56,6 +70,20 @@ Use typed export records and an explicit allowlist. Never serialize an EF entity
 - For at least three throws use the first and last floor(throw count / 3) **positions**, then filter missing readings within each group. Report counts and means. Group balls using `BallKey.FromThrow` with `LibraryKeysByCatalogId` from the overview. Assign A, B, … in first-use order. Unknown equipment stays null. Never treat unknowns as one known ball. Compare within the current session only. Show the label mapping locally so the user can interpret feedback.
 - Recent history and baseline each average valid **session means** per metric, equally weighted. Include contributing session counts. Deltas are current mean minus reference mean in the same unit. No reference means no delta. Report partial inputs. Do not include prior raw throws.
 - Emit compact camelCase JSON with numeric values independent of server culture. Keep dictionary metric keys unchanged. Use `schemaVersion: 1`. Avoid serializing default-value omissions that drop zero or false. Use stable ordering and no generated timestamp in the payload.
+
+#### Optional coaching context
+
+Add `current.notes` and `history[i].notes` only when selected and present. Add a separate top-level `previousFeedback` array of dated Markdown strings. Omit the array if empty or disabled. Serialize free text as JSON string values with normal escaping. Never concatenate notes or past answers into the instruction block. The following fragment illustrates the additional fields.
+
+```json
+{
+  "current": {"notes": "Practiced a shorter approach."},
+  "history": [{"date": "2026-12-10T18:00:00-06:00", "notes": "First practice after a break."}],
+  "previousFeedback": [
+    {"sessionDate": "2026-12-10T18:00:00-06:00", "markdown": "## Next Session Goals\nKeep release speed consistent."}
+  ]
+}
+```
 
 #### Worked example
 
@@ -89,16 +117,16 @@ A synthetic review with one available metric, no profile, ball grouping off and 
 
 Optional fields are top-level `profile`, row-level `ball` and `current.balls` keyed by label with throw count and metric summaries. Omit disabled sections. Summaries-only mode omits `current.throws` and retains statistics. Explain missing comparisons in the UI. Preserve the schema for both download and clipboard.
 
-### 4. Deliver the exact preview
+### 5. Deliver the exact preview
 
 - Create `Pages/Sessions/Coach.cshtml` and its PageModel at `/Sessions/{id:long:min(1)}/Coach` with `sourceId` in the query. Follow the authentication and no-store response pattern in `Pages/Sessions/Details.cshtml.cs`. Include a back link with both keys. Keep the session page fast by preparing only when Coach opens.
 - GET prepares the defaults. An antiforgery-protected POST refreshes the preview with one-time edits. Keep personal text out of query strings, cookies, TempData and logs. Use separate named handlers for preview and explicit **Save as defaults**. The latter saves only reusable options. Do not save an edited prompt on ordinary preview or copy.
-- Compose one string from trimmed prompt, a blank line, an opening three-backtick fence marked `json`, LF, serialized JSON, LF and the closing fence. Use Razor-encoded read-only textareas for the combined message and the separate prompt and JSON values. Never inject raw user content into scripts or HTML. Display actual session counts, included sections, partial warnings and message size. If inputs change, disable copy and download until the preview is refreshed.
+- Compose one string from the effective prompt including the fixed formatting instructions, a blank line, an opening three-backtick fence marked `json`, LF, serialized JSON, LF and the closing fence. Use Razor-encoded read-only textareas for the combined message and the separate prompt and JSON values. Never inject raw user content into scripts or HTML. Display actual session counts, included sections, partial warnings and message size. If inputs change, disable copy and download until the preview is refreshed.
 - Use a small local `wwwroot/js/coach.js` script loaded only on this page. On a user click call `navigator.clipboard.writeText` with the prepared textarea value immediately. Announce success only after it resolves. On denial or insecure HTTP, focus and select the text with manual copy instructions. Keep the preview selectable even without JavaScript. Make any external chat shortcut a separate link with `rel="noopener noreferrer"`. Never open it automatically.
 - Download the exact JSON textarea value using a UTF-8 `application/json` Blob and revoke the object URL after initiating download. Use a safe filename such as `coach-2026-12-20.json` or `coach-session.json`. No second archive read between preview and download. Offer a summaries-only checkbox and lower history counts without automatic truncation.
-- Reuse existing styles in `wwwroot/css/site.css`. Use visible labels, keyboard-accessible controls, a live status region and wrapping text on narrow screens. Add a short usage section in the Web README covering copy, download, privacy and free chat limits.
+- Reuse existing styles in `wwwroot/css/site.css`. Use visible labels, keyboard-accessible controls, a live status region and wrapping text on narrow screens. Add a short usage section in the Web README covering notes, paste and save, historical sharing defaults, copy, download, privacy and free chat limits.
 
-### 5. Verify and stop
+### 6. Verify and stop
 
 Use the smallest set of tests that catches meaningful failures. Extend existing coverage where practical. Use the partial `LocalAccountTests` fixture in `WitseeCompanion.Tests/` with `AccountApp`, `CreateClient` and `ReadFormTokenAsync`. See `LocalAccountTests.Baseline.cs` and `LocalAccountTests.Sessions.cs` for archive setup. Use synthetic values only.
 
@@ -107,7 +135,9 @@ Use the smallest set of tests that catches meaningful failures. Extend existing 
 | Calculation and serialization | Parse the prepared JSON. Check unequal session sizes, missing versus zero, unit conversion and delta sign. Verify the example arithmetic above. |
 | Archive ownership and history | Seed colliding session IDs, another source, a later session and an excluded earlier one. Verify unauthorized lookup fails and no foreign or future measurements enter either comparison. Include a unique private marker in an excluded field and check it never appears. |
 | Preferences | Exercise a real form POST with antiforgery. A one-time change must not persist. Saved settings must survive sign-in, stay user-specific and reset on clear-data. |
-| Browser smoke check | Check a first session, an incomplete session and a populated review on desktop and phone widths. Compare pasted JSON with the downloaded file. Deny clipboard permission and try manual copying. Confirm no outbound AI requests. |
+| Session text and safety | Save notes and paste feedback, reload, then edit or delete one independently. Include unexpected headings, raw HTML and an external image. Verify inert rendering, original text recovery, ownership checks and session cleanup. |
+| Context selection | Review a later session with feedback outside the measurement window. Verify the count, cutoff, independent opt-outs, absence of current feedback and a single formatting suffix with a custom prompt. |
+| Browser smoke check | Check a first session, an incomplete session and a populated review on desktop and phone widths. Compare pasted JSON with the downloaded file. Deny clipboard permission and try manual copying. Paste plain text and Markdown, reload the saved review and check it appears in the next session's preview. Confirm no outbound AI requests. |
 
 Run from the repository root:
 
@@ -136,18 +166,18 @@ Take these separately after the first release. Reuse the same preparation code a
 3. **Credentials.** Follow `Accounts/WitseeCredentialService.cs` for Data Protection, with distinct purposes for Coach, owner and connection. Store only protected secrets. Never render a saved key back into a form. Use per-request authorization on a dedicated HTTP client. Avoid shared mutable auth headers, cookies and sensitive diagnostics. Recheck the approved destination for both test and send.
 4. **First adapter.** Start with a non-streaming OpenAI-compatible chat completion. For Hermes, preserve the configured base path including any profile prefix and append `chat/completions` to the `/v1/` base exactly once. Use the selected model and prepared message. Read the final assistant text. Verify against the [Hermes API documentation](https://hermesagent.com/docs/user-guide/features/api-server) at implementation time. Do not enable tools or shared memory in Companion. Recommend a restricted agent profile. Add other presets and Gemini only after verifying each provider's API behavior.
 5. **Test and send.** Use an authenticated metadata check where supported. State exactly what was verified. Require explicit confirmation for a billable test. On review POST, rebuild from authorized data and validated options. Compare a digest of the prepared message and destination with the preview. If either changed, show a fresh preview for approval. Never forward a browser-supplied JSON payload. Disable duplicate submits, bound time and response size, propagate cancellation and never retry a possibly billed request automatically.
-6. **Failure cases.** Show actionable messages for missing configuration, authentication failure, quota exhaustion, timeout and malformed output. Never echo raw upstream errors or secrets. Keep the prepared review available to copy. Use a fake HTTP handler to verify destination policy, per-user credentials, request shape, stale previews and failure recovery. Render responses as encoded text until safe Markdown rendering exists.
+6. **Failure cases.** Show actionable messages for missing configuration, authentication failure, quota exhaustion, timeout and malformed output. Never echo raw upstream errors or secrets. Keep the prepared review available to copy. Use a fake HTTP handler to verify destination policy, per-user credentials, request shape, stale previews and failure recovery. Reuse the phase 1 Markdown renderer.
+7. **Save the result.** Extend the existing review store with Connected origin, provider and model labels, prompt and schema version and an input revision identifier. Use the same feedback area, edit and delete actions as pasted reviews. Confirm replacement before sending. Recheck ownership and concurrency after the call. Never overwrite a newer edit or erase feedback on failure. Preserve manual paste and all saved text when switching providers.
 
-### Phase 3 — Saved reviews
+### Phase 3 — Revision history and progression
 
-- Introduce a review table with an immutable review ID, user/source/session relationship matching the existing archived session key, creation time in UTC, origin (pasted or connected), provider/model label when known, prompt and schema versions, input revision and bounded response text. Do not persist raw requests by default. Keep distinct revisions on regeneration.
-- A pasted response may have unknown provenance. Only associate it with a prepared revision when the user explicitly identifies that review. Mark unverifiable inputs as unknown. For generated reviews, track contributing session keys and revisions separately so changes can invalidate comparisons.
-- Route paste, view, regeneration and deletion through the same ownership checks. Encode plain text by default. For Markdown, disable raw HTML, embedded remote resources and unsafe link schemes. Treat past feedback as untrusted content and include it only by explicit selection.
-- Delete reviews with their target session. For changed throws or removed comparison history, flag affected reviews as outdated and explain that stored text may still mention the old readings. Provide a way to remove affected feedback. Clear all related data on account cleanup. Test cross-user access, regeneration history, deletion and unsafe pasted content.
+- Add immutable revision records under the existing review ID. Preserve the current text during migration. Snapshot edits and regenerations transactionally. Restoring creates a new active version. Select just one active answer per session for context. Cascade deletion to all versions.
+- Track contributing session keys and revisions for verifiable inputs. Flag changed or removed measurements. Mark pasted inputs as unknown unless explicitly linked. Stored text can mention old readings. Explain this and support deleting affected reviews.
+- Build progression reports from dated goals, active feedback and later measurements. Test version restoration, exclusion of superseded text, changes to source data and account cleanup.
 
 ### Phase 4 — Automation and conversations
 
-- Gate automation on an active connected method, explicit consent, a working connection and configured spending or request limits. On enablement, show which future sessions qualify. Never process the entire existing archive implicitly.
+- Gate automation on an active connected method, explicit consent, a working connection and configured spending or request limits. Require separate explicit consent to send notes, profile or prior feedback automatically. Start with those fields excluded from background requests. On enablement, show which future sessions qualify. Never process the entire existing archive implicitly.
 - Follow `Archive/ArchiveSyncWorker.cs` for durable work scheduling. Use a separate queue and worker so provider latency cannot block import. Enqueue only after committed changes. Wait for complete, stable session data. Persist a unique work key per owner, source, session and meaningful measurement revision. Sync timestamps alone must not create work.
 - Recheck ownership, consent, method, destination, revision and limits immediately before sending. Cancel pending work on disable, method change, deletion or disconnect. A switch back requires fresh consent. Explain that an already sent request cannot be recalled. Do not save late results for deleted records. Surface ambiguous timeouts for manual review instead of automatically resending.
 - Test duplicate syncs, changed measurements, restart recovery and consent revocation with fake time and a fake provider. Keep follow-up conversations scoped to owner, archive source and review. Defer persistent provider memory until isolation, retention and deletion behavior have been verified.
