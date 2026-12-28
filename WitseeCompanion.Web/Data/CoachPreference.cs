@@ -6,7 +6,6 @@ public sealed class CoachPreference
     public bool Enabled { get; set; }
     public bool IncludeProfile { get; set; }
     public bool SummariesOnly { get; set; }
-    public required string PreferredChat { get; set; }
     public int PreviousSessionCount { get; set; }
     public bool IncludeBaseline { get; set; }
     public bool CompareBalls { get; set; }

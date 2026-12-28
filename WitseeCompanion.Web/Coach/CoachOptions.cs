@@ -11,8 +11,6 @@ public sealed record CoachOptions
     public bool IncludeProfile { get; set; }
     public bool SummariesOnly { get; set; }
 
-    public string PreferredChat { get; internal init; } = "Any";
-
     [Range(0, 20)]
     public int PreviousSessionCount { get; set; } = 5;
 
@@ -48,11 +46,4 @@ public sealed record CoachOptions
         get => customPrompt;
         set => customPrompt = CoachPrompt.NormalizeText(value);
     }
-
-    public (string Name, string Url)? ChatShortcut => PreferredChat switch
-    {
-        "ChatGPT" => ("ChatGPT", "https://chatgpt.com/"),
-        "Gemini" => ("Gemini", "https://gemini.google.com/"),
-        _ => null
-    };
 }

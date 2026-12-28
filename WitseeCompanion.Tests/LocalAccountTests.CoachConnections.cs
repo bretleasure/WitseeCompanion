@@ -231,17 +231,11 @@ public sealed partial class LocalAccountTests
         Assert.Contains("Paste feedback", await member.GetStringAsync(details));
         await SaveCoachSettingsAsync(member, new() { ["Input.CustomPrompt"] = "Focus on consistency." });
         var expectedMessage = CoachTextarea(await member.GetStringAsync(path), "coach-message");
-        using var preferredChat = await PostCoachAsync(member, SettingsPath, "SaveCoachUsage", new()
-        {
-            ["connectionVersion"] = version, ["connected"] = "false", ["preferredChat"] = "Gemini"
-        });
-        Assert.Equal(SettingsPath, GetLocalRedirect(preferredChat));
         await SetConnectedCoachMethodAsync(member, version);
         var sessionPage = await member.GetStringAsync(details);
         Assert.Contains("handler=GenerateCoach", sessionPage);
         Assert.DoesNotContain("Paste feedback", sessionPage);
         Assert.DoesNotContain("data-coach-message-url", sessionPage);
-        Assert.DoesNotContain("Preferred AI chat", await member.GetStringAsync(SettingsPath));
         using var preview = await member.GetAsync(path);
         Assert.Equal(HttpStatusCode.NotFound, preview.StatusCode);
         Assert.Equal(2, calls.Count);
@@ -349,7 +343,7 @@ public sealed partial class LocalAccountTests
             new() { ["connectionVersion"] = version, ["connected"] = "false" });
         Assert.Equal(SettingsPath, GetLocalRedirect(switchBack));
         var copySettings = await member.GetStringAsync(SettingsPath);
-        Assert.Contains("<option selected=\"selected\">Gemini</option>", copySettings);
+        Assert.Contains("<option value=\"false\" selected=\"selected\">Copy and paste</option>", copySettings);
         Assert.DoesNotContain("Manage AI Connections", copySettings);
         version = CoachHiddenValue(await member.GetStringAsync(AiConnectionsPath), "version");
         using var missingKey = await PostCoachAsync(member, AiConnectionsPath, "Save",

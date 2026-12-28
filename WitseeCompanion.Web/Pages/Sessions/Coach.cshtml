@@ -38,10 +38,6 @@
             }
             <div class="detail-actions">
                 <button type="button" data-coach-copy="coach-message" hidden>Copy prompt and data</button>
-                @if (Model.Options.ChatShortcut is { } chat)
-                {
-                    <a class="action-button secondary-action" href="@chat.Url" target="_blank" rel="noopener noreferrer">Open @chat.Name</a>
-                }
             </div>
             <div class="form-field">
                 <label for="coach-message">Prompt and data</label>

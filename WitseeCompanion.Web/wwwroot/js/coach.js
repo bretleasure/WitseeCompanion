@@ -1,7 +1,7 @@
 const coachStatus = document.getElementById("coach-status");
 const coachCopyButtons = [...document.querySelectorAll("[data-coach-copy]")];
 const coachDownload = document.getElementById("coach-download");
-const coachLaunch = document.querySelector("[data-coach-message-url]");
+const coachClipboard = document.querySelector("[data-coach-message-url]");
 const coachSend = document.querySelector("[data-coach-send]");
 const analysisButton = coachSend?.querySelector("button[type=submit]");
 
@@ -104,44 +104,38 @@ function selectForManualCopy(field) {
     coachStatus.textContent = "Use your device's Copy command to copy the selected text.";
 }
 
-coachLaunch?.addEventListener("click", async event => {
-    if (!coachLaunch.dataset.coachMessageUrl || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+coachClipboard?.addEventListener("click", async event => {
+    if (!coachClipboard.dataset.coachMessageUrl || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
         typeof ClipboardItem !== "function" || !navigator.clipboard?.write) {
         return;
     }
 
     event.preventDefault();
-    if (coachLaunch.getAttribute("aria-busy") === "true") {
+    if (coachClipboard.getAttribute("aria-busy") === "true") {
         return;
     }
 
-    coachLaunch.setAttribute("aria-busy", "true");
+    coachClipboard.setAttribute("aria-busy", "true");
     coachStatus.textContent = "Preparing your review…";
 
     try {
-        const review = fetch(coachLaunch.dataset.coachMessageUrl, { mode: "same-origin", redirect: "error" })
+        const text = fetch(coachClipboard.dataset.coachMessageUrl, { mode: "same-origin", redirect: "error" })
             .then(response => {
                 if (!response.ok) throw new Error("Review unavailable");
                 return response.json();
-            });
-        const text = review.then(({ message }) => new Blob([message], { type: "text/plain" }));
+            })
+            .then(({ message }) => new Blob([message], { type: "text/plain" }));
         // Clipboard permission can be denied before the browser reads the asynchronously prepared text.
         text.catch(() => {});
-        const [prepared] = await Promise.all([
-            review,
+        await Promise.all([
+            text,
             navigator.clipboard.write([new ClipboardItem({ "text/plain": text })])
         ]);
-
-        if (prepared.chatUrl) {
-            coachStatus.textContent = "Copied to clipboard. Opening your preferred AI chat.";
-            window.location.assign(prepared.chatUrl);
-        } else {
-            coachStatus.textContent = "Copied to clipboard. Paste into the AI chat of your choice.";
-        }
+        coachStatus.textContent = "Copied to clipboard. Paste into the AI chat of your choice.";
     } catch {
-        window.location.assign(coachLaunch.href);
+        window.location.assign(coachClipboard.href);
     } finally {
-        coachLaunch.removeAttribute("aria-busy");
+        coachClipboard.removeAttribute("aria-busy");
     }
 });
 

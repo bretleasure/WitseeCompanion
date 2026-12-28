@@ -22,7 +22,7 @@ Both coaching methods use the same feedback area. **Copy and paste** includes **
 ### First use
 
 1. Enable AI Coach on the main **Settings** page. Set your review preferences under **Manage AI Coach defaults**.
-2. Open a session and choose **Get AI analysis**. Companion copies the review and opens your preferred chat if one is set. Optionally save personal notes from the session page first.
+2. Open a session and choose **Get AI analysis** to copy the prompt and session data. Optionally save personal notes from the session page first.
 3. Paste into a new conversation with the AI of your choice. Check the message before sending.
 4. Copy the answer itself, return to **AI Coach → Paste feedback**, paste into the editor, preview and save. This also works with feedback obtained independently. Accept plain text or different headings.
 5. At the next practice, review which earlier goals and observations will be shared. Even a new AI conversation can assess progress without access to earlier chats.
@@ -37,10 +37,10 @@ AI Coach starts disabled. **Enable AI Coach on my sessions** shows the session c
 
 | Method | What happens in a session | Settings shown |
 | --- | --- | --- |
-| **Copy and paste** (default, phase 1) | Copy the prompt and JSON into any AI chat. The user decides where and when to send it. | Optional preferred chat shortcut. No connection setup. |
+| **Copy and paste** (default, phase 1) | Copy the prompt and JSON to the clipboard. The user decides where and when to send it. | Review defaults |
 | **Connected AI** (phase 2) | Select **Get AI analysis** to send the review and display the response under **AI Coach feedback** on the session. | Provider, connection details and **Test**. Show automatic reviews as a separate opt-in from phase 4. |
 
-In phase 1, display **Copy and paste** as the current method. Add the selector when a second method is available. The preferred chat sets the destination opened after copying. The bowler pastes and sends the message.
+In phase 1, display **Copy and paste** as the current method. Add the selector when a second method is available. The bowler opens a chat, then pastes and sends the message.
 
 Switching back to **Copy and paste** disables automatic reviews and prevents queued reviews from sending. Switching to **Connected AI** requires a new opt-in for automation. Changing methods preserves saved feedback and shared preferences.
 
@@ -50,7 +50,6 @@ Save review preferences in Settings. Session previews open with those preference
 
 | Preference | Initial default | Behavior |
 | --- | --- | --- |
-| Preferred AI chat (copy and paste only) | Any | **Get AI analysis** opens ChatGPT or Gemini after copying if selected. **Any** copies without opening a chat. The prompt and data stay out of the URL. |
 | Maximum previous sessions | 5 | Use up to this many earlier sessions. Zero omits recent measurements and their notes. |
 | Compare with baseline | On | Use the bowler's baseline selections and explain when no comparison is available. |
 | Compare bowling balls | On | Include ball labels, available names and per-ball summaries. |

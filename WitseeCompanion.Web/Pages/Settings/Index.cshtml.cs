@@ -18,7 +18,6 @@ public sealed class IndexModel(
     public bool CoachEnabled { get; private set; }
     public bool CoachConnected { get; private set; }
     public Guid? CoachConnectionVersion { get; private set; }
-    public string PreferredChat { get; private set; } = "Any";
     public ArchiveSummary Archive { get; private set; } = new(0, 0, null, null, false);
     public ArchiveSyncStatus? Sync { get; private set; }
     public bool HasSavedToken => Sync is not null;
@@ -74,19 +73,19 @@ public sealed class IndexModel(
     }
 
     public async Task<IActionResult> OnPostSaveCoachUsageAsync([FromForm] Guid? connectionVersion,
-        [FromForm] bool? connected, [FromForm] string? preferredChat, CancellationToken cancellationToken)
+        [FromForm] bool? connected, CancellationToken cancellationToken)
     {
         if (users.GetUserId(User) is not { } userId)
         {
             return Unauthorized();
         }
 
-        if (!ModelState.IsValid || connected is null || preferredChat is not (null or "Any" or "ChatGPT" or "Gemini"))
+        if (!ModelState.IsValid || connected is null)
         {
-            return await ShowErrorAsync(userId, "Choose a coaching method and preferred AI chat.", cancellationToken);
+            return await ShowErrorAsync(userId, "Choose a coaching method.", cancellationToken);
         }
 
-        if (!await coachPreferences.SaveUsageAsync(userId, connectionVersion, connected.Value, preferredChat, cancellationToken))
+        if (!await coachConnections.SetMethodAsync(userId, connectionVersion, connected.Value, cancellationToken))
         {
             if (connected.Value && (await coachConnections.ReadAsync(userId, cancellationToken))?.Version == connectionVersion)
             {
@@ -195,9 +194,7 @@ public sealed class IndexModel(
     {
         Sync = await syncRequests.ReadStatusAsync(userId, cancellationToken);
         Units = await measurements.ReadAsync(userId, cancellationToken);
-        var coach = await coachPreferences.ReadAsync(userId, cancellationToken);
-        CoachEnabled = coach.Enabled;
-        PreferredChat = coach.PreferredChat;
+        CoachEnabled = await coachPreferences.IsEnabledAsync(userId, cancellationToken);
         if (CoachEnabled && await coachConnections.ReadAsync(userId, cancellationToken) is { } connection)
         {
             CoachConnected = connection.Connected;

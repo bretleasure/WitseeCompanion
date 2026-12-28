@@ -26,7 +26,7 @@ public sealed class CoachModel(CoachPreferences preferences, CoachPreparation pr
         }
 
         return Review?.Message is { } message
-            ? new JsonResult(new { message, chatUrl = Options.ChatShortcut?.Url })
+            ? new JsonResult(new { message })
             : NotFound();
     }
 

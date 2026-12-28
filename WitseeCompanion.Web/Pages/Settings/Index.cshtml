@@ -150,17 +150,6 @@
                             <option value="true" selected="@Model.CoachConnected">Connected AI</option>
                         </select>
                     </div>
-                    @if (!Model.CoachConnected)
-                    {
-                        <div class="form-field">
-                            <label for="coach-chat">Preferred AI chat for copy and paste</label>
-                            <select id="coach-chat" name="preferredChat" disabled>
-                                <option selected="@(Model.PreferredChat == "Any")">Any</option>
-                                <option selected="@(Model.PreferredChat == "ChatGPT")">ChatGPT</option>
-                                <option selected="@(Model.PreferredChat == "Gemini")">Gemini</option>
-                            </select>
-                        </div>
-                    }
                 </form>
                 <div class="preference-actions">
                     @if (Model.CoachConnected)

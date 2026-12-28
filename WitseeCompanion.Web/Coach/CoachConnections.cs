@@ -72,6 +72,7 @@ public sealed class CoachConnections(CompanionDbContext database, IDataProtectio
     internal async Task<bool> SetMethodAsync(string userId, Guid? version, bool connected,
         CancellationToken cancellationToken)
     {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var saved = await FindForUpdateAsync(userId, cancellationToken);
         if (saved?.Version != version)
         {
@@ -96,7 +97,13 @@ public sealed class CoachConnections(CompanionDbContext database, IDataProtectio
 
         saved.Connected = connected;
         saved.Version = Guid.NewGuid();
-        return await SaveChangesAsync(cancellationToken);
+        if (!await SaveChangesAsync(cancellationToken))
+        {
+            return false;
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 
     internal async Task<bool> DisconnectAsync(string userId, Guid version, CancellationToken cancellationToken) =>

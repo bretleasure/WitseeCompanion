@@ -3,42 +3,23 @@ using WitseeCompanion.Web.Data;
 
 namespace WitseeCompanion.Web.Coach;
 
-public sealed class CoachPreferences(CompanionDbContext database, CoachConnections connections)
+public sealed class CoachPreferences(CompanionDbContext database)
 {
     internal Task<bool> IsEnabledAsync(string userId, CancellationToken cancellationToken) =>
         database.CoachPreferences.AnyAsync(item => item.UserId == userId && item.Enabled, cancellationToken);
 
-    internal Task SetEnabledAsync(string userId, bool enabled, CancellationToken cancellationToken) =>
-        SaveUsageFieldsAsync(userId, enabled, null, cancellationToken);
-
-    internal async Task<bool> SaveUsageAsync(string userId, Guid? connectionVersion, bool connected, string? preferredChat,
-        CancellationToken cancellationToken)
-    {
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-        if (!await connections.SetMethodAsync(userId, connectionVersion, connected, cancellationToken))
-        {
-            return false;
-        }
-
-        await SaveUsageFieldsAsync(userId, null, preferredChat, cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return true;
-    }
-
-    private Task SaveUsageFieldsAsync(string userId, bool? enabled, string? preferredChat, CancellationToken cancellationToken)
+    internal Task SetEnabledAsync(string userId, bool enabled, CancellationToken cancellationToken)
     {
         var defaults = new CoachOptions();
         return database.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO "CoachPreferences" ("UserId", "PreferredChat", "PreviousSessionCount", "IncludeBaseline",
+            INSERT INTO "CoachPreferences" ("UserId", "PreviousSessionCount", "IncludeBaseline",
                 "CompareBalls", "IncludeCurrentNotes", "IncludePreviousNotes", "IncludePreviousFeedback",
                 "PreviousReviewCount", "Enabled", "IncludeProfile", "SummariesOnly")
-            VALUES ({userId}, {preferredChat ?? defaults.PreferredChat}, {defaults.PreviousSessionCount}, {defaults.IncludeBaseline},
+            VALUES ({userId}, {defaults.PreviousSessionCount}, {defaults.IncludeBaseline},
                 {defaults.CompareBalls}, {defaults.IncludeCurrentNotes}, {defaults.IncludePreviousNotes},
-                {defaults.IncludePreviousFeedback}, {defaults.PreviousReviewCount}, {enabled ?? false},
+                {defaults.IncludePreviousFeedback}, {defaults.PreviousReviewCount}, {enabled},
                 {defaults.IncludeProfile}, {defaults.SummariesOnly})
-            ON CONFLICT ("UserId") DO UPDATE SET
-                "Enabled" = COALESCE({enabled}, "CoachPreferences"."Enabled"),
-                "PreferredChat" = COALESCE({preferredChat}, "CoachPreferences"."PreferredChat");
+            ON CONFLICT ("UserId") DO UPDATE SET "Enabled" = excluded."Enabled";
             """, cancellationToken);
     }
 
@@ -65,7 +46,6 @@ public sealed class CoachPreferences(CompanionDbContext database, CoachConnectio
         Enabled = row.Enabled,
         IncludeProfile = row.IncludeProfile,
         SummariesOnly = row.SummariesOnly,
-        PreferredChat = row.PreferredChat,
         PreviousSessionCount = row.PreviousSessionCount,
         IncludeBaseline = row.IncludeBaseline,
         CompareBalls = row.CompareBalls,
@@ -82,14 +62,14 @@ public sealed class CoachPreferences(CompanionDbContext database, CoachConnectio
 
     public Task SaveAsync(string userId, CoachOptions input, CancellationToken cancellationToken) =>
         database.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO "CoachPreferences" ("UserId", "PreferredChat", "PreviousSessionCount", "IncludeBaseline", "CompareBalls",
+            INSERT INTO "CoachPreferences" ("UserId", "PreviousSessionCount", "IncludeBaseline", "CompareBalls",
                 "Handedness", "DeliveryStyle", "Experience", "Goals", "IncludeCurrentNotes", "IncludePreviousNotes",
-                "IncludePreviousFeedback", "PreviousReviewCount", "CustomPrompt", "IncludeProfile", "SummariesOnly")
-            VALUES ({userId}, {input.PreferredChat}, {input.PreviousSessionCount}, {input.IncludeBaseline}, {input.CompareBalls},
+                "IncludePreviousFeedback", "PreviousReviewCount", "CustomPrompt", "Enabled", "IncludeProfile", "SummariesOnly")
+            VALUES ({userId}, {input.PreviousSessionCount}, {input.IncludeBaseline}, {input.CompareBalls},
                 {input.Handedness}, {input.DeliveryStyle}, {input.Experience}, {input.Goals},
                 {input.IncludeCurrentNotes}, {input.IncludePreviousNotes}, {input.IncludePreviousFeedback},
                 {input.PreviousReviewCount}, {CoachPrompt.NormalizeOverride(input.CustomPrompt)},
-                {input.IncludeProfile}, {input.SummariesOnly})
+                {false}, {input.IncludeProfile}, {input.SummariesOnly})
             ON CONFLICT ("UserId") DO UPDATE SET
                 "PreviousSessionCount" = excluded."PreviousSessionCount",
                 "IncludeBaseline" = excluded."IncludeBaseline", "CompareBalls" = excluded."CompareBalls",

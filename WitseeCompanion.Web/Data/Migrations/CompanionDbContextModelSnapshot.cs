@@ -470,10 +470,6 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.Property<bool>("IncludeProfile")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("PreferredChat")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
                     b.Property<int>("PreviousReviewCount")
                         .HasColumnType("INTEGER");
 

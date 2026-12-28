@@ -125,7 +125,6 @@ public sealed partial class LocalAccountTests
         await AssertManagedDataAsync(database, adminId, expected: true);
         using var stillSignedIn = await member.GetAsync(SettingsPath);
         Assert.Equal(HttpStatusCode.OK, stillSignedIn.StatusCode);
-        Assert.DoesNotContain("Preferred AI chat for copy and paste", await stillSignedIn.Content.ReadAsStringAsync());
         var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
         Assert.Equal(memberId, (await users.FindByLoginAsync("oidc:https://managed.example.test", "member-subject"))?.Id);
 
@@ -200,7 +199,7 @@ public sealed partial class LocalAccountTests
         database.BaselineExclusions.Add(new BaselineExclusion { UserId = userId, SourceId = sourceId, SessionId = 501 });
         database.MeasurementPreferences.Add(new MeasurementPreference { UserId = userId });
         database.ThrowColumnPreferences.Add(new ThrowColumnPreference { UserId = userId, ColumnKeys = "[]" });
-        database.CoachPreferences.Add(new CoachPreference { UserId = userId, PreferredChat = "Gemini" });
+        database.CoachPreferences.Add(new CoachPreference { UserId = userId });
         var personalProvider = new CoachProviderDefinition
         {
             UserId = userId, Label = "Personal provider", Kind = "OpenAICompatible",

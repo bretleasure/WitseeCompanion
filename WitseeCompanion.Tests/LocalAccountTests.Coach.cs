@@ -178,12 +178,10 @@ public sealed partial class LocalAccountTests
         Assert.Contains("Manage AI Coach defaults", enabledSettings);
         Assert.DoesNotContain("Manage AI Connections", enabledSettings);
         Assert.Contains("Coaching method", enabledSettings);
-        Assert.Contains("Preferred AI chat for copy and paste", enabledSettings);
+        Assert.DoesNotContain("Preferred AI chat", enabledSettings);
         Assert.Matches("""<form(?=[^>]*handler=SaveCoachUsage)(?=[^>]*data-coach-autosave)[^>]*>""", enabledSettings);
-        Assert.DoesNotContain("Save coaching method and chat", enabledSettings);
         var defaults = await member.GetStringAsync(CoachSettingsPath);
         Assert.DoesNotContain("Coaching method", defaults);
-        Assert.DoesNotContain("Preferred AI chat", defaults);
         Assert.Contains("Save defaults", defaults);
         Assert.DoesNotContain("Save Coach setting", enabledSettings);
         var visible = await member.GetStringAsync(details);
@@ -199,8 +197,6 @@ public sealed partial class LocalAccountTests
         Assert.Contains("Act as a bowling coach.", firstPrompt);
         Assert.Contains("Omit sample-size notation", firstPrompt);
         Assert.Contains("Leave out the prompt, the input JSON and raw throw-by-throw data", firstPrompt);
-        using var anyMessage = JsonDocument.Parse(await member.GetStringAsync(path + "&handler=Message"));
-        Assert.Equal(JsonValueKind.Null, anyMessage.RootElement.GetProperty("chatUrl").ValueKind);
         Assert.DoesNotContain("Review instructions", firstPage);
         using var firstExport = JsonDocument.Parse(CoachTextarea(firstPage, "coach-json"));
         Assert.False(firstExport.RootElement.TryGetProperty("history", out _));
@@ -213,10 +209,6 @@ public sealed partial class LocalAccountTests
             ["Input.Goals"] = "MY_PRIVATE_PRACTICE_GOAL",
             ["Input.CustomPrompt"] = "Assess consistency."
         };
-
-        using var savedChat = await PostCoachAsync(member, SettingsPath, "SaveCoachUsage",
-            new() { ["connected"] = "false", ["preferredChat"] = "Gemini" });
-        Assert.Equal(SettingsPath, GetLocalRedirect(savedChat));
 
         using var missingToken = await member.PostAsync(CoachSettingsPath + "?handler=Save", new FormUrlEncodedContent(changes));
         Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
@@ -244,12 +236,11 @@ public sealed partial class LocalAccountTests
         var retained = await member.GetStringAsync(path);
         Assert.Equal(customPrompt, CoachTextarea(retained, "coach-prompt"));
         Assert.DoesNotContain("MY_PRIVATE_PRACTICE_GOAL", CoachTextarea(retained, "coach-json"));
-        Assert.Contains("Open Gemini", retained);
         using var copied = await member.GetAsync(path + "&handler=Message");
         Assert.True(copied.Headers.CacheControl?.NoStore);
         using var clipboard = JsonDocument.Parse(await copied.Content.ReadAsStringAsync());
         Assert.Equal(CoachTextarea(retained, "coach-message"), clipboard.RootElement.GetProperty("message").GetString());
-        Assert.Equal("https://gemini.google.com/", clipboard.RootElement.GetProperty("chatUrl").GetString());
+        Assert.Equal("message", Assert.Single(clipboard.RootElement.EnumerateObject()).Name);
         Assert.DoesNotContain("MY_PRIVATE_PRACTICE_GOAL", await admin.GetStringAsync(CoachSettingsPath));
 
         changes["Input.IncludeProfile"] = "true";

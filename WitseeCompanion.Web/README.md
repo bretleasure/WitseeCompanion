@@ -94,7 +94,7 @@ When you replace a token, choose **Same account** to continue syncing to your cu
 
 ## Use AI Coach after practice
 
-Use **Enable AI Coach on my sessions** on the main Settings page. The checkbox saves as soon as you toggle it, and **Manage AI Coach defaults** appears while AI Coach is enabled. With **Copy and paste** active, **Get AI analysis** copies the prompt and data and opens your preferred AI chat. **Any** copies the review for pasting into the chat of your choice. The default review uses up to five earlier sessions, your eligible earlier baseline, the current session's saved notes, and up to three earlier reviews from the same archive. When ball comparisons are enabled, the export includes available ball names. Earlier notes and your bowler profile are opt-in. Check the message before sending, since past feedback can repeat private information.
+Use **Enable AI Coach on my sessions** on the main Settings page. The checkbox saves as soon as you toggle it, and **Manage AI Coach defaults** appears while AI Coach is enabled. With **Copy and paste** active, **Get AI analysis** copies the prompt and data to your clipboard. Open your AI chat and paste the message there. The default review uses up to five earlier sessions, your eligible earlier baseline, the current session's saved notes, and up to three earlier reviews from the same archive. When ball comparisons are enabled, the export includes available ball names. Earlier notes and your bowler profile are opt-in. Check the message before sending, since past feedback can repeat private information.
 
 The preview offers **Copy prompt and data**, **Copy prompt**, and **Download JSON**. If clipboard access is denied, use the preview to copy the text manually. Companion prepares the review locally. You paste and send the message in your chat. Free chats may limit message size or usage. Reduce the history or review count or use **Summaries only** if the message is too large.
 
@@ -106,7 +106,7 @@ Choose **Connected AI** as your coaching method in **Settings → AI Coach**. If
 
 [![AI Connections showing a selected model, a masked API key, and a successful connection test](../docs/screenshots/ai-connections.png)](../docs/screenshots/ai-connections.png)
 
-**Manage AI Connections** is available from Settings in **Connected AI** mode. **Copy and paste** shows your preferred chat selection. Use **Manage AI Coach defaults** to change and save the review instructions and which data is shared.
+**Manage AI Connections** is available from Settings in **Connected AI** mode. Use **Manage AI Coach defaults** to change and save the review instructions and which data is shared.
 
 In Connected AI mode, select **Get AI analysis** on the session. Companion sends the saved prompt and selected data to the connected provider, then displays a successful response under **AI Coach feedback**. A successful run replaces any saved feedback for that session. A failed run leaves the existing feedback available. Deleting the connection also deletes the saved credential and switches back to **Copy and paste**.
 
