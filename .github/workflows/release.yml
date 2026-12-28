@@ -137,8 +137,28 @@ jobs:
               printf '%s\n' '```sh' "installer=\$(mktemp)"
               printf "curl -fsSL -o \"\$installer\" https://github.com/%s/releases/download/%s/install-proxmox.sh && bash \"\$installer\"\n" "$GITHUB_REPOSITORY" "$tag"
               printf '%s\n\n' '```'
-              printf '%s\n\n' 'Companion listens on port 5080 on all IPv4 interfaces by default. Point your HTTPS proxy or Cloudflare Tunnel at http://<DEBIAN_IP>:5080.' 'For future updates, run **witsee-companion-update** as root on the Debian system.'
-              printf 'Upgrading from a v-prefixed release? [Refresh the updater first](https://github.com/%s/blob/%s/deploy/proxmox/README.md#refresh-the-updater-from-an-older-release).\n\n' "$GITHUB_REPOSITORY" "$tag"
+              printf '%s\n\n' 'Companion listens on port 5080 on all IPv4 interfaces by default. Point your HTTPS proxy or Cloudflare Tunnel at http://<DEBIAN_IP>:5080.'
+              printf '%s\n\n' '### Update an existing installation' 'Run as root on the installed Debian system. For the latest stable release, run the installed updater.'
+              printf '%s\n' '```sh' 'witsee-companion-update'
+              printf '%s\n\n' '```'
+              printf '%s\n\n' 'To consider prereleases as well, use an updater that supports the following option. New installations include jq. If it is missing on an existing guest, run `apt-get install jq` as root.'
+              printf '%s\n' '```sh' 'witsee-companion-update --include-prereleases'
+              printf '%s\n\n' '```'
+              printf '%s\n\n' 'To update to this exact release, use its archive and checksum. This also works for prereleases. To select a different version, replace the tag at the end of the release URL with the full tag from that release page.'
+              printf '%s\n' \
+                '```sh' \
+                '(' \
+                '  set -eu' \
+                '  update_dir=$(mktemp -d)' \
+                "  trap 'rm -rf -- \"\$update_dir\"' EXIT"
+              printf '  release=https://github.com/%s/releases/download/%s\n' "$GITHUB_REPOSITORY" "$tag"
+              printf '%s\n' \
+                '  cd "$update_dir"' \
+                '  curl -fsSLO "$release/witsee-companion-linux-x64.tar.gz"' \
+                '  curl -fsSLO "$release/witsee-companion-linux-x64.tar.gz.sha256"' \
+                '  witsee-companion-update --archive "$update_dir/witsee-companion-linux-x64.tar.gz"' \
+                ')'
+              printf '%s\n\n' '```'
               printf '[Install and setup guide](https://github.com/%s/blob/%s/deploy/proxmox/README.md)\n' "$GITHUB_REPOSITORY" "$tag"
             } > "$notes"
             options+=(--notes-file "$notes")
