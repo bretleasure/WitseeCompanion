@@ -24,6 +24,11 @@ jobs:
       - name: Run offline tests
         run: dotnet test WitseeCompanion.slnx --configuration Release -warnaserror
 
+      - name: Verify published licenses and dependency notices
+        run: |
+          dotnet publish WitseeCompanion.Web -c Release --no-restore -p:UseAppHost=false -o "$RUNNER_TEMP/companion"
+          node deploy/verify-notices.mjs "$RUNNER_TEMP/companion"
+
       - name: Check browser scripts
         run: |
           for script in WitseeCompanion.Web/wwwroot/js/*.js; do

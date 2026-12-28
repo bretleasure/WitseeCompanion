@@ -56,6 +56,12 @@ jobs:
           cd "$RUNNER_TEMP/release"
           sha256sum --check witsee-companion-linux-x64.tar.gz.sha256
 
+      - name: Verify licenses and dependency notices in the release archive
+        run: |
+          tar -xzf "$RUNNER_TEMP/release/witsee-companion-linux-x64.tar.gz" -C "$RUNNER_TEMP" \
+            ./app/LICENSE ./app/NOTICE ./app/THIRD-PARTY-NOTICES.txt ./app/WitseeCompanion.Web.deps.json
+          node deploy/verify-notices.mjs "$RUNNER_TEMP/app"
+
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: witsee-companion-release

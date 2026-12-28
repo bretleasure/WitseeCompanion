@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# PolyForm Noncommercial 1.0.0 https://polyformproject.org/licenses/noncommercial/1.0.0
+# Required Notice: Copyright 2026 Bret Leasure (https://github.com/bretleasure)
 set -Eeuo pipefail
 umask 077
 
