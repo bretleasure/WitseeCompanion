@@ -286,7 +286,21 @@ public sealed partial class LocalAccountTests
         using var savedNote = await PostCoachAsync(admin, details, "SaveCoachNotes", note);
         Assert.Equal(details, GetLocalRedirect(savedNote));
 
-        const string markdown = "## Unexpected heading\n- **Steady**\n<script>bad()</script>\n![image](https://external.example/p.png)";
+        var markdown = """
+            ## Unexpected heading
+            - **Steady**
+            <script>bad()</script>
+            ![image](https://external.example/p.png)
+
+            Comparing the first five throws with the last five:
+
+            | Metric | First third | Last third | Observed direction |
+            |---|---:|---:|---|
+            | Release speed | 22.06 mph | 21.93 mph | **Essentially unchanged** |
+            | Release RPM | 217.55 rpm | 196.69 rpm | Lower \| <b>use caution</b> |
+
+            The speed barely moved.
+            """.ReplaceLineEndings("\n");
         var feedback = new Dictionary<string, string> { ["Text"] = markdown, ["Provider"] = "Example chat" };
         using var preview = await PostCoachAsync(admin, editor, "PreviewPastedFeedback", feedback, "PasteFeedback");
         var previewHtml = await preview.Content.ReadAsStringAsync();
@@ -455,5 +469,11 @@ public sealed partial class LocalAccountTests
         Assert.Contains("&lt;script&gt;bad()&lt;/script&gt;", html);
         Assert.DoesNotContain("<script>bad()", html);
         Assert.DoesNotContain("src=\"https://external.example", html);
+        Assert.Contains("<table><thead><tr><th scope=\"col\">Metric</th>", html);
+        Assert.Contains("<th class=\"coach-align-end\" scope=\"col\">First third</th>", html);
+        Assert.Contains("<td class=\"coach-align-end\">22.06 mph</td>", html);
+        Assert.Contains("<td><strong>Essentially unchanged</strong></td>", html);
+        Assert.Contains("<td>Lower | &lt;b&gt;use caution&lt;/b&gt;</td>", html);
+        Assert.Contains("</tbody></table></div><p>The speed barely moved.</p>", html);
     }
 }

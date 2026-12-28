@@ -653,6 +653,45 @@ a {
     white-space: pre-wrap;
 }
 
+.coach-table-scroll {
+    max-inline-size: 100%;
+    margin-block: 1rem;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+}
+
+.coach-table-scroll table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.coach-table-scroll :is(th, td) {
+    padding: 0.5rem 0.75rem;
+    border-block-end: 1px solid var(--border);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: normal;
+}
+
+.coach-table-scroll th {
+    background: var(--panel-background);
+}
+
+.coach-table-scroll tbody tr:last-child td {
+    border-block-end: 0;
+}
+
+.coach-table-scroll .coach-align-center {
+    text-align: center;
+}
+
+.coach-table-scroll .coach-align-end {
+    text-align: end;
+    white-space: nowrap;
+}
+
 .coach-section > h3,
 .coach-section > #coach-preview {
     margin-top: 1.5rem;
