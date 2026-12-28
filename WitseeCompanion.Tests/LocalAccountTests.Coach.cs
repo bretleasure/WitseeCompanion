@@ -75,7 +75,7 @@ public sealed partial class LocalAccountTests
             ["Input.IncludePreviousNotes"] = "true",
             ["Input.PreviousReviewCount"] = "1",
             ["Input.Goals"] = "PRIVATE_PROFILE",
-            ["Input.CustomPrompt"] = "Focus on my release.\r\nReview my baseline."
+            ["Input.CustomPrompt"] = "Focus on my release.\r\n## Baseline Review"
         };
         await SaveCoachSettingsAsync(admin, inputs);
         using var response = await admin.GetAsync(path);
@@ -84,8 +84,8 @@ public sealed partial class LocalAccountTests
         var html = await response.Content.ReadAsStringAsync();
         var json = CoachTextarea(html, "coach-json");
         var prompt = CoachTextarea(html, "coach-prompt");
-        Assert.StartsWith("Focus on my release.\nReview my baseline.", prompt);
-        Assert.Single(Regex.Matches(prompt, "## Session Overview"));
+        Assert.StartsWith("Focus on my release.\n## Baseline Review", prompt);
+        Assert.DoesNotContain("## Session Overview", prompt);
         Assert.Equal(prompt + "\n\n```json\n" + json + "\n```", CoachTextarea(html, "coach-message"));
         Assert.DoesNotContain("PRIVATE_", json);
         Assert.DoesNotContain("PRIVATE_TRAJECTORY", json);
@@ -183,6 +183,9 @@ public sealed partial class LocalAccountTests
         var defaults = await member.GetStringAsync(CoachSettingsPath);
         Assert.DoesNotContain("Coaching method", defaults);
         Assert.Contains("Save defaults", defaults);
+        var editablePrompt = CoachTextarea(defaults, "Input_CustomPrompt");
+        Assert.Contains("## Recommended Practice", editablePrompt);
+        Assert.Contains("## Next Session Goals", editablePrompt);
         Assert.DoesNotContain("Save Coach setting", enabledSettings);
         var visible = await member.GetStringAsync(details);
         Assert.Contains("id=\"coach\"", visible);
@@ -440,7 +443,7 @@ public sealed partial class LocalAccountTests
 
     private static string CoachTextarea(string html, string id)
     {
-        var match = Regex.Match(html, $"""<textarea id="{id}"[^>]*>(.*?)</textarea>""", RegexOptions.Singleline);
+        var match = Regex.Match(html, $"""<textarea\b[^>]*\sid="{Regex.Escape(id)}"[^>]*>(.*?)</textarea>""", RegexOptions.Singleline);
         Assert.True(match.Success, $"The {id} textarea was missing.");
         return WebUtility.HtmlDecode(match.Groups[1].Value);
     }

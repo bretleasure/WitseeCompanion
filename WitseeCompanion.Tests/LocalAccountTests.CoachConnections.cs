@@ -229,7 +229,8 @@ public sealed partial class LocalAccountTests
         var path = CoachPath(1);
         var details = $"/Sessions/1?sourceId={CoachSource}";
         Assert.Contains("Paste feedback", await member.GetStringAsync(details));
-        await SaveCoachSettingsAsync(member, new() { ["Input.CustomPrompt"] = "Focus on consistency." });
+        const string reviewInstructions = "Focus on consistency. Omit practice suggestions and goals.";
+        await SaveCoachSettingsAsync(member, new() { ["Input.CustomPrompt"] = reviewInstructions });
         var expectedMessage = CoachTextarea(await member.GetStringAsync(path), "coach-message");
         await SetConnectedCoachMethodAsync(member, version);
         var sessionPage = await member.GetStringAsync(details);
@@ -274,7 +275,7 @@ public sealed partial class LocalAccountTests
         beforeSend = null;
         requestFields["connectionVersion"] = await SaveCoachConnectionAsync(member, "hermes/hermes-agent",
             "test-member-key", activate: true);
-        await SaveCoachSettingsAsync(member, new() { ["Input.CustomPrompt"] = "Focus on consistency." });
+        await SaveCoachSettingsAsync(member, new() { ["Input.CustomPrompt"] = reviewInstructions });
 
         redirect = true;
         using var refused = await PostCoachAsync(member, details, "GenerateCoach", requestFields);
@@ -288,7 +289,11 @@ public sealed partial class LocalAccountTests
         var payload = sentRequest.RootElement;
         Assert.Equal("hermes-agent", payload.GetProperty("model").GetString());
         Assert.False(payload.GetProperty("stream").GetBoolean());
-        Assert.Equal(expectedMessage, payload.GetProperty("messages")[0].GetProperty("content").GetString());
+        var sentMessage = payload.GetProperty("messages")[0].GetProperty("content").GetString();
+        Assert.Equal(expectedMessage, sentMessage);
+        Assert.StartsWith(reviewInstructions, sentMessage);
+        Assert.DoesNotContain("## Recommended Practice", sentMessage);
+        Assert.DoesNotContain("## Next Session Goals", sentMessage);
 
         redirect = false;
         duringReview = async () =>
@@ -327,7 +332,7 @@ public sealed partial class LocalAccountTests
             Assert.Equal("Connected", review.Origin);
             Assert.Equal("hermes-agent", review.Model);
             Assert.Equal(review.Version.ToString(), savedVersion);
-            Assert.Equal(1, review.PromptVersion);
+            Assert.Equal(2, review.PromptVersion);
             Assert.Equal(1, review.SchemaVersion);
             Assert.Equal(64, review.InputRevision!.Length);
             Assert.DoesNotContain("private reasoning", review.Markdown);
