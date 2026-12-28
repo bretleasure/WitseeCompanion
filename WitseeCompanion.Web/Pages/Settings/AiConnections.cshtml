@@ -43,7 +43,7 @@
                         <optgroup label="@endpoint.Label · @scope · @endpoint.BaseUri">
                             @foreach (var model in endpoint.Models)
                             {
-                                var value = $"{endpoint.Id}/{model}";
+                                var value = endpoint.SelectionValue(model);
                                 <option value="@value" selected="@(value == Model.Destination)" data-coach-provider="@endpoint.Id"
                                         data-coach-key-on-file="@(Model.HasCredentialFor(endpoint) ? "true" : "false")">@(model)</option>
                             }

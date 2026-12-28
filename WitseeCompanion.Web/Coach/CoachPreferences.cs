@@ -46,26 +46,39 @@ public sealed class CoachPreferences(CompanionDbContext database, CoachConnectio
     {
         var row = await database.CoachPreferences.AsNoTracking().SingleOrDefaultAsync(
             item => item.UserId == userId, cancellationToken);
-        return row is null ? new CoachOptions() : new CoachOptions
-        {
-            Enabled = row.Enabled,
-            IncludeProfile = row.IncludeProfile,
-            SummariesOnly = row.SummariesOnly,
-            PreferredChat = row.PreferredChat,
-            PreviousSessionCount = row.PreviousSessionCount,
-            IncludeBaseline = row.IncludeBaseline,
-            CompareBalls = row.CompareBalls,
-            Handedness = row.Handedness,
-            DeliveryStyle = row.DeliveryStyle,
-            Experience = row.Experience,
-            Goals = row.Goals,
-            IncludeCurrentNotes = row.IncludeCurrentNotes,
-            IncludePreviousNotes = row.IncludePreviousNotes,
-            IncludePreviousFeedback = row.IncludePreviousFeedback,
-            PreviousReviewCount = row.PreviousReviewCount,
-            CustomPrompt = row.CustomPrompt ?? CoachPrompt.Default
-        };
+        return row is null ? new CoachOptions() : FromRow(row);
     }
+
+    internal async Task<bool> CanSendAsync(CoachConnection connection, CoachOptions preparedWith,
+        CancellationToken cancellationToken)
+    {
+        // Read consent and connection status in one statement after potentially lengthy archive preparation.
+        var row = await database.CoachPreferences.AsNoTracking().SingleOrDefaultAsync(
+            item => item.UserId == connection.UserId && item.Enabled &&
+                database.CoachConnections.Any(saved => saved.UserId == item.UserId && saved.Connected &&
+                    saved.Version == connection.Version), cancellationToken);
+        return row is not null && FromRow(row) == preparedWith;
+    }
+
+    private static CoachOptions FromRow(CoachPreference row) => new()
+    {
+        Enabled = row.Enabled,
+        IncludeProfile = row.IncludeProfile,
+        SummariesOnly = row.SummariesOnly,
+        PreferredChat = row.PreferredChat,
+        PreviousSessionCount = row.PreviousSessionCount,
+        IncludeBaseline = row.IncludeBaseline,
+        CompareBalls = row.CompareBalls,
+        Handedness = row.Handedness,
+        DeliveryStyle = row.DeliveryStyle,
+        Experience = row.Experience,
+        Goals = row.Goals,
+        IncludeCurrentNotes = row.IncludeCurrentNotes,
+        IncludePreviousNotes = row.IncludePreviousNotes,
+        IncludePreviousFeedback = row.IncludePreviousFeedback,
+        PreviousReviewCount = row.PreviousReviewCount,
+        CustomPrompt = row.CustomPrompt ?? CoachPrompt.Default
+    };
 
     public Task SaveAsync(string userId, CoachOptions input, CancellationToken cancellationToken) =>
         database.Database.ExecuteSqlInterpolatedAsync($"""

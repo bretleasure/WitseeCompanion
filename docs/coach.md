@@ -8,7 +8,7 @@ AI Coach helps a bowler answer three questions after practice. What happened tod
 
 The first release gives the bowler a ready-to-paste prompt and compact JSON. Anyone can use it with a chat service or local model of their choice. Companion needs no AI account, subscription, API key or network connection to generate the export. The chosen service may have its own usage limits.
 
-**Copy prompt and data stays available in every phase**, including when a provider is connected, unavailable or disabled by the server administrator.
+Choose **Copy and paste** in **Settings → AI Coach** to copy a review without contacting a provider. Switching to this method preserves your saved connection.
 
 ## Phase 1 — Session notes and coaching feedback
 
@@ -17,7 +17,7 @@ With AI Coach enabled, each session shows an **AI Coach** section below the thro
 - **Personal notes** hold the bowler's observations in plain text. Record lane conditions, changes of equipment or what you were practicing, even if you never use AI.
 - **AI Coach feedback** holds one editable review. Show the date saved and origin (pasted or connected), plus the provider if known. Render Markdown and offer **Edit**, **Copy** and **Delete**. A review stays available from the local archive without contacting the provider.
 
-The coaching method changes how a review arrives. Both methods use the same feedback area, and **Paste feedback** remains available in either mode.
+Both coaching methods use the same feedback area. **Copy and paste** includes **Paste feedback**. In **Connected AI**, **Get AI analysis** sends the request to the selected provider and saves the response directly.
 
 ### First use
 

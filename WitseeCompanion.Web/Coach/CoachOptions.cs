@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace WitseeCompanion.Web.Coach;
 
-public sealed class CoachOptions
+public sealed record CoachOptions
 {
     private string? goals;
     private string? customPrompt = CoachPrompt.Default;

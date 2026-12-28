@@ -73,18 +73,30 @@ public sealed partial class LocalAccountTests
 
         Guid personalId;
         Guid personalVersion;
+        CoachProviderDefinition global;
         await using (var scope = app.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<CompanionDbContext>();
+            global = await db.CoachProviderDefinitions.SingleAsync(item => item.UserId == null);
             var personal = await db.CoachProviderDefinitions.SingleAsync(item => item.UserId != null);
             personalId = personal.Id;
             personalVersion = personal.Version;
         }
 
+        var oldChoice = CoachChoice(memberChoices, $"ui:{global.Id:N}/hermes-agent");
+        globalFields["Input.Version"] = global.Version.ToString();
+        globalFields["Input.BaseUrl"] = "https://changed.example/v1";
+        using var moved = await PostCoachAsync(admin, $"{GlobalAiProvidersPath}?id={global.Id}", "Save", globalFields);
+        Assert.Equal(GlobalAiProvidersPath, GetLocalRedirect(moved));
+        using var staleChoice = await PostCoachAsync(member, AiConnectionsPath, "Save",
+            new() { ["destination"] = oldChoice, ["credential"] = "old-provider-key" });
+        Assert.Contains("The provider may have changed", await staleChoice.Content.ReadAsStringAsync());
+
         using var hidden = await admin.GetAsync(PersonalAiProvidersPath + $"?id={personalId}");
         Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+        var personalChoice = CoachChoice(memberChoices, $"ui:{personalId:N}/vendor/personal-model");
         using var forged = await PostCoachAsync(admin, AiConnectionsPath, "Save",
-            new() { ["destination"] = $"ui:{personalId:N}/vendor/personal-model", ["credential"] = "test-key" });
+            new() { ["destination"] = personalChoice, ["credential"] = "test-key" });
         Assert.Contains("Choose an approved destination", await forged.Content.ReadAsStringAsync());
 
         using var start = await PostCoachAsync(member, SettingsPath, "SaveCoachUsage", new() { ["connected"] = "true" });
@@ -140,9 +152,11 @@ public sealed partial class LocalAccountTests
     {
         var calls = new List<(HttpMethod Method, string Url, string? Credential, string? Body)>();
         var redirect = false;
+        Action? beforeSend = null;
         Func<Task>? duringReview = null;
         using var app = new AccountApp(_storage.FullName, configure: builder => builder.ConfigureServices(services =>
-            services.AddHttpClient("CoachProvider").ConfigurePrimaryHttpMessageHandler(() => new CoachTestTransport(
+            services.AddHttpClient("CoachProvider", _ => beforeSend?.Invoke())
+                .ConfigurePrimaryHttpMessageHandler(() => new CoachTestTransport(
                 async (request, cancellationToken) =>
                 {
                     calls.Add((request.Method, request.RequestUri!.AbsoluteUri, request.Headers.Authorization?.Parameter,
@@ -242,6 +256,32 @@ public sealed partial class LocalAccountTests
             ["connectionVersion"] = CoachHiddenValue(sessionPage, "connectionVersion")
         };
 
+        // Change the saved sharing selection after preparation, before the request reaches the transport.
+        beforeSend = () =>
+        {
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CompanionDbContext>();
+            db.CoachPreferences.Where(item => item.Enabled)
+                .ExecuteUpdate(update => update.SetProperty(item => item.SummariesOnly, true));
+        };
+        using var changedSharing = await PostCoachAsync(member, details, "GenerateCoach", requestFields);
+        Assert.Contains("Nothing was sent", await member.GetStringAsync(GetLocalRedirect(changedSharing)));
+        Assert.Equal(2, calls.Count);
+        beforeSend = () =>
+        {
+            using var scope = app.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<CompanionDbContext>();
+            var activeVersion = Guid.Parse(requestFields["connectionVersion"]);
+            Assert.Equal(1, db.CoachConnections.Where(item => item.Version == activeVersion).ExecuteDelete());
+        };
+        using var revoked = await PostCoachAsync(member, details, "GenerateCoach", requestFields);
+        Assert.Contains("Nothing was sent", await member.GetStringAsync(GetLocalRedirect(revoked)));
+        Assert.Equal(2, calls.Count);
+        beforeSend = null;
+        requestFields["connectionVersion"] = await SaveCoachConnectionAsync(member, "hermes/hermes-agent",
+            "test-member-key", activate: true);
+        await SaveCoachSettingsAsync(member, new() { ["Input.CustomPrompt"] = "Focus on consistency." });
+
         redirect = true;
         using var refused = await PostCoachAsync(member, details, "GenerateCoach", requestFields);
         var failedPage = await member.GetStringAsync(GetLocalRedirect(refused));
@@ -313,14 +353,18 @@ public sealed partial class LocalAccountTests
         Assert.DoesNotContain("Manage AI Connections", copySettings);
         version = CoachHiddenValue(await member.GetStringAsync(AiConnectionsPath), "version");
         using var missingKey = await PostCoachAsync(member, AiConnectionsPath, "Save",
-            new() { ["version"] = version, ["destination"] = "other/other-model" });
+            new() { ["version"] = version, ["destination"] = CoachChoice(connectionPage, "other/other-model") });
         var missingKeyPage = await missingKey.Content.ReadAsStringAsync();
         Assert.Contains("Enter a credential for this destination", missingKeyPage);
         Assert.DoesNotContain("placeholder=", Regex.Match(missingKeyPage, "<input[^>]*id=\"coach-credential\"[^>]*>").Value);
         Assert.Equal(5, calls.Count);
 
         using var changedKey = await PostCoachAsync(member, AiConnectionsPath, "Save",
-            new() { ["version"] = version, ["destination"] = "hermes/hermes-agent", ["credential"] = "replacement-key" });
+            new()
+            {
+                ["version"] = version, ["destination"] = CoachChoice(connectionPage, "hermes/hermes-agent"),
+                ["credential"] = "replacement-key"
+            });
         Assert.Equal(AiConnectionsPath, GetLocalRedirect(changedKey));
         version = CoachHiddenValue(await member.GetStringAsync(AiConnectionsPath), "version");
         using var retest = await PostCoachAsync(member, AiConnectionsPath, "Test", new() { ["version"] = version });
@@ -387,10 +431,18 @@ public sealed partial class LocalAccountTests
         Assert.Equal("## Strengths\nSteady speed", CoachTextarea(original, "coach-original").TrimStart('\n'));
     }
 
+    private static string CoachChoice(string html, string destination)
+    {
+        var match = Regex.Match(html, $"""<option value="({Regex.Escape(destination)}\|[^"]+)" """);
+        Assert.True(match.Success, $"The {destination} option was missing.");
+        return WebUtility.HtmlDecode(match.Groups[1].Value);
+    }
+
     private static async Task<string> SaveCoachConnectionAsync(HttpClient client, string destination, string credential, bool activate = false)
     {
+        var choice = CoachChoice(await client.GetStringAsync(AiConnectionsPath), destination);
         using var saved = await PostCoachAsync(client, AiConnectionsPath, "Save",
-            new() { ["destination"] = destination, ["credential"] = credential, ["activate"] = activate.ToString() });
+            new() { ["destination"] = choice, ["credential"] = credential, ["activate"] = activate.ToString() });
         Assert.Equal(AiConnectionsPath, GetLocalRedirect(saved));
         return CoachHiddenValue(await client.GetStringAsync(AiConnectionsPath), "version");
     }

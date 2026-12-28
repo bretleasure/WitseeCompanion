@@ -47,7 +47,7 @@ public sealed class CoachGeneration(CoachPreferences preferences, CoachConnectio
             }
 
             var providerStarted = Stopwatch.GetTimestamp();
-            var result = await provider.ReviewAsync(connection, message, cancellationToken);
+            var result = await provider.ReviewAsync(connection, message, options, cancellationToken);
             var providerDuration = Stopwatch.GetElapsedTime(providerStarted);
             if (result.Error is { } error)
             {

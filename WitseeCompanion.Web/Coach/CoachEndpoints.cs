@@ -10,6 +10,9 @@ public sealed record CoachEndpoint(string Id, string Label, string Kind, Uri Bas
 {
     internal bool IsGemini => Kind == CoachEndpoints.Gemini;
 
+    // Bind the choice to the destination displayed when the form was rendered, including configured providers.
+    public string SelectionValue(string model) => $"{Id}/{model}|{Kind}|{RequiresCredential}|{BaseUri.AbsoluteUri}";
+
     internal bool Matches(CoachConnection connection) =>
         Id == connection.EndpointId && Kind == connection.ProviderKind &&
         BaseUri.AbsoluteUri == connection.Destination;

@@ -10,7 +10,8 @@ namespace WitseeCompanion.Web.Coach;
 
 internal sealed record CoachProviderResult(string? Markdown = null, string? Error = null);
 
-public sealed class CoachProviderClient(IHttpClientFactory clients, CoachConnections connections, CoachEndpoints endpoints)
+public sealed class CoachProviderClient(IHttpClientFactory clients, CoachConnections connections, CoachEndpoints endpoints,
+    CoachPreferences preferences)
 {
     internal const string ClientName = "CoachProvider";
     internal const string PersonalClientName = "CoachPersonalProvider";
@@ -28,13 +29,13 @@ public sealed class CoachProviderClient(IHttpClientFactory clients, CoachConnect
     };
 
     internal Task<CoachProviderResult> TestAsync(CoachConnection connection, CancellationToken cancellationToken) =>
-        RequestAsync(connection, null, cancellationToken);
+        RequestAsync(connection, null, null, cancellationToken);
 
-    internal Task<CoachProviderResult> ReviewAsync(CoachConnection connection, string message,
-        CancellationToken cancellationToken) => RequestAsync(connection, message, cancellationToken);
+    internal Task<CoachProviderResult> ReviewAsync(CoachConnection connection, string message, CoachOptions preparedWith,
+        CancellationToken cancellationToken) => RequestAsync(connection, message, preparedWith, cancellationToken);
 
     private async Task<CoachProviderResult> RequestAsync(CoachConnection connection, string? message,
-        CancellationToken cancellationToken)
+        CoachOptions? preparedWith, CancellationToken cancellationToken)
     {
         if (await endpoints.ResolveAsync(connection, cancellationToken) is not { } endpoint)
         {
@@ -63,6 +64,11 @@ public sealed class CoachProviderClient(IHttpClientFactory clients, CoachConnect
         {
             using var client = clients.CreateClient(endpoint.IsPersonal ? PersonalClientName : ClientName);
             using var request = CreateRequest(endpoint, connection.Model, credential, message);
+            if (!test && (preparedWith is null || !await preferences.CanSendAsync(connection, preparedWith, cancellationToken)))
+            {
+                return new(Error: "AI Coach settings or the connection changed. Nothing was sent. Reload the session and try again.");
+            }
+
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
             if (!response.IsSuccessStatusCode)
             {

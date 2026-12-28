@@ -16,7 +16,7 @@ public sealed class AiConnectionsModel(CoachConnections connections, CoachEndpoi
     public bool ActivateOnSave { get; private set; }
     private CoachConnection? SavedConnection { get; set; }
     public bool HasCredential => Endpoints.Any(endpoint => HasCredentialFor(endpoint) &&
-        endpoint.Models.Any(model => $"{endpoint.Id}/{model}" == Destination));
+        endpoint.Models.Any(model => endpoint.SelectionValue(model) == Destination));
     public bool ConnectionAvailable { get; private set; }
 
     public bool HasCredentialFor(CoachEndpoint endpoint) =>
@@ -52,14 +52,16 @@ public sealed class AiConnectionsModel(CoachConnections connections, CoachEndpoi
         ActivateOnSave = activate;
         var saved = await LoadAsync(userId, cancellationToken);
         Destination = destination;
-        var endpoint = Endpoints.FirstOrDefault(item =>
-            item.Models.Any(model => $"{item.Id}/{model}" == destination));
-        if (endpoint is null)
+        var selection = (from item in Endpoints
+                         from model in item.Models
+                         where item.SelectionValue(model) == destination
+                         select new { Endpoint = item, Model = model }).FirstOrDefault();
+        if (selection is null)
         {
-            return Invalid("Choose an approved destination and model.");
+            return Invalid("Choose an approved destination and model. The provider may have changed.");
         }
 
-        var model = destination![(endpoint.Id.Length + 1)..];
+        var endpoint = selection.Endpoint;
         var credential = (await Request.ReadFormAsync(cancellationToken))["credential"].ToString();
         if (credential.Length > 4096 || credential.Any(character => character is < '!' or > '~'))
         {
@@ -72,7 +74,7 @@ public sealed class AiConnectionsModel(CoachConnections connections, CoachEndpoi
             return Invalid("Enter a credential for this destination.");
         }
 
-        if (!ModelState.IsValid || !await connections.SaveAsync(userId, version, endpoint, model,
+        if (!ModelState.IsValid || !await connections.SaveAsync(userId, version, endpoint, selection.Model,
             credential.Length > 0 ? credential : null, activate, cancellationToken))
         {
             return Invalid("The connection changed. Check the current settings and try again.");
@@ -139,10 +141,11 @@ public sealed class AiConnectionsModel(CoachConnections connections, CoachEndpoi
         SavedConnection = saved;
         if (saved is not null)
         {
-            Destination = $"{saved.EndpointId}/{saved.Model}";
             Version = saved.Version;
-            ConnectionAvailable = Endpoints.Any(endpoint => endpoint.Matches(saved) &&
-                endpoint.Models.Contains(saved.Model, StringComparer.Ordinal));
+            var endpoint = Endpoints.FirstOrDefault(item => item.Matches(saved) &&
+                item.Models.Contains(saved.Model, StringComparer.Ordinal));
+            Destination = endpoint?.SelectionValue(saved.Model);
+            ConnectionAvailable = endpoint is not null;
         }
 
         return saved;

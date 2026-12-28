@@ -22,6 +22,45 @@ switch_release() {
         mv -Tf -- "$scratch/current" "$root/current"
 }
 
+# Keep local archive updates independent of jq.
+release_is_older() {
+    local next=${1#v} current=${2#v} version_pattern='^[0-9]+(\.[0-9]+)*$'
+    local next_core=${next%%-*} current_core=${current%%-*}
+    [[ $next_core =~ $version_pattern && $current_core =~ $version_pattern ]] || return 1
+    if [[ $next_core != "$current_core" ]]; then
+        dpkg --compare-versions "$next_core" lt "$current_core"
+        return
+    fi
+
+    # At the same core version, stable outranks all prereleases.
+    [[ $next == *-* ]] || return 1
+    [[ $current == *-* ]] || return 0
+
+    # SemVer compares dot-separated identifiers numerically before text, then by ASCII order.
+    local LC_ALL=C i left right
+    local -a candidate installed
+    IFS=. read -r -a candidate <<< "${next#*-}"
+    IFS=. read -r -a installed <<< "${current#*-}"
+    for (( i=0; i<${#candidate[@]} && i<${#installed[@]}; i++ )); do
+        left=${candidate[i]}
+        right=${installed[i]}
+        [[ $left == "$right" ]] && continue
+        if [[ $left =~ ^[0-9]+$ ]]; then
+            [[ $right =~ ^[0-9]+$ ]] || return 0
+            # Compare digit counts first to avoid integer overflow.
+            if (( ${#left} != ${#right} )); then
+                (( ${#left} < ${#right} ))
+                return
+            fi
+        elif [[ $right =~ ^[0-9]+$ ]]; then
+            return 1
+        fi
+        [[ $left < $right ]]
+        return
+    done
+    (( ${#candidate[@]} < ${#installed[@]} ))
+}
+
 list_release_pages() {
     local page=1 releases count
     while :; do
@@ -189,14 +228,7 @@ if [[ $candidate_tag == "$previous_tag" ]]; then
     exit 0
 fi
 
-version_pattern='^[0-9]+(\.[0-9]+)*$'
-candidate_version=${candidate_tag#v}
-previous_version=${previous_tag#v}
-candidate_core=${candidate_version%%-*}
-previous_core=${previous_version%%-*}
-if [[ $candidate_core =~ $version_pattern && $previous_core =~ $version_pattern ]] &&
-    { dpkg --compare-versions "$candidate_core" lt "$previous_core" ||
-      [[ $candidate_core == "$previous_core" && $candidate_version == *-* && $previous_version != *-* ]]; }; then
+if release_is_older "$candidate_tag" "$previous_tag"; then
     die "Release $candidate_tag is older than $previous_tag. Use the backup restore procedure to roll back."
 fi
 

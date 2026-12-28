@@ -23,6 +23,18 @@ document.querySelector("[data-coach-controls]")?.addEventListener("click", event
 
     const textbox = editor.querySelector("textarea");
     if (open) {
+        // Saving either form reloads the page. Resolve the other draft before opening this editor.
+        const active = document.querySelector("[data-coach-editor-form]:not([hidden])");
+        if (active && active !== editor) {
+            const draft = active.querySelector("textarea");
+            if ((draft.dataset.coachDraft === "true" || draft.value !== draft.defaultValue) &&
+                !window.confirm("Discard your unsaved changes and switch editors?")) {
+                draft.focus();
+                return;
+            }
+            active.querySelector("[data-coach-cancel]").click();
+        }
+
         const height = readView.querySelector("[data-coach-text-display]").getBoundingClientRect().height;
         textbox.style.height = `${height}px`;
     } else {
