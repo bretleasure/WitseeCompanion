@@ -8,7 +8,7 @@ namespace WitseeCompanion.Web.Pages.Sessions;
 
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class CoachModel(CoachPreferences preferences, CoachPreparation preparation, SessionBrowser sessions,
-    SessionCoachText text, UserManager<IdentityUser> users) : PageModel
+    SessionCoachText text, UserManager<IdentityUser> users, CoachConnections connections) : PageModel
 {
     public CoachOptions Options { get; private set; } = new();
     public PreparedCoachReview? Review { get; private set; }
@@ -43,7 +43,7 @@ public sealed class CoachModel(CoachPreferences preferences, CoachPreparation pr
         }
 
         Options = await preferences.ReadAsync(userId, cancellationToken);
-        if (!Options.Enabled)
+        if (!Options.Enabled || await connections.UsesConnectedAsync(userId, cancellationToken))
         {
             return NotFound();
         }

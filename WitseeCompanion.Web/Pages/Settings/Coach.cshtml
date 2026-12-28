@@ -1,23 +1,16 @@
 @page
 @model WitseeCompanion.Web.Pages.Settings.CoachModel
 @{
-    ViewData["Title"] = "Coach settings";
+    ViewData["Title"] = "AI Coach defaults";
 }
 
 <div class="workspace">
-    <a class="back-link" asp-page="/Settings/Index">Settings</a>
-    <header class="workspace-heading"><h1>Coach settings</h1></header>
+    <a class="back-link" asp-page="/Settings/Index" asp-fragment="coach-settings">Settings</a>
+    <header class="workspace-heading"><h1>AI Coach defaults</h1></header>
     @if (Model.StatusMessage is { } status)
     {
         <p role="status">@status</p>
     }
-    <section class="preference-section" aria-labelledby="coaching-method">
-        <div class="preference-description">
-            <h2 id="coaching-method">Coaching method</h2>
-            <p><strong>Copy and paste</strong></p>
-            <p>Prepare a review in Companion and paste it into a chat of your choice. You choose when and where to share it.</p>
-        </div>
-    </section>
     <form method="post" asp-page-handler="Save" class="account-form coach-form">
         <partial name="_CoachOptions" for="Input" />
         <div class="detail-actions">

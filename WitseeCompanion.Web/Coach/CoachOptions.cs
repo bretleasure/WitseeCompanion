@@ -11,8 +11,7 @@ public sealed class CoachOptions
     public bool IncludeProfile { get; set; }
     public bool SummariesOnly { get; set; }
 
-    [Required, RegularExpression("Any|ChatGPT|Gemini", ErrorMessage = "Choose Any, ChatGPT or Gemini.")]
-    public string PreferredChat { get; set; } = "Any";
+    public string PreferredChat { get; internal init; } = "Any";
 
     [Range(0, 20)]
     public int PreviousSessionCount { get; set; } = 5;

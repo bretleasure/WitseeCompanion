@@ -21,6 +21,7 @@ public sealed class CoachTextModel(SessionBrowser sessions, SessionCoachText sto
 
     public SessionSummary Session { get; private set; } = null!;
     public bool IsFeedback { get; private set; }
+    public bool IsPasting { get; private set; }
     public bool IsDeleting { get; private set; }
     public bool ShowPreview { get; private set; }
     public string Title { get; private set; } = "";
@@ -53,6 +54,12 @@ public sealed class CoachTextModel(SessionBrowser sessions, SessionCoachText sto
     public Task<IActionResult> OnPostSaveFeedbackAsync(long id, string? sourceId, CancellationToken cancellationToken) =>
         WriteAsync(id, sourceId, TextAction.EditFeedback, preview: false, cancellationToken);
 
+    public Task<IActionResult> OnPostPreviewPastedFeedbackAsync(long id, string? sourceId, CancellationToken cancellationToken) =>
+        WriteAsync(id, sourceId, TextAction.PasteFeedback, preview: true, cancellationToken);
+
+    public Task<IActionResult> OnPostSavePastedFeedbackAsync(long id, string? sourceId, CancellationToken cancellationToken) =>
+        WriteAsync(id, sourceId, TextAction.PasteFeedback, preview: false, cancellationToken);
+
     public Task<IActionResult> OnPostDeleteNotesAsync(long id, string? sourceId, CancellationToken cancellationToken) =>
         WriteAsync(id, sourceId, TextAction.DeleteNotes, preview: false, cancellationToken);
 
@@ -73,9 +80,12 @@ public sealed class CoachTextModel(SessionBrowser sessions, SessionCoachText sto
             return NotFound();
         }
 
-        if (!IsDeleting && action != TextAction.PasteFeedback)
+        if (!IsDeleting && !IsPasting)
         {
-            Text = IsFeedback ? content.Review?.Markdown : content.Note?.Text;
+            return RedirectToPage("/Sessions/Details", null, new
+            {
+                id, sourceId = Session.SourceId, edit = IsFeedback ? "feedback" : "notes"
+            }, IsFeedback ? "coach-feedback" : "coach-personal-notes");
         }
 
         return Page();
@@ -97,17 +107,10 @@ public sealed class CoachTextModel(SessionBrowser sessions, SessionCoachText sto
         }
 
         var normalized = CoachPrompt.NormalizeText(Text);
-        if (!IsDeleting)
+        var error = IsFeedback ? SessionCoachText.FeedbackError(normalized) : SessionCoachText.NoteError(normalized);
+        if (!IsDeleting && error is not null)
         {
-            var limit = IsFeedback ? SessionCoachText.FeedbackLimit : SessionCoachText.NoteLimit;
-            if (string.IsNullOrWhiteSpace(normalized))
-            {
-                ModelState.AddModelError(nameof(Text), IsFeedback ? "Enter feedback to continue." : "Enter personal notes.");
-            }
-            else if (normalized.Length > limit)
-            {
-                ModelState.AddModelError(nameof(Text), $"Use {limit:N0} characters or fewer.");
-            }
+            ModelState.AddModelError(nameof(Text), error);
         }
 
         if (!ModelState.IsValid)
@@ -126,7 +129,8 @@ public sealed class CoachTextModel(SessionBrowser sessions, SessionCoachText sto
         {
             TextAction.DeleteFeedback => await store.DeleteReviewAsync(userId, Session.SourceId, id, Version, cancellationToken) == 1,
             TextAction.DeleteNotes => await store.DeleteNoteAsync(userId, Session.SourceId, id, Version, cancellationToken) == 1,
-            TextAction.EditFeedback => await store.SaveReviewAsync(userId, Session.SourceId, id, normalized!, Version, cancellationToken),
+            TextAction.EditFeedback or TextAction.PasteFeedback =>
+                await store.SaveReviewAsync(userId, Session.SourceId, id, normalized!, Version, cancellationToken, pasted: IsPasting) is not null,
             _ => await store.SaveNoteAsync(userId, Session.SourceId, id, normalized!, Version, cancellationToken)
         };
 
@@ -151,6 +155,7 @@ public sealed class CoachTextModel(SessionBrowser sessions, SessionCoachText sto
 
         Session = session;
         IsFeedback = action is TextAction.EditFeedback or TextAction.PasteFeedback or TextAction.DeleteFeedback;
+        IsPasting = action == TextAction.PasteFeedback;
         IsDeleting = action is TextAction.DeleteNotes or TextAction.DeleteFeedback;
         Title = action switch
         {
@@ -158,7 +163,7 @@ public sealed class CoachTextModel(SessionBrowser sessions, SessionCoachText sto
             TextAction.EditFeedback => Version.HasValue || HttpMethods.IsGet(Request.Method) ? "Edit feedback" : "Paste feedback",
             TextAction.PasteFeedback => "Paste feedback",
             TextAction.DeleteNotes => "Delete personal notes",
-            _ => "Delete Coach feedback"
+            _ => "Delete AI Coach feedback"
         };
         return userId;
     }

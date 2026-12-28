@@ -393,6 +393,42 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.ToTable("BaselineExclusions");
                 });
 
+            modelBuilder.Entity("WitseeCompanion.Web.Data.CoachConnection", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Connected")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Destination")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EndpointId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProtectedCredential")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderKind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("CoachConnections");
+                });
+
             modelBuilder.Entity("WitseeCompanion.Web.Data.CoachPreference", b =>
                 {
                     b.Property<string>("UserId")
@@ -452,6 +488,45 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.ToTable("CoachPreferences");
                 });
 
+            modelBuilder.Entity("WitseeCompanion.Web.Data.CoachProviderDefinition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("AllowAnonymous")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("BaseUrl")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Models")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("CoachProviderDefinitions");
+                });
+
             modelBuilder.Entity("WitseeCompanion.Web.Data.CoachReview", b =>
                 {
                     b.Property<Guid>("Id")
@@ -461,8 +536,14 @@ namespace WitseeCompanion.Web.Data.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("InputRevision")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Markdown")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Model")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("ModifiedAtUtc")
@@ -472,8 +553,14 @@ namespace WitseeCompanion.Web.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("PromptVersion")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Provider")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("SchemaVersion")
+                        .HasColumnType("INTEGER");
 
                     b.Property<long>("SessionId")
                         .HasColumnType("INTEGER");
@@ -747,6 +834,15 @@ namespace WitseeCompanion.Web.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("WitseeCompanion.Web.Data.CoachConnection", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithOne()
+                        .HasForeignKey("WitseeCompanion.Web.Data.CoachConnection", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("WitseeCompanion.Web.Data.CoachPreference", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
@@ -754,6 +850,14 @@ namespace WitseeCompanion.Web.Data.Migrations
                         .HasForeignKey("WitseeCompanion.Web.Data.CoachPreference", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("WitseeCompanion.Web.Data.CoachProviderDefinition", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("WitseeCompanion.Web.Data.CoachReview", b =>

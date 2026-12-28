@@ -132,17 +132,42 @@
 
     <section id="coach-settings" class="preference-section" aria-labelledby="coach-settings-heading">
         <div class="preference-description">
-            <h2 id="coach-settings-heading">Coach</h2>
+            <h2 id="coach-settings-heading">AI Coach</h2>
         </div>
         <div class="preference-controls">
-            <form method="post" asp-page-handler="SaveCoach" class="preference-form">
-                <label class="check-option"><input asp-for="CoachEnabled" type="checkbox" disabled /> Enable Coach on my sessions</label>
-                <noscript><small>Enable JavaScript to change this setting.</small></noscript>
+            <form method="post" asp-page-handler="SaveCoach" class="preference-form" data-coach-autosave>
+                <label class="check-option"><input asp-for="CoachEnabled" type="checkbox" disabled /> Enable AI Coach on my sessions</label>
             </form>
+            <noscript><small>Enable JavaScript to change these AI Coach settings.</small></noscript>
             @if (Model.CoachEnabled)
             {
+                <form method="post" asp-page-handler="SaveCoachUsage" class="preference-form coach-form" data-coach-autosave>
+                    <input type="hidden" name="connectionVersion" value="@Model.CoachConnectionVersion" />
+                    <div class="form-field">
+                        <label for="coach-method">Coaching method</label>
+                        <select id="coach-method" name="connected" disabled>
+                            <option value="false" selected="@(!Model.CoachConnected)">Copy and paste</option>
+                            <option value="true" selected="@Model.CoachConnected">Connected AI</option>
+                        </select>
+                    </div>
+                    @if (!Model.CoachConnected)
+                    {
+                        <div class="form-field">
+                            <label for="coach-chat">Preferred AI chat for copy and paste</label>
+                            <select id="coach-chat" name="preferredChat" disabled>
+                                <option selected="@(Model.PreferredChat == "Any")">Any</option>
+                                <option selected="@(Model.PreferredChat == "ChatGPT")">ChatGPT</option>
+                                <option selected="@(Model.PreferredChat == "Gemini")">Gemini</option>
+                            </select>
+                        </div>
+                    }
+                </form>
                 <div class="preference-actions">
-                    <a class="action-button secondary-action" asp-page="/Settings/Coach">Manage Coach defaults</a>
+                    @if (Model.CoachConnected)
+                    {
+                        <a class="action-button secondary-action" asp-page="/Settings/AiConnections">Manage AI Connections</a>
+                    }
+                    <a class="action-button secondary-action" asp-page="/Settings/Coach">Manage AI Coach defaults</a>
                 </div>
             }
         </div>

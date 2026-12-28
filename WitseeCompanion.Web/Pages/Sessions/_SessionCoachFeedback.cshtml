@@ -1,0 +1,46 @@
+@model WitseeCompanion.Web.Pages.Sessions.CoachFeedbackPanel
+@{
+    var review = Model.Review;
+}
+
+<div data-coach-inline-editor="feedback">
+    <div data-coach-read hidden="@Model.Editor.Editing">
+        <div class="coach-inline-display" data-coach-text-display>
+            @if (review is not null)
+            {
+                <p>
+                    Saved <time datetime="@review.ModifiedAtUtc.ToString("s", System.Globalization.CultureInfo.InvariantCulture)Z">@review.ModifiedAtUtc.ToString("MMM d, yyyy") UTC</time>
+                    · @review.Origin@if (review.Provider is { } provider)
+                    {
+                        <text> · @provider</text>
+                    }
+                    @if (review.Model is { } model)
+                    {
+                        <text> · @(model)</text>
+                    }
+                </p>
+                <partial name="_CoachFeedback" model="review.Markdown" />
+            }
+            else
+            {
+                <p>No AI Coach feedback saved.</p>
+            }
+        </div>
+        @if (review is not null)
+        {
+            <div class="detail-actions">
+                <a class="action-button secondary-action" asp-page="/Sessions/Details" asp-route-id="@review.SessionId"
+                   asp-route-sourceId="@review.SourceId" asp-route-edit="feedback" asp-fragment="coach-feedback"
+                   aria-controls="coach-feedback-editor" data-coach-edit>Edit feedback</a>
+                <a class="action-button secondary-action" asp-page="/Sessions/Coach" asp-page-handler="OriginalFeedback"
+                   asp-route-id="@review.SessionId" asp-route-sourceId="@review.SourceId">Copy feedback</a>
+                <a class="action-button danger-action" asp-page="/Sessions/CoachText" asp-page-handler="ConfirmDeleteFeedback"
+                   asp-route-id="@review.SessionId" asp-route-sourceId="@review.SourceId">Delete feedback</a>
+            </div>
+        }
+    </div>
+    @if (Model.Review is not null || Model.Editor.Editing)
+    {
+        <partial name="_CoachInlineEditor" model="Model.Editor" />
+    }
+</div>

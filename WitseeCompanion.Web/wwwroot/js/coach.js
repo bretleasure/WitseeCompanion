@@ -2,6 +2,88 @@ const coachStatus = document.getElementById("coach-status");
 const coachCopyButtons = [...document.querySelectorAll("[data-coach-copy]")];
 const coachDownload = document.getElementById("coach-download");
 const coachLaunch = document.querySelector("[data-coach-message-url]");
+const coachSend = document.querySelector("[data-coach-send]");
+const analysisButton = coachSend?.querySelector("button[type=submit]");
+
+if (analysisButton) {
+    analysisButton.disabled = document.querySelector("#coach-feedback-editor:not([hidden])") !== null;
+}
+
+document.querySelector("[data-coach-controls]")?.addEventListener("click", event => {
+    const action = event.target.closest("[data-coach-edit], [data-coach-cancel]");
+    if (!action || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+
+    const panel = action.closest("[data-coach-inline-editor]");
+    const editor = panel.querySelector("[data-coach-editor-form]");
+    const readView = panel.querySelector("[data-coach-read]");
+    const editingFeedback = panel.dataset.coachInlineEditor === "feedback";
+    const open = action.hasAttribute("data-coach-edit");
+    event.preventDefault();
+    if (editingFeedback && coachSend?.getAttribute("aria-busy") === "true") return;
+
+    const textbox = editor.querySelector("textarea");
+    if (open) {
+        const height = readView.querySelector("[data-coach-text-display]").getBoundingClientRect().height;
+        textbox.style.height = `${height}px`;
+    } else {
+        editor.reset();
+        if (textbox.dataset.coachDraft === "true") {
+            textbox.value = textbox.defaultValue = textbox.dataset.coachOriginal ?? "";
+            const version = editor.querySelector("[data-coach-editor-version]");
+            version.value = version.defaultValue = version.dataset.coachOriginal ?? "";
+            textbox.dataset.coachDraft = "false";
+        }
+        editor.querySelector("[data-coach-editor-errors]")?.remove();
+    }
+
+    editor.hidden = !open;
+    readView.hidden = open;
+    if (editingFeedback && analysisButton) analysisButton.disabled = open;
+    if (open) textbox.focus();
+    else readView.querySelector("[data-coach-edit]")?.focus();
+});
+
+coachSend?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = coachSend.querySelector("button[type=submit]");
+    if (button.disabled) {
+        return;
+    }
+
+    button.disabled = true;
+    coachSend.setAttribute("aria-busy", "true");
+    coachStatus.classList.remove("form-errors");
+    coachStatus.textContent = "Waiting for the provider's response.";
+    try {
+        const response = await fetch(coachSend.action, {
+            method: "POST",
+            body: new FormData(coachSend),
+            headers: { "X-Coach-Feedback": "1" },
+            mode: "same-origin",
+            redirect: "error"
+        });
+        if (response.status === 409) {
+            const { message } = await response.json();
+            coachStatus.classList.add("form-errors");
+            coachStatus.textContent = message;
+            return;
+        }
+
+        const version = response.headers.get("X-Coach-Review-Version");
+        if (!response.ok || !version) throw new Error("Could not confirm the review");
+        document.getElementById("coach-feedback-content").innerHTML = await response.text();
+        coachSend.elements.namedItem("reviewVersion").value = version;
+        const replacement = document.querySelector("[data-coach-replacement]");
+        if (replacement) replacement.hidden = false;
+        coachStatus.textContent = "AI Coach analysis saved.";
+    } catch {
+        coachStatus.classList.add("form-errors");
+        coachStatus.textContent = "Could not confirm the result. Reload the session before trying again.";
+    } finally {
+        coachSend.removeAttribute("aria-busy");
+        button.disabled = false;
+    }
+});
 
 function selectForManualCopy(field) {
     field.focus();
@@ -11,7 +93,7 @@ function selectForManualCopy(field) {
 }
 
 coachLaunch?.addEventListener("click", async event => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+    if (!coachLaunch.dataset.coachMessageUrl || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
         typeof ClipboardItem !== "function" || !navigator.clipboard?.write) {
         return;
     }

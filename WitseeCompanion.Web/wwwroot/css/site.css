@@ -543,6 +543,87 @@ a {
     overflow-wrap: anywhere;
 }
 
+.coach-manage-providers {
+    margin-block-start: 1rem;
+}
+
+.coach-connection-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+    inline-size: min(100%, 20rem);
+    margin-block-start: 0.85rem;
+}
+
+.coach-connection-actions [form="coach-connection-save"] {
+    grid-column: 1;
+}
+
+.coach-connection-actions [form="coach-connection-test"] {
+    grid-column: 2;
+}
+
+.coach-connection-actions [form="coach-connection-disconnect"] {
+    grid-column: 3;
+}
+
+.coach-test-result {
+    min-block-size: 1.5em;
+    margin-block-start: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.coach-provider-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 0.75rem;
+    padding: 0;
+    list-style: none;
+}
+
+.coach-provider-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    align-items: start;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.875rem;
+    background: var(--panel-background);
+    overflow-wrap: anywhere;
+}
+
+.coach-provider-card h3,
+.coach-provider-card p {
+    margin: 0;
+}
+
+.coach-provider-meta {
+    color: var(--muted-text);
+    font-size: 0.9rem;
+}
+
+.coach-provider-actions {
+    display: flex;
+    gap: 0.4rem;
+}
+
+.coach-provider-actions .action-button {
+    padding-inline: 0.65rem;
+}
+
+.coach-inline-display {
+    display: flow-root;
+    min-block-size: 4.5rem;
+}
+
+.coach-inline-editor textarea {
+    display: block;
+    inline-size: 100%;
+    min-block-size: 4.5rem;
+    resize: vertical;
+}
+
 .coach-fields {
     min-inline-size: 0;
     margin: 0;

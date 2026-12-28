@@ -38,7 +38,7 @@ public sealed class CoachModel(CoachPreferences preferences, UserManager<Identit
         }
 
         await preferences.SaveAsync(userId, Input, cancellationToken);
-        StatusMessage = "Coach defaults saved.";
+        StatusMessage = "AI Coach defaults saved.";
         return RedirectToPage();
     }
 

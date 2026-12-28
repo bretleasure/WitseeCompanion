@@ -29,7 +29,7 @@
         <input asp-for="PreviousReviewCount" min="0" max="10" required />
         <span asp-validation-for="PreviousReviewCount"></span>
     </div>
-    <small>Past feedback may repeat personal information from earlier notes. Check the preview before sharing.</small>
+    <small>Past feedback may repeat personal information from earlier notes.</small>
 </fieldset>
 
 @{
@@ -83,19 +83,8 @@
 </fieldset>
 
 <div class="form-field">
-    <label asp-for="PreferredChat">Preferred AI chat</label>
-    <select asp-for="PreferredChat">
-        <option>Any</option>
-        <option>ChatGPT</option>
-        <option>Gemini</option>
-    </select>
-    <span asp-validation-for="PreferredChat"></span>
-    <small>Get AI analysis copies the review and opens this chat. Choose Any to copy without opening a chat.</small>
-</div>
-
-<div class="form-field">
     <label asp-for="CustomPrompt">Review instructions</label>
     <textarea asp-for="CustomPrompt" rows="9" maxlength="8000"></textarea>
     <span asp-validation-for="CustomPrompt"></span>
-    <small>Text entered here becomes part of the prompt. Coach adds the feedback format shown in the preview.</small>
+    <small>AI Coach adds its feedback format instructions to this prompt.</small>
 </div>

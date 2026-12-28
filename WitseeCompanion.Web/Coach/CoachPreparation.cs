@@ -19,6 +19,8 @@ public sealed record PreparedCoachReview(
 public sealed class CoachPreparation(SessionBrowser sessions, ArchiveStore archive,
     BaselinePreferences baseline, MeasurementPreferences measurements, SessionCoachText text)
 {
+    internal const int SchemaVersion = 1;
+
     private static readonly IReadOnlyList<ThrowColumn> Columns =
         ThrowColumns.Select(["release-speed", "release-rpm", "axis-rotation", "axis-tilt", "approach-time"]);
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -44,7 +46,11 @@ public sealed class CoachPreparation(SessionBrowser sessions, ArchiveStore archi
 
         var units = await measurements.ReadAsync(userId, cancellationToken);
         var metrics = Columns.Select(column => new Measurement(column, column.GetDisplayUnit(units))).ToArray();
-        var earlier = await ReadEarlierAsync(userId, sourceId, overview.Summary.Date, cancellationToken);
+        var includeEarlier = options.PreviousSessionCount > 0 || options.IncludeBaseline ||
+            (options.IncludePreviousFeedback && options.PreviousReviewCount > 0);
+        var earlier = includeEarlier
+            ? await ReadEarlierAsync(userId, sourceId, overview.Summary.Date, cancellationToken)
+            : [];
         var recent = earlier.Take(options.PreviousSessionCount).Reverse().ToArray();
         ArchivedSessionSummary[] baselineSessions = [];
         if (options.IncludeBaseline && earlier.Length > 0)
@@ -83,7 +89,7 @@ public sealed class CoachPreparation(SessionBrowser sessions, ArchiveStore archi
         var baselinePartial = baselineSessions.Any(item => item.Partial);
         var profile = options.IncludeProfile ? ExportBowlerProfile(options) : null;
 
-        var export = new CoachExport(1, definitions, new(options.PreviousSessionCount, recent.Length, options.SummariesOnly),
+        var export = new CoachExport(SchemaVersion, definitions, new(options.PreviousSessionCount, recent.Length, options.SummariesOnly),
             current, profile, history.Length == 0 ? null : history, recentStats.Count == 0 ? null : recentStats,
             baselineSessions.Length == 0 ? null : new(baselineSessions.Length, baselinePartial, baselineStats),
             feedback.Length == 0 ? null : feedback);

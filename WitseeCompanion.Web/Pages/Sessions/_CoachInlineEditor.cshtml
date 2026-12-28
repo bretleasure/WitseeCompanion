@@ -1,0 +1,32 @@
+@using WitseeCompanion.Web.Coach
+@model WitseeCompanion.Web.Pages.Sessions.CoachInlineEditor
+@{
+    var handler = Model.IsFeedback ? "SaveCoachFeedback" : "SaveCoachNotes";
+    var inputName = Model.IsFeedback ? "feedbackText" : "noteText";
+    var versionName = Model.IsFeedback ? "feedbackVersion" : "noteVersion";
+    var inputId = Model.IsFeedback ? "coach-feedback-text" : "coach-note-text";
+    var draft = Model.Draft;
+}
+
+<form id="coach-@Model.Kind-editor" method="post" asp-page="/Sessions/Details" asp-page-handler="@handler"
+      asp-route-id="@Model.SessionId" asp-route-sourceId="@Model.SourceId"
+      class="coach-inline-editor" hidden="@(!Model.Editing)" data-coach-editor-form>
+    @if (Model.Editing && draft is not null)
+    {
+        <div asp-validation-summary="All" class="form-errors" role="alert" data-coach-editor-errors></div>
+    }
+    <input type="hidden" name="@versionName" value="@(draft is null ? Model.Version : draft.Version)"
+           data-coach-original="@Model.Version" data-coach-editor-version />
+    <div class="form-field">
+        <label class="visually-hidden" for="@inputId">@(Model.IsFeedback ? "Feedback" : "Notes")</label>
+        <textarea id="@inputId" name="@inputName" rows="@(Model.IsFeedback ? 9 : 5)"
+                  maxlength="@(Model.IsFeedback ? SessionCoachText.FeedbackLimit : SessionCoachText.NoteLimit)"
+                  data-coach-draft="@(draft is not null ? "true" : "false")" data-coach-original="@(draft is null ? null : Model.Text)"
+                  required>@("\n" + (draft is null ? Model.Text : draft.Text))</textarea>
+    </div>
+    <div class="detail-actions">
+        <button type="submit">Save @Model.Kind</button>
+        <a class="action-button secondary-action" asp-page="/Sessions/Details" asp-route-id="@Model.SessionId"
+           asp-route-sourceId="@Model.SourceId" asp-fragment="@Model.Section" data-coach-cancel>Cancel</a>
+    </div>
+</form>

@@ -1,10 +1,10 @@
-# Coach
+# AI Coach
 
 **Status — proposed feature, in four phases.** This document describes planned behavior.
 
 See the [implementation guide](coach-implementation.md) for the first release boundary, repository paths, export contract, verification steps and later milestones.
 
-Coach helps a bowler answer three questions after practice. What happened today? What changed since previous sessions? What should I work on next?
+AI Coach helps a bowler answer three questions after practice. What happened today? What changed since previous sessions? What should I work on next?
 
 The first release gives the bowler a ready-to-paste prompt and compact JSON. Anyone can use it with a chat service or local model of their choice. Companion needs no AI account, subscription, API key or network connection to generate the export. The chosen service may have its own usage limits.
 
@@ -12,33 +12,33 @@ The first release gives the bowler a ready-to-paste prompt and compact JSON. Any
 
 ## Phase 1 — Session notes and coaching feedback
 
-With Coach enabled, each session shows a **Coach** section below the throws table. Personal notes appear first, followed by feedback.
+With AI Coach enabled, each session shows an **AI Coach** section below the throws table. Personal notes appear first, followed by feedback. Editing either replaces its display on the session page with an editor and **Save** and **Cancel** actions.
 
 - **Personal notes** hold the bowler's observations in plain text. Record lane conditions, changes of equipment or what you were practicing, even if you never use AI.
-- **Coach feedback** holds one editable review. Show the date saved and origin (pasted or connected), plus the provider if known. Render Markdown and offer **Edit**, **Copy** and **Delete**. A review stays available from the local archive without contacting the provider.
+- **AI Coach feedback** holds one editable review. Show the date saved and origin (pasted or connected), plus the provider if known. Render Markdown and offer **Edit**, **Copy** and **Delete**. A review stays available from the local archive without contacting the provider.
 
 The coaching method changes how a review arrives. Both methods use the same feedback area, and **Paste feedback** remains available in either mode.
 
 ### First use
 
-1. Enable Coach on the main **Settings** page. Set your review preferences under **Manage Coach defaults**.
+1. Enable AI Coach on the main **Settings** page. Set your review preferences under **Manage AI Coach defaults**.
 2. Open a session and choose **Get AI analysis**. Companion copies the review and opens your preferred chat if one is set. Optionally save personal notes from the session page first.
 3. Paste into a new conversation with the AI of your choice. Check the message before sending.
-4. Copy the answer itself, return to **Coach → Paste feedback**, paste into the editor, preview and save. This also works with feedback obtained independently. Accept plain text or different headings.
+4. Copy the answer itself, return to **AI Coach → Paste feedback**, paste into the editor, preview and save. This also works with feedback obtained independently. Accept plain text or different headings.
 5. At the next practice, review which earlier goals and observations will be shared. Even a new AI conversation can assess progress without access to earlier chats.
 
 Saving notes never replaces feedback. Confirm before replacing or deleting a review. Phase 1 edits replace the stored text without revision history. Deleting a session also deletes its notes and feedback. Deleting a throw keeps both, so the review may describe earlier readings.
 
 Copying puts one plain-text message on the clipboard, with the prompt first and the JSON in a fenced block. Companion sends nothing to an AI provider. If clipboard access fails, keep the text selectable for manual copying on desktop and mobile. Offer **Download JSON** and **Copy prompt** separately for users who prefer attaching a file.
 
-### Settings → Coach
+### Settings → AI Coach
 
-Coach starts disabled. **Enable Coach on my sessions** shows the session controls for that account. Disabling it preserves notes and feedback. Show only coaching methods available in the installed release.
+AI Coach starts disabled. **Enable AI Coach on my sessions** shows the session controls for that account. Disabling it preserves notes and feedback. Show only coaching methods available in the installed release.
 
 | Method | What happens in a session | Settings shown |
 | --- | --- | --- |
 | **Copy and paste** (default, phase 1) | Copy the prompt and JSON into any AI chat. The user decides where and when to send it. | Optional preferred chat shortcut. No connection setup. |
-| **Connected AI** (phase 2) | Preview the review, then choose **Send to provider** to get a response in Companion. **Copy prompt and data** remains available alongside it. | Provider, connection details and **Test connection**. Show automatic reviews as a separate opt-in from phase 4. |
+| **Connected AI** (phase 2) | Select **Get AI analysis** to send the review and display the response under **AI Coach feedback** on the session. | Provider, connection details and **Test**. Show automatic reviews as a separate opt-in from phase 4. |
 
 In phase 1, display **Copy and paste** as the current method. Add the selector when a second method is available. The preferred chat sets the destination opened after copying. The bowler pastes and sends the message.
 
@@ -106,7 +106,7 @@ Build a versioned export from the [local archive](architecture.md). Use the sign
 | History | Dated summaries of earlier sessions, ordered by date, with changes relative to those sessions |
 | Baseline | Included session count, averages and differences using the same equal weighting per session as the dashboard |
 
-For a historical review, use only sessions before the selected session for comparisons. Apply that cutoff to the baseline too, and label it **Baseline before this session**. The dashboard may include newer sessions or the session under review. Never change the dashboard selections from Coach.
+For a historical review, use only sessions before the selected session for comparisons. Apply that cutoff to the baseline too, and label it **Baseline before this session**. The dashboard may include newer sessions or the session under review. Never change the dashboard selections from AI Coach.
 
 Preserve measured zeroes and distinguish missing readings. Skip unavailable comparisons. Use consistent units throughout. Exclude deleted records, credentials, account identifiers, private photos, raw trajectory samples and internal database fields. Use compact throw-level ball labels and include available names in the per-ball summaries.
 
@@ -114,10 +114,10 @@ If the message is too large for the user's chat, offer fewer previous reviews, f
 
 ### Phase 1 acceptance checks
 
-- After enabling Coach, a new user can copy a complete review from their first session with no history, baseline or AI setup.
+- After enabling AI Coach, a new user can copy a complete review from their first session with no history, baseline or AI setup.
 - The preview matches the copied message. Its JSON parses, retains measured zeroes and agrees with Companion's displayed measurements.
 - Reviewing an older session excludes future sessions and the reviewed session from comparisons. Matching session IDs in another account or source cannot leak data.
-- Preferences survive sign-out and remain private to the user. Disabling Coach hides session controls and preserves saved feedback and notes.
+- Preferences survive sign-out and remain private to the user. Disabling AI Coach hides session controls and preserves saved feedback and notes.
 - Manual copying works when clipboard permission is denied. Generating, previewing and copying a review make no requests to an AI provider.
 
 - Notes and feedback survive sign-out and can be edited and deleted independently. Plain text and unexpected Markdown remain readable without executing embedded content.
@@ -125,13 +125,13 @@ If the message is too large for the user's chat, offer fewer previous reviews, f
 
 ### Additional export scopes
 
-Ship the single-session workflow first. Then add **Coach** to the Sessions dashboard for selected sessions, a date range, baseline sessions or all history. Default long-term reviews to dated session summaries, with individual throws available on request. Offer a separate **Full JSON** download for personal records, independent of Coach prompts and AI settings. Document which records it contains before treating it as a backup.
+Ship the single-session workflow first. Then add **AI Coach** to the Sessions dashboard for selected sessions, a date range, baseline sessions or all history. Default long-term reviews to dated session summaries, with individual throws available on request. Offer a separate **Full JSON** download for personal records, independent of AI Coach prompts and settings. Document which records it contains before treating it as a backup.
 
 ## Phase 2 — Connect an optional provider
 
-Add **Settings → Coach → Connections**. Start with a Hermes Agent preset and a configurable OpenAI-compatible client. Support a base URL, model, optional credential where appropriate and **Test connection**. Add presets for other compatible servers as validated. Support Gemini through its developer API. Explain provider costs and data handling before enabling direct requests.
+Choose **Connected AI** in **Settings → AI Coach** to set up a connection. **Manage AI Connections** appears while Connected AI is active. Support a Hermes Agent preset, a configurable OpenAI-compatible client and Gemini through its developer API. Users can add personal AI providers or choose a provider from **Administration → Global AI Providers**. Each account supplies its own credential.
 
-Use the same prompt and JSON preview for **Send to provider** and **Copy prompt and data**. Identify the destination before sending. Save successful responses to the same Coach feedback area as pasted reviews. Confirm before replacing existing feedback and keep the original on failure. On timeout or provider failure, preserve the prepared review for copying and avoid automatic resubmission.
+Use the same saved prompt and data selection for both coaching methods. In Connected AI mode, identify the provider next to **Get AI analysis** on the session. Save successful responses to the same AI Coach feedback area as pasted reviews. Tell users when a successful request will replace their existing feedback, and keep the original when the request fails. Avoid automatic resubmission.
 
 ### Self-hosted connections
 
@@ -146,7 +146,7 @@ The Companion server makes the request. Use an address reachable from that serve
 
 Hermes defaults to loopback. For separate LXCs, configure private connectivity to its authenticated API without exposing it publicly. Start with model `hermes-agent`. Prefer a dedicated, restricted profile with its own key because the agent can have terminal, filesystem and other tools. A local agent may still send data to a remote model. See the [Hermes API server guide](https://hermesagent.com/docs/user-guide/features/api-server).
 
-Administrators control allowed destinations, including explicitly approved private endpoints. Validate destinations for tests and reviews, prevent redirects to unapproved hosts and block unintended access to internal services. Protect credentials with ASP.NET Core Data Protection scoped to the user and connection. Keep keys, prompts and responses out of logs. Test connectivity without sending bowling history.
+Administrators can make private destinations available as global providers. Personal connections use public HTTPS endpoints. Validate destinations for tests and reviews, prevent redirects and block unintended access to internal services. Protect credentials with ASP.NET Core Data Protection scoped to the user and connection. Keep keys, prompts and responses out of logs. Test connectivity without sending bowling history.
 
 ## Phase 3 — Coaching history and progression
 
@@ -162,8 +162,8 @@ Explore follow-up conversations and practice plans. Keep historical reviews in C
 
 ## Implementation boundaries
 
-- **WitseeCompanion.Web** owns the local archive, measurement definitions and baseline logic. Build Coach here, keeping calculations separate from page handlers and provider clients. Later phases add protected credentials, review revisions and background work.
-- **WitseeCompanion.Api** and **WitseeApi** need no changes for local exports. Coach works without contacting Witsee.
+- **WitseeCompanion.Web** owns the local archive, measurement definitions and baseline logic. Build AI Coach here, keeping calculations separate from page handlers and provider clients. Later phases add protected credentials, review revisions and background work.
+- **WitseeCompanion.Api** and **WitseeApi** need no changes for local exports. AI Coach works without contacting Witsee.
 - **WitseeCompanion.Tests** verifies export accuracy and isolation with small representative archives. Test saved feedback in phase 1 and use fake provider responses from phase 2.
 
-Keep one preparation path for previews, downloads, clipboard copies and provider requests. Adding a provider should never require changing the bowling calculations or installing an AI service to use Coach.
+Keep one preparation path for previews, downloads, clipboard copies and provider requests. Adding a provider should never require changing the bowling calculations or installing an AI service to use AI Coach.

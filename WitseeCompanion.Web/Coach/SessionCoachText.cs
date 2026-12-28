@@ -6,20 +6,32 @@ namespace WitseeCompanion.Web.Coach;
 
 public sealed record SessionCoachContent(SessionNote? Note, CoachReview? Review);
 
+internal sealed record ConnectedCoachReview(string Provider, string Model, string InputRevision);
+
 public sealed class SessionCoachText(CompanionDbContext database)
 {
     public const int NoteLimit = 4000;
     public const int FeedbackLimit = 20000;
+
+    internal static string? NoteError(string? text) => string.IsNullOrWhiteSpace(text)
+        ? "Enter personal notes."
+        : text.Length > NoteLimit ? $"Use {NoteLimit:N0} characters or fewer." : null;
+
+    internal static string? FeedbackError(string? text) => string.IsNullOrWhiteSpace(text)
+        ? "Enter feedback to continue."
+        : text.Length > FeedbackLimit ? $"Use {FeedbackLimit:N0} characters or fewer." : null;
 
     public async Task<SessionCoachContent> ReadAsync(
         string userId, string sourceId, long id, CancellationToken cancellationToken)
     {
         var note = await Notes(userId, sourceId).AsNoTracking()
             .SingleOrDefaultAsync(item => item.SessionId == id, cancellationToken);
-        var review = await Reviews(userId, sourceId).AsNoTracking()
-            .SingleOrDefaultAsync(item => item.SessionId == id, cancellationToken);
+        var review = await ReadReviewAsync(userId, sourceId, id, cancellationToken);
         return new(note, review);
     }
+
+    internal Task<CoachReview?> ReadReviewAsync(string userId, string sourceId, long id, CancellationToken cancellationToken) =>
+        Reviews(userId, sourceId).AsNoTracking().SingleOrDefaultAsync(item => item.SessionId == id, cancellationToken);
 
     internal Task<Dictionary<long, string>> ReadNotesAsync(
         string userId, string sourceId, long[] ids, CancellationToken cancellationToken) =>
@@ -64,18 +76,19 @@ public sealed class SessionCoachText(CompanionDbContext database)
         return await SaveAsync(cancellationToken);
     }
 
-    internal async Task<bool> SaveReviewAsync(string userId, string sourceId, long id,
-        string markdown, Guid? version, CancellationToken cancellationToken)
+    internal async Task<CoachReview?> SaveReviewAsync(string userId, string sourceId, long id,
+        string markdown, Guid? version, CancellationToken cancellationToken, bool pasted = false,
+        ConnectedCoachReview? connected = null)
     {
         if (!await ParentExistsAsync(userId, sourceId, id, cancellationToken))
         {
-            return false;
+            return null;
         }
 
         var review = await Reviews(userId, sourceId).SingleOrDefaultAsync(item => item.SessionId == id, cancellationToken);
         if (review?.Version != version)
         {
-            return false;
+            return null;
         }
 
         var now = DateTime.UtcNow;
@@ -89,9 +102,35 @@ public sealed class SessionCoachText(CompanionDbContext database)
         }
 
         review.Markdown = markdown;
+        if (connected is not null || pasted)
+        {
+            review.Origin = connected is null ? "Pasted" : "Connected";
+            review.Provider = connected?.Provider;
+            review.Model = connected?.Model;
+            review.PromptVersion = connected is null ? null : CoachPrompt.Version;
+            review.SchemaVersion = connected is null ? null : CoachPreparation.SchemaVersion;
+            review.InputRevision = connected?.InputRevision;
+        }
+
         review.ModifiedAtUtc = now;
         review.Version = Guid.NewGuid();
-        return await SaveAsync(cancellationToken);
+        return await SaveAsync(cancellationToken) ? review : null;
+    }
+
+    internal async Task<CoachReview?> SaveConnectedReviewAsync(string userId, string sourceId, long id, string markdown,
+        Guid? reviewVersion, Guid connectionVersion, ConnectedCoachReview connected, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        if (!await database.CoachPreferences.AnyAsync(item => item.UserId == userId && item.Enabled, cancellationToken) ||
+            !await database.CoachConnections.AnyAsync(item => item.UserId == userId && item.Connected &&
+                item.Version == connectionVersion, cancellationToken) ||
+            await SaveReviewAsync(userId, sourceId, id, markdown, reviewVersion, cancellationToken, connected: connected) is not { } review)
+        {
+            return null;
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return review;
     }
 
     internal Task<int> DeleteNoteAsync(string userId, string sourceId, long id, Guid? version,

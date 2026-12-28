@@ -58,71 +58,82 @@
 
     @if (Model.CoachContent is { } content)
     {
-        <section id="coach" class="session-equipment coach-section" aria-labelledby="coach-heading">
-            <h2 id="coach-heading">Coach</h2>
-            <h3>Personal notes</h3>
-            @if (content.Note is { } note)
-            {
-                <p class="coach-text">@note.Text</p>
+        <section id="coach" class="session-equipment coach-section" aria-labelledby="coach-heading" data-coach-controls>
+            <h2 id="coach-heading">AI Coach</h2>
+            <h3 id="coach-personal-notes">Personal notes</h3>
+            @{
+                var notes = Model.NotesEditor(overview.Summary);
             }
-            else
-            {
-                <p>No personal notes saved.</p>
-            }
-            <div class="detail-actions">
-                <a class="action-button secondary-action" asp-page="/Sessions/CoachText" asp-page-handler="Notes"
-                   asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId">
-                    @(content.Note is null ? "Add notes" : "Edit notes")
-                </a>
-                @if (content.Note is not null)
-                {
-                    <a class="action-button danger-action" asp-page="/Sessions/CoachText" asp-page-handler="ConfirmDeleteNotes"
-                       asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId">Delete notes</a>
-                }
+            <div data-coach-inline-editor="notes">
+                <div data-coach-read hidden="@notes.Editing">
+                    <div class="coach-inline-display" data-coach-text-display>
+                        @if (content.Note is { } note)
+                        {
+                            <p class="coach-text">@note.Text</p>
+                        }
+                        else
+                        {
+                            <p>No personal notes saved.</p>
+                        }
+                    </div>
+                    <div class="detail-actions">
+                        <a class="action-button secondary-action" asp-page="/Sessions/Details" asp-route-id="@overview.Summary.Id"
+                           asp-route-sourceId="@overview.Summary.SourceId" asp-route-edit="notes" asp-fragment="coach-personal-notes"
+                           aria-controls="coach-notes-editor" data-coach-edit>@(content.Note is null ? "Add notes" : "Edit notes")</a>
+                        @if (content.Note is not null)
+                        {
+                            <a class="action-button danger-action" asp-page="/Sessions/CoachText" asp-page-handler="ConfirmDeleteNotes"
+                               asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId">Delete notes</a>
+                        }
+                    </div>
+                </div>
+                <partial name="_CoachInlineEditor" model="notes" />
             </div>
 
-            <h3>Coach feedback</h3>
+            <h3 id="coach-feedback">AI Coach feedback</h3>
             <div class="detail-actions">
                 @if (overview.Throws.Count > 0)
                 {
-                    <a class="action-button" asp-page="/Sessions/Coach" asp-route-id="@overview.Summary.Id"
-                       asp-route-sourceId="@overview.Summary.SourceId" asp-fragment="coach-message"
-                       data-coach-message-url="@Url.Page("/Sessions/Coach", "Message", new { id = overview.Summary.Id, sourceId = overview.Summary.SourceId })">
-                        Get AI analysis
-                    </a>
+                    @if (Model.ConnectedCoach)
+                    {
+                        <form method="post" asp-page-handler="GenerateCoach" asp-route-id="@overview.Summary.Id"
+                              asp-route-sourceId="@overview.Summary.SourceId" data-coach-send>
+                            <input type="hidden" name="connectionVersion" value="@Model.CoachConnectionVersion" />
+                            <input type="hidden" name="reviewVersion" value="@content.Review?.Version" />
+                            <button type="submit">Get AI analysis</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a class="action-button" asp-page="/Sessions/Coach" asp-route-id="@overview.Summary.Id"
+                           asp-route-sourceId="@overview.Summary.SourceId" asp-fragment="coach-message"
+                           data-coach-message-url="@Url.Page("/Sessions/Coach", "Message", new { id = overview.Summary.Id, sourceId = overview.Summary.SourceId })">
+                            Get AI analysis
+                        </a>
+                    }
                 }
-                <a class="action-button secondary-action" asp-page="/Sessions/CoachText" asp-page-handler="PasteFeedback"
-                   asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId">Paste feedback</a>
+                @if (!Model.ConnectedCoach)
+                {
+                    <a class="action-button secondary-action" asp-page="/Sessions/CoachText" asp-page-handler="PasteFeedback"
+                       asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId">Paste feedback</a>
+                }
             </div>
             @if (overview.Throws.Count > 0)
             {
-                <p id="coach-status" role="status"></p>
-                <script src="~/js/coach.js" asp-append-version="true" defer></script>
+                <p id="coach-status" role="status" class="@(Model.CoachAnalysisError is null ? null : "form-errors")">@(Model.CoachAnalysisError ?? Model.CoachAnalysisStatus)</p>
+                @if (Model.CoachProviderLabel is { } coachProvider)
+                {
+                    <p class="coach-provider-meta">
+                        Sends the data selected in <a asp-page="/Settings/Coach">AI Coach defaults</a> to @coachProvider.
+                        <span data-coach-replacement hidden="@(content.Review is null)">A successful analysis replaces the saved feedback.</span>
+                    </p>
+                }
             }
+            <script src="~/js/coach.js" asp-append-version="true" defer></script>
 
-            @if (content.Review is { } review)
-            {
-                <p>
-                    Saved <time datetime="@review.ModifiedAtUtc.ToString("s", System.Globalization.CultureInfo.InvariantCulture)Z">@review.ModifiedAtUtc.ToString("MMM d, yyyy") UTC</time>
-                    · @review.Origin@if (review.Provider is { } provider)
-                    {
-                        <text> · @provider</text>
-                    }
-                </p>
-                <partial name="_CoachFeedback" model="review.Markdown" />
-                <div class="detail-actions">
-                    <a class="action-button secondary-action" asp-page="/Sessions/CoachText" asp-page-handler="Feedback"
-                       asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId">Edit feedback</a>
-                    <a class="action-button secondary-action" asp-page="/Sessions/Coach" asp-page-handler="OriginalFeedback"
-                       asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId">Copy feedback</a>
-                    <a class="action-button danger-action" asp-page="/Sessions/CoachText" asp-page-handler="ConfirmDeleteFeedback"
-                       asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId">Delete feedback</a>
-                </div>
-            }
-            else
-            {
-                <p>No Coach feedback saved.</p>
-            }
+            <div id="coach-feedback-content">
+                <partial name="_SessionCoachFeedback" model="Model.FeedbackPanel(overview.Summary, content.Review)" />
+            </div>
         </section>
     }
 }

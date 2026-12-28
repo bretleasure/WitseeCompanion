@@ -1,0 +1,12 @@
+@page
+@model WitseeCompanion.Web.Pages.Settings.AiProvidersModel
+@{
+    ViewData["Title"] = "Personal AI Providers";
+}
+
+<div class="workspace">
+    <a class="back-link" asp-page="/Settings/AiConnections" asp-route-activate="@Model.ActivationRoute">AI Connections</a>
+    <header class="workspace-heading"><h1>Personal AI Providers</h1></header>
+    <p>Providers added here are available only to your account. Use a public HTTPS endpoint. For a private endpoint, ask your administrator to add it under Global AI Providers.</p>
+    <partial name="_CoachProviderEditor" model="Model" />
+</div>

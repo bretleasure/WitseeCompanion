@@ -1,13 +1,13 @@
 @page "/Sessions/{id:long:min(1)}/Coach"
 @model WitseeCompanion.Web.Pages.Sessions.CoachModel
 @{
-    ViewData["Title"] = Model.OriginalFeedback is null ? "Coach review" : "Copy Coach feedback";
+    ViewData["Title"] = Model.OriginalFeedback is null ? "AI Coach review" : "Copy AI Coach feedback";
     var session = Model.Session;
 }
 
 <div class="workspace coach-section">
     <a class="back-link" asp-page="/Sessions/Details" asp-route-id="@session.Id" asp-route-sourceId="@session.SourceId"
-       asp-fragment="coach">Back to session Coach</a>
+       asp-fragment="coach">Back to AI Coach</a>
     <header class="workspace-heading">
         <h1>@ViewData["Title"]</h1>
         <p>@session.Name · @(session.Date?.ToString("MMM d, yyyy") ?? "Date unavailable") · @session.ThrowCountLabel</p>
@@ -27,7 +27,7 @@
     {
         <section id="coach-preview" aria-labelledby="preview-heading">
             <h2 id="preview-heading">Share preview</h2>
-            <p>Check the text before sharing. The preview uses your <a asp-page="/Settings/Coach">Coach settings</a>.</p>
+            <p>Check the text before sharing. The preview uses your <a asp-page="/Settings/Coach">AI Coach defaults</a>.</p>
             @if (review.Partial || review.RecentPartial || review.BaselinePartial)
             {
                 <p>Some sessions are partially imported. The preview uses the available data.</p>

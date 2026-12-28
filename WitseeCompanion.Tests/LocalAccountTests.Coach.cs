@@ -159,10 +159,10 @@ public sealed partial class LocalAccountTests
         var path = CoachPath(1);
         var details = $"/Sessions/1?sourceId={CoachSource}";
         var disabledSettings = await member.GetStringAsync(SettingsPath);
-        Assert.Contains("Enable Coach on my sessions", disabledSettings);
-        Assert.DoesNotContain("Manage Coach defaults", disabledSettings);
+        Assert.Contains("Enable AI Coach on my sessions", disabledSettings);
+        Assert.DoesNotContain("Manage AI Coach defaults", disabledSettings);
         Assert.DoesNotContain("Save Coach setting", disabledSettings);
-        Assert.DoesNotContain("Enable Coach on my sessions", await member.GetStringAsync(CoachSettingsPath));
+        Assert.DoesNotContain("Enable AI Coach on my sessions", await member.GetStringAsync(CoachSettingsPath));
         await SaveCoachSettingsAsync(member, new() { ["Input.Enabled"] = "true" });
         Assert.DoesNotContain("id=\"coach\"", await member.GetStringAsync(details));
         using var disabled = await member.GetAsync(path);
@@ -175,7 +175,16 @@ public sealed partial class LocalAccountTests
         await SetCoachEnabledAsync(member, true);
         var enabledSettings = await member.GetStringAsync(SettingsPath);
         Assert.Matches("<input(?=[^>]*name=\"CoachEnabled\")(?=[^>]*checked=\"checked\")[^>]*>", enabledSettings);
-        Assert.Contains("Manage Coach defaults", enabledSettings);
+        Assert.Contains("Manage AI Coach defaults", enabledSettings);
+        Assert.DoesNotContain("Manage AI Connections", enabledSettings);
+        Assert.Contains("Coaching method", enabledSettings);
+        Assert.Contains("Preferred AI chat for copy and paste", enabledSettings);
+        Assert.Matches("""<form(?=[^>]*handler=SaveCoachUsage)(?=[^>]*data-coach-autosave)[^>]*>""", enabledSettings);
+        Assert.DoesNotContain("Save coaching method and chat", enabledSettings);
+        var defaults = await member.GetStringAsync(CoachSettingsPath);
+        Assert.DoesNotContain("Coaching method", defaults);
+        Assert.DoesNotContain("Preferred AI chat", defaults);
+        Assert.Contains("Save defaults", defaults);
         Assert.DoesNotContain("Save Coach setting", enabledSettings);
         var visible = await member.GetStringAsync(details);
         Assert.Contains("id=\"coach\"", visible);
@@ -184,7 +193,7 @@ public sealed partial class LocalAccountTests
         Assert.Contains("data-coach-message-url=", visible);
         Assert.Contains("id=\"throws\"", visible);
         Assert.True(visible.IndexOf("id=\"throws\"", StringComparison.Ordinal) < visible.IndexOf("id=\"coach\"", StringComparison.Ordinal));
-        Assert.Matches("""<h2 id="coach-heading">Coach</h2>\s*<h3>Personal notes</h3>""", visible);
+        Assert.Matches("""<h2 id="coach-heading">AI Coach</h2>\s*<h3 id="coach-personal-notes">Personal notes</h3>""", visible);
         var firstPage = await member.GetStringAsync(path);
         var firstPrompt = CoachTextarea(firstPage, "coach-prompt");
         Assert.Contains("Act as a bowling coach.", firstPrompt);
@@ -199,12 +208,15 @@ public sealed partial class LocalAccountTests
             .GetProperty("A").GetProperty("name").GetString());
         var changes = new Dictionary<string, string>
         {
-            ["Input.PreferredChat"] = "Gemini",
             ["Input.Handedness"] = "Right-handed",
             ["Input.DeliveryStyle"] = "Tweener",
             ["Input.Goals"] = "MY_PRIVATE_PRACTICE_GOAL",
             ["Input.CustomPrompt"] = "Assess consistency."
         };
+
+        using var savedChat = await PostCoachAsync(member, SettingsPath, "SaveCoachUsage",
+            new() { ["connected"] = "false", ["preferredChat"] = "Gemini" });
+        Assert.Equal(SettingsPath, GetLocalRedirect(savedChat));
 
         using var missingToken = await member.PostAsync(CoachSettingsPath + "?handler=Save", new FormUrlEncodedContent(changes));
         Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
@@ -270,39 +282,55 @@ public sealed partial class LocalAccountTests
         await SetCoachEnabledAsync(member, true);
         var details = $"/Sessions/1?sourceId={CoachSource}";
         var editor = $"/Sessions/1/Coach/Text?sourceId={CoachSource}";
-        var note = new Dictionary<string, string> { ["Text"] = "My <observations>\r\nShorter approach." };
-        using var savedNote = await PostCoachAsync(admin, editor, "SaveNotes", note, "Notes");
+        var note = new Dictionary<string, string> { ["noteText"] = "My <observations>\r\nShorter approach." };
+        Assert.Contains("handler=SaveCoachNotes", await admin.GetStringAsync(details));
+        using var invalidNote = await PostCoachAsync(admin, details, "SaveCoachNotes", new() { ["noteText"] = " " });
+        var noteErrors = await invalidNote.Content.ReadAsStringAsync();
+        Assert.Contains("Enter personal notes.", noteErrors);
+        Assert.Contains("id=\"coach-notes-editor\"", noteErrors);
+        Assert.Contains("data-coach-cancel", noteErrors);
+        using var savedNote = await PostCoachAsync(admin, details, "SaveCoachNotes", note);
         Assert.Equal(details, GetLocalRedirect(savedNote));
 
         const string markdown = "## Unexpected heading\n- **Steady**\n<script>bad()</script>\n![image](https://external.example/p.png)";
         var feedback = new Dictionary<string, string> { ["Text"] = markdown, ["Provider"] = "Example chat" };
-        using var preview = await PostCoachAsync(admin, editor, "PreviewFeedback", feedback, "PasteFeedback");
+        using var preview = await PostCoachAsync(admin, editor, "PreviewPastedFeedback", feedback, "PasteFeedback");
         var previewHtml = await preview.Content.ReadAsStringAsync();
         AssertCoachMarkdown(previewHtml);
         Assert.DoesNotContain("name=\"Provider\"", previewHtml);
-        Assert.Contains("No Coach feedback saved.", await admin.GetStringAsync(details));
+        Assert.Contains("No AI Coach feedback saved.", await admin.GetStringAsync(details));
 
-        using var savedFeedback = await PostCoachAsync(admin, editor, "SaveFeedback", feedback, "PasteFeedback");
+        using var savedFeedback = await PostCoachAsync(admin, editor, "SavePastedFeedback", feedback, "PasteFeedback");
         Assert.Equal(details, GetLocalRedirect(savedFeedback));
         var session = await admin.GetStringAsync(details);
         AssertCoachMarkdown(session);
         Assert.Contains("Pasted", session);
         Assert.DoesNotContain("Example chat", session);
         Assert.Contains("My &lt;observations&gt;", session);
+        using var conflictingNote = await PostCoachAsync(admin, details, "SaveCoachNotes",
+            new() { ["noteText"] = "Keep this draft." });
+        Assert.Equal(HttpStatusCode.Conflict, conflictingNote.StatusCode);
+        var conflict = await conflictingNote.Content.ReadAsStringAsync();
+        Assert.Contains("The saved notes changed.", conflict);
+        Assert.Contains("Keep this draft.", CoachTextarea(conflict, "coach-note-text"));
         var original = await admin.GetStringAsync(CoachPath(1) + "&handler=OriginalFeedback");
         Assert.Equal(markdown, CoachTextarea(original, "coach-original").TrimStart('\n'));
 
-        var edit = await admin.GetStringAsync(editor + "&handler=Feedback");
-        feedback["Version"] = Regex.Match(edit, "name=\"Version\" value=\"([^\"]+)\"").Groups[1].Value;
-        Assert.True(Guid.TryParse(feedback["Version"], out _));
-        feedback["Text"] = "Plain text feedback.";
-        using var noConfirmation = await PostCoachAsync(admin, editor, "SaveFeedback", feedback, "Feedback");
+        var edit = await admin.GetStringAsync(details + "&edit=feedback");
+        Assert.Contains("data-coach-editor-form", edit);
+        Assert.Contains("Save feedback", edit);
+        var feedbackVersion = CoachHiddenValue(edit, "feedbackVersion");
+        Assert.True(Guid.TryParse(feedbackVersion, out _));
+        using var noConfirmation = await PostCoachAsync(admin, editor, "SavePastedFeedback",
+            new() { ["Version"] = feedbackVersion, ["Text"] = "Unconfirmed replacement." }, "PasteFeedback");
         Assert.Contains("Confirm that you want to replace", await noConfirmation.Content.ReadAsStringAsync());
-        feedback["Confirm"] = "true";
-        using var savedEdit = await PostCoachAsync(admin, editor, "SaveFeedback", feedback, "Feedback");
+        var feedbackEdit = new Dictionary<string, string> { ["feedbackVersion"] = feedbackVersion, ["feedbackText"] = "Plain text feedback." };
+        using var savedEdit = await PostCoachAsync(admin, details, "SaveCoachFeedback", feedbackEdit);
         Assert.Equal(details, GetLocalRedirect(savedEdit));
-        using var staleEdit = await PostCoachAsync(admin, editor, "SaveFeedback", feedback, "Feedback");
+        feedbackEdit["feedbackText"] = "Keep this feedback draft.";
+        using var staleEdit = await PostCoachAsync(admin, details, "SaveCoachFeedback", feedbackEdit);
         Assert.Equal(HttpStatusCode.Conflict, staleEdit.StatusCode);
+        Assert.Contains("Keep this feedback draft.", CoachTextarea(await staleEdit.Content.ReadAsStringAsync(), "coach-feedback-text"));
 
         var deleteNotes = await admin.GetStringAsync(editor + "&handler=ConfirmDeleteNotes");
         var noteVersion = Regex.Match(deleteNotes, "name=\"Version\" value=\"([^\"]+)\"").Groups[1].Value;
@@ -312,7 +340,7 @@ public sealed partial class LocalAccountTests
         using var deletedNote = await PostCoachAsync(admin, editor, "DeleteNotes",
             new() { ["Version"] = noteVersion, ["Confirm"] = "true" }, "ConfirmDeleteNotes");
         Assert.Equal(details, GetLocalRedirect(deletedNote));
-        using var duplicate = await PostCoachAsync(admin, editor, "SaveFeedback", new() { ["Text"] = "Duplicate" }, "PasteFeedback");
+        using var duplicate = await PostCoachAsync(admin, editor, "SavePastedFeedback", new() { ["Text"] = "Duplicate" }, "PasteFeedback");
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
         session = await admin.GetStringAsync(details);
         Assert.Contains("No personal notes saved.", session);
@@ -324,7 +352,7 @@ public sealed partial class LocalAccountTests
         await SetCoachEnabledAsync(admin, true);
         Assert.Contains("Plain text feedback.", await admin.GetStringAsync(details));
 
-        using var secondNote = await PostCoachAsync(admin, editor, "SaveNotes", note, "Notes");
+        using var secondNote = await PostCoachAsync(admin, details, "SaveCoachNotes", note);
         Assert.Equal(details, GetLocalRedirect(secondNote));
         var throwDeletePath = $"/Sessions/1/Delete/1?sourceId={CoachSource}";
         using var deletedThrow = await PostArchiveDeletionAsync(admin, throwDeletePath, await ReadFormTokenAsync(admin, throwDeletePath));
@@ -402,7 +430,8 @@ public sealed partial class LocalAccountTests
     }
 
     private static async Task<HttpResponseMessage> PostCoachAsync(HttpClient client, string path, string handler,
-        Dictionary<string, string> fields, string? getHandler = null, string? tokenPath = null)
+        Dictionary<string, string> fields, string? getHandler = null, string? tokenPath = null,
+        Action<HttpRequestMessage>? configure = null)
     {
         var separator = path.Contains('?') ? "&" : "?";
         var form = new Dictionary<string, string>(fields)
@@ -410,8 +439,12 @@ public sealed partial class LocalAccountTests
             ["__RequestVerificationToken"] = await ReadFormTokenAsync(client,
                 tokenPath ?? (getHandler is null ? path : path + separator + "handler=" + getHandler))
         };
-        using var body = new FormUrlEncodedContent(form);
-        return await client.PostAsync(path + separator + "handler=" + handler, body);
+        using var request = new HttpRequestMessage(HttpMethod.Post, path + separator + "handler=" + handler)
+        {
+            Content = new FormUrlEncodedContent(form)
+        };
+        configure?.Invoke(request);
+        return await client.SendAsync(request);
     }
 
     private static string CoachTextarea(string html, string id)

@@ -5,12 +5,13 @@
     ViewData["Title"] = Model.Title;
     var id = Model.Session.Id;
     var source = Model.Session.SourceId;
-    var saveHandler = Model.IsFeedback ? "SaveFeedback" : "SaveNotes";
+    var saveHandler = Model.IsPasting ? "SavePastedFeedback" : Model.IsFeedback ? "SaveFeedback" : "SaveNotes";
+    var previewHandler = Model.IsPasting ? "PreviewPastedFeedback" : "PreviewFeedback";
     var deleteHandler = Model.IsFeedback ? "DeleteFeedback" : "DeleteNotes";
 }
 
 <div class="workspace coach-section">
-    <a class="back-link" asp-page="/Sessions/Details" asp-route-id="@id" asp-route-sourceId="@source" asp-fragment="coach">Back to session Coach</a>
+    <a class="back-link" asp-page="/Sessions/Details" asp-route-id="@id" asp-route-sourceId="@source" asp-fragment="coach">Back to AI Coach</a>
     <header class="workspace-heading">
         <h1>@Model.Title</h1>
         <p>@Model.Session.Name</p>
@@ -34,7 +35,7 @@
                 <label asp-for="Text">@(Model.IsFeedback ? "Feedback text" : "Notes")</label>
                 <textarea asp-for="Text" rows="12" maxlength="@(Model.IsFeedback ? SessionCoachText.FeedbackLimit : SessionCoachText.NoteLimit)" required></textarea>
                 <span asp-validation-for="Text" class="form-errors"></span>
-                @if (Model.IsFeedback)
+                @if (Model.IsPasting)
                 {
                     <small>Use the copy control on the AI's reply and paste the analysis here.</small>
                 }
@@ -47,7 +48,7 @@
             <div class="detail-actions">
                 @if (Model.IsFeedback)
                 {
-                    <button type="submit" asp-page-handler="PreviewFeedback" asp-route-id="@id" asp-route-sourceId="@source"
+                    <button type="submit" asp-page-handler="@previewHandler" asp-route-id="@id" asp-route-sourceId="@source"
                             class="secondary-action">Preview feedback</button>
                 }
                 <button type="submit">@(Model.IsFeedback ? "Save feedback" : "Save notes")</button>

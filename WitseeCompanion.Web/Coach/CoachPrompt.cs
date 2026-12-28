@@ -2,6 +2,8 @@ namespace WitseeCompanion.Web.Coach;
 
 public static class CoachPrompt
 {
+    internal const int Version = 1;
+
     public static string Default { get; } = """
         Act as a bowling coach. Summarize what happened in this session and compare it with the earlier sessions or baseline supplied when the data supports it. Explain how consistent my throws were, what changed during practice and whether the ball used might explain a difference. Where the data supplies ball names, use those names in the feedback.
 
