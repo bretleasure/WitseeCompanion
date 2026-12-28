@@ -22,7 +22,7 @@ Choose the smallest request that returns the data you need.
 | `GetSessionSummaryList` | Session summaries across pages with a `Partial` flag |
 | `GetSessionSummary` | Metadata for one session |
 | `GetSessionThrows` / `GetSessionThrowList` | Throws across pages, with a `Partial` flag on the list variant |
-| `GetSessions` | Sessions across pages, including throws and a separate visualization request per throw |
+| `GetSessions` | Sessions across pages, including throws and an additional request for each throw |
 
 `GetSessions` expands up to four sessions concurrently and preserves list order. Use `GetSessionSummaryList` and `GetSessionThrowList` when completeness matters. Check `Partial` for a repeated cursor, a shortfall against the reported total, or a failed continuation request. Earlier pages are retained. First-page failures, caller cancellation, and HTTP 401 or 403 responses still propagate to the caller. Methods returning only the items do not expose the `Partial` flag.
 

@@ -9,11 +9,11 @@
     <h1 id="delete-heading">@ViewData["Title"]</h1>
     @if (Model.ThrowId.HasValue)
     {
-        <p>Delete <strong>@Model.ItemName</strong> from <strong>@session.Name</strong>? This permanently removes the saved throw and its measurements and visualization from Companion.</p>
+        <p>Delete <strong>@Model.ItemName</strong> from <strong>@session.Name</strong>? This permanently removes the throw and all its saved data from Companion.</p>
     }
     else
     {
-        <p>Delete <strong>@Model.ItemName</strong>? This permanently removes the saved session and all its throws, measurements, and visualizations from Companion.</p>
+        <p>Delete <strong>@Model.ItemName</strong>? This permanently removes the session and all its saved data, including throws, measurements, notes, and feedback, from Companion.</p>
     }
     <p>The original in Witsee is unaffected.</p>
     <form method="post" asp-route-id="@session.Id" asp-route-sourceId="@session.SourceId"

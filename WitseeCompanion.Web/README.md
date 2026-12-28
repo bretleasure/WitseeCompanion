@@ -76,7 +76,7 @@ An administrator can change the schedule for every connected account under **Adm
 
 To queue a manual import at any interval, including `0`, select **Sync now** in **Settings**. To look for edits the session list may omit, check **Recheck previously imported sessions** before selecting **Sync now**.
 
-Sessions, throws, calculations, and available visualization data are stored in SQLite. The session pages and baseline read the local archive. Imported history stays available when Witsee is offline, a token is removed, or Witsee stops returning a record.
+Companion stores sessions, throws, calculations, and other available throw data in SQLite. The session pages and baseline read the local archive. Imported history stays available when Witsee is offline, a token is removed, or Witsee stops returning a record.
 
 ## Browse sessions and add a ball photo
 
@@ -114,7 +114,7 @@ In Connected AI mode, select **Get AI analysis** on the session. Companion sends
 
 The home baseline gives each included session equal weight. Open a session and use **Include in baseline** to change whether it counts toward your home averages. Each session still shows its own averages and throw-by-throw progression. Use the dropdown above the chart to switch metrics, or expand the values table for the individual data points.
 
-If session details, throws, or calculations are still missing, the dashboard shows a partial import notice. Averages use the measurements saved so far. Missing visualization samples alone do not affect averages or trigger this notice.
+If session details, throws, or calculations are still missing, the dashboard shows a partial import notice. Averages use the measurements saved so far.
 
 ## Configure a self-hosted instance
 
@@ -136,7 +136,6 @@ Provide the following through the service's configuration or environment. Use a 
 | `Oidc__TrustedOrigins__0` | Optional additional trusted provider HTTPS origin. Use successive array indexes for additional origins. |
 | `Oidc__AllowPasswordRecovery` | Defaults to `false`. Set to `true` to temporarily enable username and password sign-in for recovery. |
 | `Archive__SyncIntervalMinutes` | Fallback polling interval in minutes before an administrator saves an interval in Companion. Defaults to `60`. Use `0` for manual sync. |
-| `Features__ThrowVisualizationPreviews` | Defaults to `false`. Set to `true` to enable the experimental top and side views on throw details. |
 
 ### Approve AI provider destinations
 

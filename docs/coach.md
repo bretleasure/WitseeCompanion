@@ -108,7 +108,7 @@ Build a versioned export from the [local archive](architecture.md). Use the sign
 
 For a historical review, use only sessions before the selected session for comparisons. Apply that cutoff to the baseline too, and label it **Baseline before this session**. The dashboard may include newer sessions or the session under review. Never change the dashboard selections from AI Coach.
 
-Preserve measured zeroes and distinguish missing readings. Skip unavailable comparisons. Use consistent units throughout. Exclude deleted records, credentials, account identifiers, private photos, raw trajectory samples and internal database fields. Use compact throw-level ball labels and include available names in the per-ball summaries.
+Preserve measured zeroes and distinguish missing readings. Skip unavailable comparisons. Use consistent units throughout. Exclude deleted records, credentials, account identifiers, private photos, measurements outside the export schema and internal database fields. Use compact throw-level ball labels and include available names in the per-ball summaries.
 
 If the message is too large for the user's chat, offer fewer previous reviews, fewer previous sessions or a summaries-only export. Show what will be omitted before copying. Never silently truncate throws or JSON.
 
