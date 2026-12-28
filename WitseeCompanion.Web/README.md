@@ -104,6 +104,8 @@ Copy the AI's reply and bring it back with **Paste feedback**, then preview and 
 
 Choose **Connected AI** as your coaching method in **Settings → AI Coach**. If you need a connection, this opens **AI Connections**. Choose a global provider or use **Manage Personal AI Providers** to add one for your account. Select the destination and model, enter your provider credential if required, and save the connection. **Test** checks the saved provider and model using metadata only and shows the result below the buttons.
 
+[![AI Connections showing a selected model, a masked API key, and a successful connection test](../docs/screenshots/ai-connections.png)](../docs/screenshots/ai-connections.png)
+
 **Manage AI Connections** is available from Settings in **Connected AI** mode. **Copy and paste** shows your preferred chat selection. Use **Manage AI Coach defaults** to change and save the review instructions and which data is shared.
 
 In Connected AI mode, select **Get AI analysis** on the session. Companion sends the saved prompt and selected data to the connected provider, then displays a successful response under **AI Coach feedback**. A successful run replaces any saved feedback for that session. A failed run leaves the existing feedback available. Deleting the connection also deletes the saved credential and switches back to **Copy and paste**.

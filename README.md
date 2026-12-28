@@ -30,7 +30,7 @@ Witsee Companion is a self-hosted bowling journal for the [Witsee Shot Insight s
 
 ## Screenshots
 
-The screenshots use synthetic sessions and measurements.
+The screenshots use synthetic sessions, measurements, and AI feedback.
 
 ### Desktop
 
@@ -38,12 +38,14 @@ The screenshots use synthetic sessions and measurements.
 
 [![Session details with a release speed chart and a throw table showing ball photos and imperial lengths](docs/screenshots/session-throws.png)](docs/screenshots/session-throws.png)
 
+[![AI Coach on a session with personal notes, saved feedback from a connected provider, and a measurable goal for the next practice](docs/screenshots/session-ai-coach.png)](docs/screenshots/session-ai-coach.png)
+
 ### Mobile
 
 <p align="center">
   <a href="docs/screenshots/mobile-dashboard.png"><img src="docs/screenshots/mobile-dashboard.png" alt="Mobile dashboard with a baseline chart and a card showing throw count, average RPM, and average release speed" width="38%"></a>
   &nbsp;&nbsp;
-  <a href="docs/screenshots/mobile-throws.png"><img src="docs/screenshots/mobile-throws.png" alt="Mobile throw table with pinned throw numbers, ball photos, and ball names where no photo is available" width="38%"></a>
+  <a href="docs/screenshots/mobile-throws.png"><img src="docs/screenshots/mobile-throws.png" alt="Expanded mobile throw table with pinned throw numbers, ball photos, and ball names where no photo is available" width="38%"></a>
 </p>
 
 <p align="center"><sub>Sessions dashboard and throw table on mobile</sub></p>
