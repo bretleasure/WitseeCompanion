@@ -12,7 +12,7 @@ The first release gives the bowler a ready-to-paste prompt and compact JSON. Any
 
 ## Phase 1 — Session notes and coaching feedback
 
-With Coach enabled, each session shows a **Coach** section above the measurements and throws, with two independent areas.
+With Coach enabled, each session shows a **Coach** section below the throws table. Personal notes appear first, followed by feedback.
 
 - **Personal notes** hold the bowler's observations in plain text. Record lane conditions, changes of equipment or what you were practicing, even if you never use AI.
 - **Coach feedback** holds one editable review. Show the date saved and origin (pasted or connected), plus the provider if known. Render Markdown and offer **Edit**, **Copy** and **Delete**. A review stays available from the local archive without contacting the provider.

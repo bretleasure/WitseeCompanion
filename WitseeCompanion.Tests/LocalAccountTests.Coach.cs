@@ -182,7 +182,9 @@ public sealed partial class LocalAccountTests
         Assert.Contains("Get AI analysis", visible);
         Assert.DoesNotContain("Preview review", visible);
         Assert.Contains("data-coach-message-url=", visible);
-        Assert.True(visible.IndexOf("id=\"coach\"", StringComparison.Ordinal) < visible.IndexOf("id=\"throws\"", StringComparison.Ordinal));
+        Assert.Contains("id=\"throws\"", visible);
+        Assert.True(visible.IndexOf("id=\"throws\"", StringComparison.Ordinal) < visible.IndexOf("id=\"coach\"", StringComparison.Ordinal));
+        Assert.Matches("""<h2 id="coach-heading">Coach</h2>\s*<h3>Personal notes</h3>""", visible);
         var firstPage = await member.GetStringAsync(path);
         var firstPrompt = CoachTextarea(firstPage, "coach-prompt");
         Assert.Contains("Act as a bowling coach.", firstPrompt);

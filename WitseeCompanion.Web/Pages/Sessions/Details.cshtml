@@ -51,10 +51,37 @@
         </div>
     </header>
 
+    var dashboard = WitseeCompanion.Web.Sessions.BaselineDashboard.ForSession(overview) with { Units = Model.Units };
+    <partial name="_BaselineDashboard" model="dashboard" />
+    <script src="~/js/baseline.js" asp-append-version="true" defer></script>
+    <partial name="_ThrowTable" model="Model" />
+
     @if (Model.CoachContent is { } content)
     {
         <section id="coach" class="session-equipment coach-section" aria-labelledby="coach-heading">
             <h2 id="coach-heading">Coach</h2>
+            <h3>Personal notes</h3>
+            @if (content.Note is { } note)
+            {
+                <p class="coach-text">@note.Text</p>
+            }
+            else
+            {
+                <p>No personal notes saved.</p>
+            }
+            <div class="detail-actions">
+                <a class="action-button secondary-action" asp-page="/Sessions/CoachText" asp-page-handler="Notes"
+                   asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId">
+                    @(content.Note is null ? "Add notes" : "Edit notes")
+                </a>
+                @if (content.Note is not null)
+                {
+                    <a class="action-button danger-action" asp-page="/Sessions/CoachText" asp-page-handler="ConfirmDeleteNotes"
+                       asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId">Delete notes</a>
+                }
+            </div>
+
+            <h3>Coach feedback</h3>
             <div class="detail-actions">
                 @if (overview.Throws.Count > 0)
                 {
@@ -73,7 +100,6 @@
                 <script src="~/js/coach.js" asp-append-version="true" defer></script>
             }
 
-            <h3>Coach feedback</h3>
             @if (content.Review is { } review)
             {
                 <p>
@@ -97,31 +123,6 @@
             {
                 <p>No Coach feedback saved.</p>
             }
-            <h3>Personal notes</h3>
-            @if (content.Note is { } note)
-            {
-                <p class="coach-text">@note.Text</p>
-            }
-            else
-            {
-                <p>No personal notes saved.</p>
-            }
-            <div class="detail-actions">
-                <a class="action-button secondary-action" asp-page="/Sessions/CoachText" asp-page-handler="Notes"
-                   asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId">
-                    @(content.Note is null ? "Add notes" : "Edit notes")
-                </a>
-                @if (content.Note is not null)
-                {
-                    <a class="action-button danger-action" asp-page="/Sessions/CoachText" asp-page-handler="ConfirmDeleteNotes"
-                       asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId">Delete notes</a>
-                }
-            </div>
         </section>
     }
-
-    var dashboard = WitseeCompanion.Web.Sessions.BaselineDashboard.ForSession(overview) with { Units = Model.Units };
-    <partial name="_BaselineDashboard" model="dashboard" />
-    <script src="~/js/baseline.js" asp-append-version="true" defer></script>
-    <partial name="_ThrowTable" model="Model" />
 }
