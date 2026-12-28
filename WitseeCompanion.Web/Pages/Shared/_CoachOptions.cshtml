@@ -1,0 +1,101 @@
+@model WitseeCompanion.Web.Coach.CoachOptions
+
+<fieldset class="coach-fields">
+    <legend>Comparisons</legend>
+    <div class="form-field">
+        <label asp-for="PreviousSessionCount">Maximum previous sessions</label>
+        <input asp-for="PreviousSessionCount" min="0" max="20" required />
+        <span asp-validation-for="PreviousSessionCount"></span>
+    </div>
+    <label class="check-option"><input asp-for="IncludeBaseline" /> Compare with baseline</label>
+    <span asp-validation-for="IncludeBaseline"></span>
+    <label class="check-option"><input asp-for="CompareBalls" /> Compare bowling balls</label>
+    <span asp-validation-for="CompareBalls"></span>
+    <small>Ball names are included when available.</small>
+    <label class="check-option"><input asp-for="SummariesOnly" /> Summaries only (omit individual throws)</label>
+    <span asp-validation-for="SummariesOnly"></span>
+</fieldset>
+
+<fieldset class="coach-fields">
+    <legend>Coaching context</legend>
+    <label class="check-option"><input asp-for="IncludeCurrentNotes" /> Include current session notes</label>
+    <span asp-validation-for="IncludeCurrentNotes"></span>
+    <label class="check-option"><input asp-for="IncludePreviousNotes" /> Include previous session notes</label>
+    <span asp-validation-for="IncludePreviousNotes"></span>
+    <label class="check-option"><input asp-for="IncludePreviousFeedback" /> Include previous coaching feedback</label>
+    <span asp-validation-for="IncludePreviousFeedback"></span>
+    <div class="form-field">
+        <label asp-for="PreviousReviewCount">Previous coaching reviews</label>
+        <input asp-for="PreviousReviewCount" min="0" max="10" required />
+        <span asp-validation-for="PreviousReviewCount"></span>
+    </div>
+    <small>Past feedback may repeat personal information from earlier notes. Check the preview before sharing.</small>
+</fieldset>
+
+@{
+    string[] hands = ["Right-handed", "Left-handed", "Both"];
+    string[] styles = ["Stroker", "Tweener", "Cranker", "Two-handed", "Spinner", "Other"];
+}
+<fieldset class="coach-fields">
+    <legend>Bowler profile</legend>
+    <label class="check-option"><input asp-for="IncludeProfile" /> Include my bowler profile in reviews</label>
+    <span asp-validation-for="IncludeProfile"></span>
+    <div class="form-field">
+        <label asp-for="Handedness"></label>
+        <select asp-for="Handedness">
+            <option value="">Unspecified</option>
+            @foreach (var hand in hands)
+            {
+                <option value="@hand">@hand</option>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.Handedness) && !hands.Contains(Model.Handedness))
+            {
+                <option value="@Model.Handedness">@Model.Handedness</option>
+            }
+        </select>
+        <span asp-validation-for="Handedness"></span>
+    </div>
+    <div class="form-field">
+        <label asp-for="DeliveryStyle">Bowler type</label>
+        <select asp-for="DeliveryStyle">
+            <option value="">Unspecified</option>
+            @foreach (var style in styles)
+            {
+                <option value="@style">@style</option>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.DeliveryStyle) && !styles.Contains(Model.DeliveryStyle))
+            {
+                <option value="@Model.DeliveryStyle">@Model.DeliveryStyle</option>
+            }
+        </select>
+        <span asp-validation-for="DeliveryStyle"></span>
+    </div>
+    <div class="form-field">
+        <label asp-for="Experience"></label>
+        <input asp-for="Experience" maxlength="80" />
+        <span asp-validation-for="Experience"></span>
+    </div>
+    <div class="form-field">
+        <label asp-for="Goals">Practice goals</label>
+        <textarea asp-for="Goals" rows="3" maxlength="1000"></textarea>
+        <span asp-validation-for="Goals"></span>
+    </div>
+</fieldset>
+
+<div class="form-field">
+    <label asp-for="PreferredChat">Preferred AI chat</label>
+    <select asp-for="PreferredChat">
+        <option>Any</option>
+        <option>ChatGPT</option>
+        <option>Gemini</option>
+    </select>
+    <span asp-validation-for="PreferredChat"></span>
+    <small>Get AI analysis copies the review and opens this chat. Choose Any to copy without opening a chat.</small>
+</div>
+
+<div class="form-field">
+    <label asp-for="CustomPrompt">Review instructions</label>
+    <textarea asp-for="CustomPrompt" rows="9" maxlength="8000"></textarea>
+    <span asp-validation-for="CustomPrompt"></span>
+    <small>Text entered here becomes part of the prompt. Coach adds the feedback format shown in the preview.</small>
+</div>

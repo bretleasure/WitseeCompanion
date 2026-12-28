@@ -2,23 +2,21 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using WitseeCompanion.Models;
+using WitseeCompanion.Web.Coach;
 using WitseeCompanion.Web.Measurements;
 using WitseeCompanion.Web.Sessions;
 
 namespace WitseeCompanion.Web.Pages.Sessions;
 
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
-[RequestSizeLimit(BallPhotoThumbnail.MaxUploadBytes + 64 * 1024)]
-[RequestFormLimits(MultipartBodyLengthLimit = BallPhotoThumbnail.MaxUploadBytes)]
 public sealed class DetailsModel(
     SessionBrowser sessions, BallAppearanceStore appearance, ThrowColumnPreferences preferences,
     BaselinePreferences baselinePreferences, MeasurementPreferences measurements,
-    UserManager<IdentityUser> users) : PageModel
+    UserManager<IdentityUser> users, CoachPreferences coachPreferences, SessionCoachText coachText) : PageModel
 {
+    public SessionCoachContent? CoachContent { get; private set; }
     public SessionOverview? Overview { get; private set; }
-    public HashSet<BallKey> PhotoKeys { get; private set; } = [];
-    private Dictionary<BallKey, string> PlaceholderColors { get; set; } = [];
-    public string? UploadError { get; private set; }
+    private HashSet<BallKey> PhotoKeys { get; set; } = [];
     public UnitSystem Units { get; private set; }
     public bool IncludeInBaseline { get; private set; } = true;
     public IReadOnlyList<ThrowColumn> Columns { get; private set; } = ThrowColumns.Defaults;
@@ -29,8 +27,6 @@ public sealed class DetailsModel(
         Overview is { } overview && key is { } photoKey && PhotoKeys.Contains(photoKey)
             ? Url.Page("/Sessions/BallPhoto", new { kind = photoKey.Kind, ballId = photoKey.Id, sourceId = overview.Summary.SourceId })
             : null;
-
-    public string? GetBallColor(BallKey? key) => key is { } ball ? PlaceholderColors.GetValueOrDefault(ball) : null;
 
     public (string Url, string Name)? GetThrowBallPhoto(ThrowDto item, string fallbackName)
     {
@@ -45,9 +41,6 @@ public sealed class DetailsModel(
             : item.UserBallName;
         return (url, name);
     }
-
-    [TempData]
-    public string? StatusMessage { get; set; }
 
     public async Task<IActionResult> OnGetAsync(long id, string? sourceId, CancellationToken cancellationToken)
     {
@@ -85,11 +78,12 @@ public sealed class DetailsModel(
             return NotFound();
         }
 
+        var colors = await appearance.ReadColorsAsync(userId, overview.Summary.SourceId, cancellationToken);
         var balls = overview.Balls.Select(ball => new
         {
             ball.Name,
             PhotoUrl = GetBallPhotoUrl(ball.Key),
-            Color = GetBallColor(ball.Key)
+            Color = ball.Key is { } key ? colors.GetValueOrDefault(key) : null
         });
         if (!includeStats)
         {
@@ -99,49 +93,6 @@ public sealed class DetailsModel(
         var units = await measurements.ReadAsync(userId, cancellationToken);
         var stats = SessionCardStats.Format(overview, SessionCardStats.DefaultMetrics, units);
         return new JsonResult(new { Balls = balls, Stats = stats });
-    }
-
-    public async Task<IActionResult> OnPostBallPhotoAsync(
-        long id, string? sourceId, [FromForm] string kind, [FromForm] long ballId, [FromForm] IFormFile? photo,
-        CancellationToken cancellationToken)
-    {
-        if (users.GetUserId(User) is not { } userId)
-        {
-            return Unauthorized();
-        }
-
-        var key = BallKey.Parse(kind, ballId);
-        if (key is null)
-        {
-            return NotFound();
-        }
-
-        await LoadAsync(userId, sourceId, id, cancellationToken);
-        if (Overview is not { } overview)
-        {
-            return NotFound();
-        }
-
-        if (!overview.Balls.Any(ball => ball.Key == key))
-        {
-            return NotFound();
-        }
-
-        var thumbnail = BallPhotoThumbnail.Create(photo);
-        if (thumbnail is null)
-        {
-            await LoadDisplayPreferencesAsync(userId, overview.Summary, cancellationToken);
-            UploadError = BallPhotoThumbnail.UploadError;
-            return Page();
-        }
-
-        if (await appearance.SavePhotoAsync(userId, overview.Summary.SourceId, key.Value, thumbnail, cancellationToken) == 0)
-        {
-            return NotFound();
-        }
-
-        StatusMessage = "Ball photo saved.";
-        return RedirectToPage("/Sessions/Details", new { id, sourceId });
     }
 
     public async Task<IActionResult> OnPostSaveColumnsAsync(long id, string? sourceId, [FromForm] string[]? columns, CancellationToken cancellationToken)
@@ -193,6 +144,10 @@ public sealed class DetailsModel(
         Columns = await preferences.ReadAsync(userId, cancellationToken);
         IncludeInBaseline = !await baselinePreferences.IsExcludedAsync(userId, session.SourceId, session.Id, cancellationToken);
         Units = await measurements.ReadAsync(userId, cancellationToken);
+        if (await coachPreferences.IsEnabledAsync(userId, cancellationToken))
+        {
+            CoachContent = await coachText.ReadAsync(userId, session.SourceId, session.Id, cancellationToken);
+        }
     }
 
     private async Task LoadAsync(string userId, string? sourceId, long id, CancellationToken cancellationToken)
@@ -202,7 +157,6 @@ public sealed class DetailsModel(
         {
             PhotoKeys = await appearance.FindPhotosAsync(userId, Overview.Summary.SourceId,
                 Overview.Balls.Select(ball => ball.Key).OfType<BallKey>(), cancellationToken);
-            PlaceholderColors = await appearance.ReadColorsAsync(userId, Overview.Summary.SourceId, cancellationToken);
         }
     }
 }

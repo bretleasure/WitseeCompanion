@@ -24,6 +24,11 @@ public sealed class ArchiveStore(CompanionDbContext database)
     public Task<List<ArchivedSessionSummary>> ListSessionsAsync(string userId, CancellationToken cancellationToken) =>
         QuerySessions(userId).ToListAsync(cancellationToken);
 
+    internal Task<List<ArchivedSessionSummary>> ListSessionsAsync(
+        string userId, string sourceId, CancellationToken cancellationToken) =>
+        SelectSummaries(database.ArchivedSessions.AsNoTracking()
+            .Where(item => item.UserId == userId && item.SourceId == sourceId)).ToListAsync(cancellationToken);
+
     internal async Task<IReadOnlyList<ArchivedSessionEquipment>> ReadEquipmentAsync(
         string userId, string? sourceId, CancellationToken cancellationToken)
     {
@@ -76,6 +81,17 @@ public sealed class ArchiveStore(CompanionDbContext database)
             .ToListAsync(cancellationToken);
         return rows.ToLookup(item => new BaselineSessionKey(item.SourceId, item.SessionId),
             item => ReadMeasurements(item.SummaryJson, item.CalculationJson));
+    }
+
+    internal async Task<ILookup<long, ThrowDto>> ReadSessionMeasurementsAsync(
+        string userId, string sourceId, long[] sessionIds, CancellationToken cancellationToken)
+    {
+        var rows = await database.ArchivedThrows.AsNoTracking()
+            .Where(item => item.UserId == userId && item.SourceId == sourceId && sessionIds.Contains(item.SessionId))
+            .OrderBy(item => item.SessionId).ThenBy(item => item.ThrowId)
+            .Select(item => new { item.SessionId, item.SummaryJson, item.CalculationJson })
+            .ToListAsync(cancellationToken);
+        return rows.ToLookup(item => item.SessionId, item => ReadMeasurements(item.SummaryJson, item.CalculationJson));
     }
 
     private static ThrowDto ReadMeasurements(string summary, string? calculation) =>

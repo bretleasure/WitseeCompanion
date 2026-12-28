@@ -125,6 +125,8 @@ public sealed partial class LocalAccountTests
         await AssertManagedDataAsync(database, adminId, expected: true);
         using var stillSignedIn = await member.GetAsync(SettingsPath);
         Assert.Equal(HttpStatusCode.OK, stillSignedIn.StatusCode);
+        var coachSettings = await member.GetStringAsync("/Settings/Coach");
+        Assert.Contains("<option selected=\"selected\">Any</option>", coachSettings);
         var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
         Assert.Equal(memberId, (await users.FindByLoginAsync("oidc:https://managed.example.test", "member-subject"))?.Id);
 
@@ -199,6 +201,9 @@ public sealed partial class LocalAccountTests
         database.BaselineExclusions.Add(new BaselineExclusion { UserId = userId, SourceId = sourceId, SessionId = 501 });
         database.MeasurementPreferences.Add(new MeasurementPreference { UserId = userId });
         database.ThrowColumnPreferences.Add(new ThrowColumnPreference { UserId = userId, ColumnKeys = "[]" });
+        database.CoachPreferences.Add(new CoachPreference { UserId = userId, PreferredChat = "Gemini" });
+        database.SessionNotes.Add(new SessionNote { UserId = userId, SourceId = sourceId, SessionId = 501, Text = "Practice" });
+        database.CoachReviews.Add(new CoachReview { UserId = userId, SourceId = sourceId, SessionId = 501, Markdown = "A goal" });
         await database.SaveChangesAsync();
         database.ChangeTracker.Clear();
     }
@@ -214,5 +219,8 @@ public sealed partial class LocalAccountTests
         Assert.Equal(expected, await database.BaselineExclusions.AnyAsync(item => item.UserId == userId));
         Assert.Equal(expected, await database.MeasurementPreferences.AnyAsync(item => item.UserId == userId));
         Assert.Equal(expected, await database.ThrowColumnPreferences.AnyAsync(item => item.UserId == userId));
+        Assert.Equal(expected, await database.CoachPreferences.AnyAsync(item => item.UserId == userId));
+        Assert.Equal(expected, await database.SessionNotes.AnyAsync(item => item.UserId == userId));
+        Assert.Equal(expected, await database.CoachReviews.AnyAsync(item => item.UserId == userId));
     }
 }

@@ -80,17 +80,25 @@ Sessions, throws, calculations, and available visualization data are stored in S
 
 ## Browse sessions and add a ball photo
 
-Open a session card to see its date, throw count, and bowling balls. Use **Add photo** beside an identified ball to upload a JPEG, PNG, or WebP up to 8 MB and 24 megapixels. Companion stores a private thumbnail for your account and reuses it in other sessions with the same ball ID. The **Throws** table lets you choose or reorder columns for your account. Open a throw by selecting its number.
+Open a session card to see its date, throw count, and bowling balls. The session header shows each ball's photo or name. The **Throws** table starts with up to ten throws. Use **Show all throws** to expand it. Customize the columns for your account and select a throw number to see its details.
 
 Companion uses ball IDs and names from Witsee to identify each ball. Photos stay on your server.
 
-Use **Settings → Manage bowling balls** to upload, replace, or remove photos for balls in your archive. You can also choose a color for the default ball icon. Removing a photo brings back the icon with its saved color. Use **Reset color** to restore the default.
+Use **Settings → Manage bowling balls** to upload, replace, or remove photos for balls in your archive. Upload a JPEG, PNG, or WebP up to 8 MB and 24 megapixels. Companion stores a private thumbnail for your account and reuses it in other sessions with the same ball ID. You can also choose or reset the default icon color.
 
 ## Delete archived history
 
-Open a session and select **Delete session**, or open a throw and select **Delete throw**. Check the named item on the confirmation page and select **Delete from Companion**. This removes only the copy stored on your Companion server. Companion skips that item on later imports from the same Witsee source. Deleting a session also removes its archived throws. Deleting an individual throw keeps the other throws and their original numbers. The action works with or without a Witsee connection.
+Open a session and select **Delete session**, or open a throw and select **Delete throw**. Check the named item on the confirmation page and select **Delete from Companion**. This removes only the copy stored on your Companion server. Companion skips that item on later imports from the same Witsee source. Deleting a session also removes its archived throws, personal notes, and Coach feedback. Deleting an individual throw keeps the other throws, their original numbers, and the session's Coach text. The action works with or without a Witsee connection.
 
 When you replace a token, choose **Same account** to continue syncing to your current archive or **Different account** to start a separate archive. Reconnecting to the same account after removing a token resumes the most recently synced archive. Companion stores one token at a time and keeps the saved history from both archives.
+
+## Use Coach after practice
+
+Use **Enable Coach on my sessions** on the main Settings page. The checkbox saves as soon as you toggle it, and **Manage Coach defaults** appears while Coach is enabled. On a session, **Get AI analysis** copies the prompt and data and opens your preferred AI chat. **Any** copies the review for pasting into the chat of your choice. The default review uses up to five earlier sessions, your eligible earlier baseline, the current session's saved notes, and up to three earlier reviews from the same archive. When ball comparisons are enabled, the export includes available ball names. Earlier notes and your bowler profile are opt-in. Check the message before sending, since past feedback can repeat private information.
+
+The preview offers **Copy prompt and data**, **Copy prompt**, and **Download JSON**. If clipboard access is denied, use the preview to copy the text manually. Companion prepares the review locally. You paste and send the message in your chat. Free chats may limit message size or usage. Reduce the history or review count or use **Summaries only** if the message is too large.
+
+Copy the AI's reply and bring it back with **Paste feedback**, then preview and save it. Plain text and Markdown are accepted. Edit or delete notes and feedback independently. Disabling Coach hides the session controls and preserves saved notes and reviews.
 
 ## Review baseline averages and progression
 

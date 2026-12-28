@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using WitseeCompanion.Web.Accounts;
 using WitseeCompanion.Web.Archive;
+using WitseeCompanion.Web.Coach;
 using WitseeCompanion.Web.Measurements;
 
 namespace WitseeCompanion.Web.Pages.Settings;
@@ -10,9 +11,10 @@ namespace WitseeCompanion.Web.Pages.Settings;
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class IndexModel(
     WitseeCredentialService credentials, MeasurementPreferences measurements, ArchiveSyncRequests syncRequests,
-    ArchiveStore archiveStore, UserManager<IdentityUser> users) : PageModel
+    ArchiveStore archiveStore, CoachPreferences coachPreferences, UserManager<IdentityUser> users) : PageModel
 {
     public UnitSystem Units { get; private set; }
+    public bool CoachEnabled { get; private set; }
     public ArchiveSummary Archive { get; private set; } = new(0, 0, null, null, false);
     public ArchiveSyncStatus? Sync { get; private set; }
     public bool HasSavedToken => Sync is not null;
@@ -47,6 +49,24 @@ public sealed class IndexModel(
         await measurements.SaveAsync(userId, unitSystem.Value, cancellationToken);
         StatusMessage = "Display units saved.";
         return RedirectToPage("/Settings/Index");
+    }
+
+    public async Task<IActionResult> OnPostSaveCoachAsync([FromForm] bool? coachEnabled, CancellationToken cancellationToken)
+    {
+        if (users.GetUserId(User) is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        if (!ModelState.IsValid || coachEnabled is null)
+        {
+            ModelState.Remove(nameof(CoachEnabled));
+            return await ShowErrorAsync(userId, "Choose whether to enable Coach for your sessions.", cancellationToken);
+        }
+
+        await coachPreferences.SetEnabledAsync(userId, coachEnabled.Value, cancellationToken);
+        StatusMessage = coachEnabled.Value ? "Coach enabled." : "Coach disabled.";
+        return RedirectToPage("/Settings/Index", null, null, "coach-settings");
     }
 
     public async Task<IActionResult> OnPostSaveAsync(
@@ -144,6 +164,7 @@ public sealed class IndexModel(
     {
         Sync = await syncRequests.ReadStatusAsync(userId, cancellationToken);
         Units = await measurements.ReadAsync(userId, cancellationToken);
+        CoachEnabled = await coachPreferences.IsEnabledAsync(userId, cancellationToken);
         Archive = await archiveStore.ReadSummaryAsync(userId, cancellationToken);
     }
 }

@@ -130,6 +130,24 @@
         </div>
     </section>
 
+    <section id="coach-settings" class="preference-section" aria-labelledby="coach-settings-heading">
+        <div class="preference-description">
+            <h2 id="coach-settings-heading">Coach</h2>
+        </div>
+        <div class="preference-controls">
+            <form method="post" asp-page-handler="SaveCoach" class="preference-form">
+                <label class="check-option"><input asp-for="CoachEnabled" type="checkbox" disabled /> Enable Coach on my sessions</label>
+                <noscript><small>Enable JavaScript to change this setting.</small></noscript>
+            </form>
+            @if (Model.CoachEnabled)
+            {
+                <div class="preference-actions">
+                    <a class="action-button secondary-action" asp-page="/Settings/Coach">Manage Coach defaults</a>
+                </div>
+            }
+        </div>
+    </section>
+
     <section class="preference-section" aria-labelledby="units-heading">
         <div class="preference-description">
             <h2 id="units-heading">Measurements</h2>
@@ -146,6 +164,7 @@
         </form>
     </section>
 </div>
+<script src="~/js/coach-settings.js" asp-append-version="true" defer></script>
 @if (askAboutAccount)
 {
     <script src="~/js/witsee-token.js" asp-append-version="true" defer></script>

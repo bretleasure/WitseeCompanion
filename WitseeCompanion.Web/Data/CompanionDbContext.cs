@@ -17,6 +17,9 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
     public DbSet<BallColorPreference> BallColorPreferences => Set<BallColorPreference>();
     public DbSet<BaselineExclusion> BaselineExclusions => Set<BaselineExclusion>();
     public DbSet<MeasurementPreference> MeasurementPreferences => Set<MeasurementPreference>();
+    public DbSet<CoachPreference> CoachPreferences => Set<CoachPreference>();
+    public DbSet<SessionNote> SessionNotes => Set<SessionNote>();
+    public DbSet<CoachReview> CoachReviews => Set<CoachReview>();
     public DbSet<ThrowColumnPreference> ThrowColumnPreferences => Set<ThrowColumnPreference>();
     public DbSet<WitseeCredential> WitseeCredentials => Set<WitseeCredential>();
 
@@ -74,6 +77,28 @@ public sealed class CompanionDbContext(DbContextOptions<CompanionDbContext> opti
         {
             preference.HasKey(item => item.UserId);
             preference.HasOne<IdentityUser>().WithOne().HasForeignKey<MeasurementPreference>(item => item.UserId);
+        });
+
+        builder.Entity<CoachPreference>(preference =>
+        {
+            preference.HasKey(item => item.UserId);
+            preference.HasOne<IdentityUser>().WithOne().HasForeignKey<CoachPreference>(item => item.UserId);
+        });
+
+        builder.Entity<SessionNote>(note =>
+        {
+            note.HasKey(item => new { item.UserId, item.SourceId, item.SessionId });
+            note.HasOne<ArchivedSession>().WithOne()
+                .HasForeignKey<SessionNote>(item => new { item.UserId, item.SourceId, item.SessionId });
+            note.Property(item => item.Version).IsConcurrencyToken();
+        });
+
+        builder.Entity<CoachReview>(review =>
+        {
+            review.HasIndex(item => new { item.UserId, item.SourceId, item.SessionId }).IsUnique();
+            review.HasOne<ArchivedSession>().WithOne()
+                .HasForeignKey<CoachReview>(item => new { item.UserId, item.SourceId, item.SessionId });
+            review.Property(item => item.Version).IsConcurrencyToken();
         });
 
         builder.Entity<ThrowColumnPreference>(preference =>

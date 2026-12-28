@@ -185,7 +185,7 @@ public sealed partial class LocalAccountTests
         Assert.Equal(SettingsPath, GetLocalRedirect(saved));
         await ImportArchiveAsync(admin);
         using var uploaded = await UploadBallPhotoAsync(admin, "301", PhotoPng());
-        Assert.Equal("/Sessions/101", GetLocalRedirect(uploaded));
+        Assert.Equal("/Settings/Balls", GetLocalRedirect(uploaded));
         var photoUrl = Assert.Single(await ReadBallPreviewAsync(admin, 101)).PhotoUrl;
         Assert.NotNull(photoUrl);
 
