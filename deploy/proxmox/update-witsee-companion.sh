@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# PolyForm Noncommercial 1.0.0 https://polyformproject.org/licenses/noncommercial/1.0.0
+# Required Notice: Copyright 2026 Bret Leasure (https://github.com/bretleasure)
 set -Eeuo pipefail
 umask 077
 
@@ -22,10 +24,65 @@ switch_release() {
         mv -Tf -- "$scratch/current" "$root/current"
 }
 
+# Keep local archive updates independent of jq.
+release_is_older() {
+    local next=${1#v} current=${2#v} version_pattern='^[0-9]+(\.[0-9]+)*$'
+    local next_core=${next%%-*} current_core=${current%%-*}
+    [[ $next_core =~ $version_pattern && $current_core =~ $version_pattern ]] || return 1
+    if [[ $next_core != "$current_core" ]]; then
+        dpkg --compare-versions "$next_core" lt "$current_core"
+        return
+    fi
+
+    # At the same core version, stable outranks all prereleases.
+    [[ $next == *-* ]] || return 1
+    [[ $current == *-* ]] || return 0
+
+    # SemVer compares dot-separated identifiers numerically before text, then by ASCII order.
+    local LC_ALL=C i left right
+    local -a candidate installed
+    IFS=. read -r -a candidate <<< "${next#*-}"
+    IFS=. read -r -a installed <<< "${current#*-}"
+    for (( i=0; i<${#candidate[@]} && i<${#installed[@]}; i++ )); do
+        left=${candidate[i]}
+        right=${installed[i]}
+        [[ $left == "$right" ]] && continue
+        if [[ $left =~ ^[0-9]+$ ]]; then
+            [[ $right =~ ^[0-9]+$ ]] || return 0
+            # Compare digit counts first to avoid integer overflow.
+            if (( ${#left} != ${#right} )); then
+                (( ${#left} < ${#right} ))
+                return
+            fi
+        elif [[ $right =~ ^[0-9]+$ ]]; then
+            return 1
+        fi
+        [[ $left < $right ]]
+        return
+    done
+    (( ${#candidate[@]} < ${#installed[@]} ))
+}
+
+list_release_pages() {
+    local page=1 releases count
+    while :; do
+        releases=$("${download[@]}" --header 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$repository/releases?per_page=100&page=$page") || return 1
+        count=$(jq -e 'arrays | length' <<< "$releases") || return 1
+        printf '%s\n' "$releases"
+        if (( count < 100 )); then
+            return
+        fi
+        (( page += 1 ))
+    done
+}
+
 if [[ ${1:-} == --help && $# == 1 ]]; then
     printf '%s\n' \
-        'Usage: update [--archive PATH]' \
-        'Update Witsee Companion to the latest stable GitHub release, or use a local release archive with its .sha256 file.' \
+        'Usage: witsee-companion-update [--include-prereleases | --archive PATH]' \
+        'Update Witsee Companion to the latest stable GitHub release by default.' \
+        'Use --include-prereleases to consider published prereleases as well. This requires jq.' \
+        'Use --archive PATH with a local release archive and its .sha256 file.' \
         'Use update-witsee-companion.sh --install to register the command on an existing guest.'
     exit 0
 fi
@@ -53,10 +110,14 @@ if [[ ${1:-} == --install && $# == 1 ]]; then
 fi
 
 local_archive=
+include_prereleases=false
 if [[ ${1:-} == --archive && $# == 2 && -n $2 ]]; then
     local_archive=$2
+elif [[ ${1:-} == --include-prereleases && $# == 1 ]]; then
+    command -v jq >/dev/null || die 'Install jq with apt-get install jq to use --include-prereleases.'
+    include_prereleases=true
 elif (( $# != 0 )); then
-    die 'Use update or update --archive PATH.'
+    die 'Use witsee-companion-update --help for the supported options.'
 fi
 
 exec 9>/run/lock/witsee-companion-update.lock
@@ -112,11 +173,34 @@ if [[ -n $local_archive ]]; then
     cp -- "$local_archive.sha256" "$scratch/$asset.sha256"
 else
     release_url="https://github.com/$repository/releases"
-    latest_url=$("${download[@]}" --head --output /dev/null --write-out '%{url_effective}' "$release_url/latest")
-    tag_prefix="$release_url/tag/"
-    candidate_tag=${latest_url:${#tag_prefix}}
-    [[ ${latest_url,,} == "${tag_prefix,,}"* && $candidate_tag =~ $tag_pattern ]] ||
-        die 'Could not determine the latest stable release tag from GitHub.'
+    if [[ $include_prereleases == true ]]; then
+        candidate_tag=$(list_release_pages | jq -ers --arg asset "$asset" --arg installed "$previous_tag" '
+            def version_order:
+                ltrimstr("v")
+                | capture("^(?<core>[0-9]+\\.[0-9]+\\.[0-9]+)(?:-(?<pre>[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?$")
+                | [(.core | split(".") | map(tonumber)),
+                   (.pre == null),
+                   (.pre // "" | split(".") | map(
+                       if test("^[0-9]+$") then [0, tonumber] else [1, .] end))];
+
+            [
+                .[][]
+                | select(.draft == false and .published_at != null)
+                | [.assets[]? | select(.state == "uploaded") | .name] as $files
+                | select(any($files[]; . == $asset) and any($files[]; . == ($asset + ".sha256")))
+                | {tag: .tag_name, version: (.tag_name | version_order)}
+            ]
+            | max_by(.version)
+            | select(. != null)
+            | if .version <= ($installed | version_order // []) then $installed else .tag end
+        ') || die 'Could not select a published release with a Companion archive and checksum from GitHub.'
+    else
+        latest_url=$("${download[@]}" --head --output /dev/null --write-out '%{url_effective}' "$release_url/latest")
+        tag_prefix="$release_url/tag/"
+        candidate_tag=${latest_url:${#tag_prefix}}
+        [[ ${latest_url,,} == "${tag_prefix,,}"* ]] || die 'Could not determine the latest stable release tag from GitHub.'
+    fi
+    [[ $candidate_tag =~ $tag_pattern ]] || die 'GitHub returned an invalid release tag.'
     if [[ $candidate_tag == "$previous_tag" ]]; then
         printf 'Witsee Companion is already on %s.\n' "$previous_tag"
         exit 0
@@ -146,11 +230,7 @@ if [[ $candidate_tag == "$previous_tag" ]]; then
     exit 0
 fi
 
-version_pattern='^[0-9]+(\.[0-9]+)*$'
-candidate_version=${candidate_tag#v}
-previous_version=${previous_tag#v}
-if [[ $candidate_version =~ $version_pattern && $previous_version =~ $version_pattern ]] &&
-    dpkg --compare-versions "$candidate_version" lt "$previous_version"; then
+if release_is_older "$candidate_tag" "$previous_tag"; then
     die "Release $candidate_tag is older than $previous_tag. Use the backup restore procedure to roll back."
 fi
 

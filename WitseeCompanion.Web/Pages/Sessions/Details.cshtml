@@ -21,6 +21,21 @@
             }
             <span>@overview.Summary.ThrowCountLabel</span>
         </div>
+        <ul class="session-ball-list" aria-label="Bowling balls">
+            @foreach (var ball in overview.Balls)
+            {
+                <li>
+                    @if (Model.GetBallPhotoUrl(ball.Key) is { } photoUrl)
+                    {
+                        <img class="ball-thumbnail" src="@photoUrl" alt="@ball.Name" title="@ball.Name" width="48" height="48" />
+                    }
+                    else
+                    {
+                        @ball.Name
+                    }
+                </li>
+            }
+        </ul>
         <div class="detail-actions">
             <form method="post" asp-page-handler="Baseline" asp-route-id="@overview.Summary.Id"
                   asp-route-sourceId="@overview.Summary.SourceId" class="baseline-toggle">
@@ -36,57 +51,89 @@
         </div>
     </header>
 
-    @if (Model.StatusMessage is { } status)
-    {
-        <p role="status">@status</p>
-    }
-
     var dashboard = WitseeCompanion.Web.Sessions.BaselineDashboard.ForSession(overview) with { Units = Model.Units };
     <partial name="_BaselineDashboard" model="dashboard" />
     <script src="~/js/baseline.js" asp-append-version="true" defer></script>
     <partial name="_ThrowTable" model="Model" />
 
-    <section class="session-equipment" aria-labelledby="bowling-balls">
-        <h2 id="bowling-balls">Bowling balls</h2>
-        @if (Model.UploadError is { } error)
-        {
-            <p class="form-errors" role="alert">@error</p>
-        }
-        <ul class="equipment-grid">
-            @foreach (var ball in overview.Balls)
-            {
-                <li class="equipment-ball">
-                    <div class="ball-preview">
-                        @if (Model.GetBallPhotoUrl(ball.Key) is { } photoUrl)
+    @if (Model.CoachContent is { } content)
+    {
+        <section id="coach" class="session-equipment coach-section" aria-labelledby="coach-heading" data-coach-controls>
+            <h2 id="coach-heading">AI Coach</h2>
+            <h3 id="coach-personal-notes">Personal notes</h3>
+            @{
+                var notes = Model.NotesEditor(overview.Summary);
+            }
+            <div data-coach-inline-editor="notes">
+                <div data-coach-read hidden="@notes.Editing">
+                    <div class="coach-inline-display" data-coach-text-display>
+                        @if (content.Note is { } note)
                         {
-                            <img class="ball-thumbnail" alt="" src="@photoUrl" />
+                            <p class="coach-text">@note.Text</p>
                         }
                         else
                         {
-                            <span class="ball-placeholder" data-ball-color="@Model.GetBallColor(ball.Key)" aria-hidden="true"></span>
+                            <p>No personal notes saved.</p>
                         }
-                        <h3>@ball.Name</h3>
                     </div>
-                    @if (ball.Key is { } key)
+                    <div class="detail-actions">
+                        <a class="action-button secondary-action" asp-page="/Sessions/Details" asp-route-id="@overview.Summary.Id"
+                           asp-route-sourceId="@overview.Summary.SourceId" asp-route-edit="notes" asp-fragment="coach-personal-notes"
+                           aria-controls="coach-notes-editor" data-coach-edit>@(content.Note is null ? "Add notes" : "Edit notes")</a>
+                        @if (content.Note is not null)
+                        {
+                            <a class="action-button danger-action" asp-page="/Sessions/CoachText" asp-page-handler="ConfirmDeleteNotes"
+                               asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId">Delete notes</a>
+                        }
+                    </div>
+                </div>
+                <partial name="_CoachInlineEditor" model="notes" />
+            </div>
+
+            <h3 id="coach-feedback">AI Coach feedback</h3>
+            <div class="detail-actions">
+                @if (overview.Throws.Count > 0)
+                {
+                    @if (Model.ConnectedCoach)
                     {
-                        <details>
-                            <summary>@(Model.PhotoKeys.Contains(key) ? "Replace photo" : "Add photo")</summary>
-                            <form method="post" enctype="multipart/form-data" asp-page-handler="BallPhoto"
-                                  asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId" class="account-form">
-                                <input type="hidden" name="kind" value="@key.Kind" />
-                                <input type="hidden" name="ballId" value="@key.Id" />
-                                <div class="form-field">
-                                    <label for="photo-@key.Kind-@key.Id">Photo for @ball.Name</label>
-                                    <input id="photo-@key.Kind-@key.Id" type="file" name="photo"
-                                           accept="image/jpeg,image/png,image/webp" required />
-                                    <small>JPEG, PNG, or WebP up to 8 MB and 24 megapixels.</small>
-                                </div>
-                                <button type="submit">Save photo</button>
-                            </form>
-                        </details>
+                        <form method="post" asp-page-handler="GenerateCoach" asp-route-id="@overview.Summary.Id"
+                              asp-route-sourceId="@overview.Summary.SourceId" data-coach-send>
+                            <input type="hidden" name="connectionVersion" value="@Model.CoachConnectionVersion" />
+                            <input type="hidden" name="reviewVersion" value="@content.Review?.Version" />
+                            <button type="submit">Get AI analysis</button>
+                        </form>
                     }
-                </li>
+                    else
+                    {
+                        <a class="action-button" asp-page="/Sessions/Coach" asp-route-id="@overview.Summary.Id"
+                           asp-route-sourceId="@overview.Summary.SourceId" asp-fragment="coach-message"
+                           data-coach-message-url="@Url.Page("/Sessions/Coach", "Message", new { id = overview.Summary.Id, sourceId = overview.Summary.SourceId })">
+                            Get AI analysis
+                        </a>
+                    }
+                }
+                @if (!Model.ConnectedCoach)
+                {
+                    <a class="action-button secondary-action" asp-page="/Sessions/CoachText" asp-page-handler="PasteFeedback"
+                       asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId">Paste feedback</a>
+                }
+            </div>
+            @if (overview.Throws.Count > 0)
+            {
+                <p id="coach-status" role="status" class="@(Model.CoachAnalysisError is null ? null : "form-errors")">@(Model.CoachAnalysisError ?? Model.CoachAnalysisStatus)</p>
+                @if (Model.CoachProviderLabel is { } coachProvider)
+                {
+                    <p class="coach-provider-meta">
+                        Sends the data selected in <a asp-page="/Settings/Coach">AI Coach defaults</a> to @coachProvider.
+                        <span data-coach-replacement hidden="@(content.Review is null)">A successful analysis replaces the saved feedback.</span>
+                    </p>
+                }
             }
-        </ul>
-    </section>
+            <script src="~/js/coach.js" asp-append-version="true" defer></script>
+
+            <div id="coach-feedback-content">
+                <partial name="_SessionCoachFeedback" model="Model.FeedbackPanel(overview.Summary, content.Review)" />
+            </div>
+        </section>
+    }
 }

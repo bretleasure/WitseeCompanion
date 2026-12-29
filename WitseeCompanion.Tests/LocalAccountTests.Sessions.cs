@@ -233,16 +233,19 @@ public sealed partial class LocalAccountTests
         await ImportArchiveAsync(admin);
 
         using var invalid = await UploadBallPhotoAsync(admin, "301", Encoding.UTF8.GetBytes("not an image"));
-        Assert.Equal(HttpStatusCode.OK, invalid.StatusCode);
-        Assert.Contains("Choose a valid JPEG, PNG, or WebP", await invalid.Content.ReadAsStringAsync());
+        Assert.Equal("/Settings/Balls", GetLocalRedirect(invalid));
+        Assert.Contains("Choose a valid JPEG, PNG, or WebP", await admin.GetStringAsync("/Settings/Balls"));
 
         using var invalidBall = await UploadBallPhotoAsync(admin, "999", PhotoPng());
         Assert.Equal(HttpStatusCode.NotFound, invalidBall.StatusCode);
 
         using var uploaded = await UploadBallPhotoAsync(admin, "301", PhotoPng());
-        Assert.Equal("/Sessions/101", GetLocalRedirect(uploaded));
+        Assert.Equal("/Settings/Balls", GetLocalRedirect(uploaded));
+        Assert.Contains("Ball photo saved.", await admin.GetStringAsync("/Settings/Balls"));
         var savedSession = await admin.GetStringAsync("/Sessions/101");
-        Assert.Contains("Ball photo saved.", savedSession);
+        var header = Regex.Match(savedSession, @"<header class=""session-detail-heading"">.*?</header>", RegexOptions.Singleline).Value;
+        Assert.Contains("alt=\"Phase II\" title=\"Phase II\"", header);
+        Assert.DoesNotContain("Replace photo", savedSession);
         var throws = Regex.Match(savedSession, @"<table[^>]*data-throws-table[^>]*>.*?</table>", RegexOptions.Singleline).Value;
         Assert.Equal(2, Regex.Matches(throws, Regex.Escape(BallPhotoUrl + "?sourceId=")).Count);
         Assert.Contains("alt=\"Phase II\" title=\"Phase II\"", throws);
@@ -308,7 +311,8 @@ public sealed partial class LocalAccountTests
         Assert.Null(restored.PhotoUrl);
         Assert.Equal("teal", restored.Color);
         var restoredSession = await admin.GetStringAsync("/Sessions/101");
-        Assert.Contains("data-ball-color=\"teal\"", restoredSession);
+        Assert.Contains("class=\"session-ball-list\"", restoredSession);
+        Assert.DoesNotContain("data-ball-color=\"teal\"", restoredSession);
         Assert.Contains("<td>Phase II</td>", restoredSession);
 
         using var uploadForm = new MultipartFormDataContent
@@ -494,16 +498,22 @@ public sealed partial class LocalAccountTests
 
     private static async Task<HttpResponseMessage> UploadBallPhotoAsync(HttpClient client, string ballId, byte[] photo)
     {
-        var token = await ReadFormTokenAsync(client, "/Sessions/101");
+        const string manager = "/Settings/Balls";
+        var token = await ReadFormTokenAsync(client, manager);
+        var page = await client.GetStringAsync(manager);
+        var source = WebUtility.HtmlDecode(Regex.Match(page, @"action=""/Settings/Balls\?sourceId=([^&""]+)").Groups[1].Value);
+        Assert.NotEmpty(source);
         using var form = new MultipartFormDataContent
         {
             { new StringContent(token), "__RequestVerificationToken" },
+            { new StringContent("upload"), "action" },
+            { new StringContent(source), "sourceId" },
             { new StringContent("library"), "kind" },
             { new StringContent(ballId), "ballId" },
             { new ByteArrayContent(photo), "photo", "ball.png" }
         };
 
-        return await client.PostAsync("/Sessions/101?handler=BallPhoto", form);
+        return await client.PostAsync(manager, form);
     }
 
     private static byte[] PhotoPng()

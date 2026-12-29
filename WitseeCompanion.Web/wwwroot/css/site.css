@@ -522,7 +522,8 @@ a {
 }
 
 .form-field input,
-.form-field select {
+.form-field select,
+.form-field textarea {
     width: 100%;
     min-height: 2.75rem;
     padding: 0.5rem 0.75rem;
@@ -535,6 +536,195 @@ a {
 
 .form-field input[readonly] {
     background: var(--page-background);
+}
+
+.coach-section,
+.coach-form {
+    overflow-wrap: anywhere;
+}
+
+.coach-manage-providers {
+    margin-block-start: 1rem;
+}
+
+.coach-connection-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+    inline-size: min(100%, 20rem);
+    margin-block-start: 0.85rem;
+}
+
+.coach-connection-actions [form="coach-connection-save"] {
+    grid-column: 1;
+}
+
+.coach-connection-actions [form="coach-connection-test"] {
+    grid-column: 2;
+}
+
+.coach-connection-actions [form="coach-connection-disconnect"] {
+    grid-column: 3;
+}
+
+.coach-test-result {
+    min-block-size: 1.5em;
+    margin-block-start: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.coach-provider-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 0.75rem;
+    padding: 0;
+    list-style: none;
+}
+
+.coach-provider-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    align-items: start;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.875rem;
+    background: var(--panel-background);
+    overflow-wrap: anywhere;
+}
+
+.coach-provider-card h3,
+.coach-provider-card p {
+    margin: 0;
+}
+
+.coach-provider-meta {
+    color: var(--muted-text);
+    font-size: 0.9rem;
+}
+
+.coach-provider-actions {
+    display: flex;
+    gap: 0.4rem;
+}
+
+.coach-provider-actions .action-button {
+    padding-inline: 0.65rem;
+}
+
+.coach-inline-display {
+    display: flow-root;
+    min-block-size: 4.5rem;
+}
+
+.coach-inline-editor textarea {
+    display: block;
+    inline-size: 100%;
+    min-block-size: 4.5rem;
+    resize: vertical;
+}
+
+.coach-fields {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+}
+
+.coach-fields .form-field,
+.coach-fields .check-option,
+.coach-section details {
+    margin-block: 0.65rem;
+}
+
+.coach-section textarea,
+.coach-form textarea {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    resize: vertical;
+    font: inherit;
+}
+
+.coach-text,
+.coach-markdown p {
+    white-space: pre-wrap;
+}
+
+.coach-table-scroll {
+    max-inline-size: 100%;
+    margin-block: 1rem;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+}
+
+.coach-table-scroll table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.coach-table-scroll :is(th, td) {
+    padding: 0.5rem 0.75rem;
+    border-block-end: 1px solid var(--border);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: normal;
+}
+
+.coach-table-scroll th {
+    background: var(--panel-background);
+}
+
+.coach-table-scroll tbody tr:last-child td {
+    border-block-end: 0;
+}
+
+.coach-table-scroll .coach-align-center {
+    text-align: center;
+}
+
+.coach-table-scroll .coach-align-end {
+    text-align: end;
+    white-space: nowrap;
+}
+
+.coach-section > h3,
+.coach-section > #coach-preview {
+    margin-top: 1.5rem;
+}
+
+.coach-section > .action-button {
+    margin-block-end: 0.5rem;
+}
+
+.session-ball-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin: 0.75rem 0;
+    padding: 0;
+    list-style: none;
+    overflow-wrap: anywhere;
+}
+
+.session-ball-list .ball-thumbnail {
+    display: block;
+    width: 48px;
+    height: 48px;
+}
+
+[data-throw-toggle] {
+    margin-block: 0.5rem;
+}
+
+.coach-section button[hidden],
+[data-throw-toggle][hidden] {
+    display: none;
 }
 
 .form-field small {
@@ -1002,6 +1192,7 @@ button:disabled {
 }
 
 .throws-scroll {
+    position: relative;
     overflow-x: auto;
     border: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
     border-radius: 0.75rem;

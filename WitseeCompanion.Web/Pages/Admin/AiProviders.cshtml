@@ -1,0 +1,12 @@
+@page
+@model WitseeCompanion.Web.Pages.Admin.AiProvidersModel
+@{
+    ViewData["Title"] = "Global AI Providers";
+}
+
+<div class="workspace">
+    <a class="back-link" asp-page="/Admin/Index">Administration</a>
+    <header class="workspace-heading"><h1>Global AI Providers</h1></header>
+    <p>Make providers available to every user. Users decide which provider to use and supply credentials for their own connections.</p>
+    <partial name="_CoachProviderEditor" model="Model" />
+</div>

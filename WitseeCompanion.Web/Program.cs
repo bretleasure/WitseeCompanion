@@ -12,6 +12,7 @@ using WitseeCompanion.Api;
 using WitseeCompanion.Web.Accounts;
 using WitseeCompanion.Web.Accounts.Oidc;
 using WitseeCompanion.Web.Archive;
+using WitseeCompanion.Web.Coach;
 using WitseeCompanion.Web.Data;
 using WitseeCompanion.Web.Measurements;
 using WitseeCompanion.Web.Sessions;
@@ -103,6 +104,21 @@ builder.Services.AddScoped<BaselinePreferences>();
 builder.Services.AddScoped<BallAppearanceStore>();
 builder.Services.AddScoped<ThrowColumnPreferences>();
 builder.Services.AddScoped<MeasurementPreferences>();
+builder.Services.AddScoped<CoachPreferences>();
+builder.Services.AddScoped<SessionCoachText>();
+builder.Services.AddScoped<CoachPreparation>();
+builder.Services.AddScoped<CoachEndpoints>();
+builder.Services.AddScoped<CoachProviderCatalog>();
+builder.Services.AddScoped<CoachConnections>();
+builder.Services.AddScoped<CoachProviderClient>();
+builder.Services.AddScoped<CoachGeneration>();
+builder.Services.AddSingleton<CoachSendGate>();
+builder.Services.AddHttpClient(CoachProviderClient.ClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
+    .RemoveAllLoggers()
+    .ConfigurePrimaryHttpMessageHandler(() => CoachProviderClient.CreateHandler(publicOnly: false));
+builder.Services.AddHttpClient(CoachProviderClient.PersonalClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
+    .RemoveAllLoggers()
+    .ConfigurePrimaryHttpMessageHandler(() => CoachProviderClient.CreateHandler(publicOnly: true));
 builder.Services.AddWitseeCompanion(builder.Configuration);
 
 builder.Services.AddRateLimiter(options =>

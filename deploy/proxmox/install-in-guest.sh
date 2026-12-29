@@ -36,7 +36,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 export DEBIAN_FRONTEND=noninteractive
 apt-get -o Acquire::Retries=3 update
-apt-get -o Acquire::Retries=3 install -y ca-certificates curl openssl
+apt-get -o Acquire::Retries=3 install -y ca-certificates curl jq openssl
 if ! dpkg-query -W -f='${db:Status-Status}' packages-microsoft-prod 2>/dev/null | grep -qx installed; then
     curl --proto '=https' --proto-redir '=https' --fail --show-error --location --retry 3 \
         --output "$scratch/packages-microsoft-prod.deb" https://packages.microsoft.com/config/debian/13/packages-microsoft-prod.deb

@@ -1,0 +1,63 @@
+@page "/Sessions/{id:long:min(1)}/Coach/Text"
+@using WitseeCompanion.Web.Coach
+@model WitseeCompanion.Web.Pages.Sessions.CoachTextModel
+@{
+    ViewData["Title"] = Model.Title;
+    var id = Model.Session.Id;
+    var source = Model.Session.SourceId;
+    var saveHandler = Model.IsPasting ? "SavePastedFeedback" : Model.IsFeedback ? "SaveFeedback" : "SaveNotes";
+    var previewHandler = Model.IsPasting ? "PreviewPastedFeedback" : "PreviewFeedback";
+    var deleteHandler = Model.IsFeedback ? "DeleteFeedback" : "DeleteNotes";
+}
+
+<div class="workspace coach-section">
+    <a class="back-link" asp-page="/Sessions/Details" asp-route-id="@id" asp-route-sourceId="@source" asp-fragment="coach">Back to AI Coach</a>
+    <header class="workspace-heading">
+        <h1>@Model.Title</h1>
+        <p>@Model.Session.Name</p>
+    </header>
+    @if (Model.IsDeleting)
+    {
+        <form method="post" asp-page-handler="@deleteHandler" asp-route-id="@id" asp-route-sourceId="@source" class="account-form coach-form">
+            <div asp-validation-summary="All" class="form-errors"></div>
+            <input asp-for="Version" type="hidden" />
+            <label class="check-option"><input asp-for="Confirm" /> Permanently delete this @(Model.IsFeedback ? "feedback" : "note")</label>
+            <button type="submit" class="danger-action">@(Model.IsFeedback ? "Delete feedback" : "Delete notes")</button>
+        </form>
+    }
+    else
+    {
+        <form method="post" asp-page-handler="@saveHandler" asp-route-id="@id" asp-route-sourceId="@source" class="account-form coach-form">
+            <div asp-validation-summary="ModelOnly" class="form-errors"></div>
+            <span asp-validation-for="Version" class="form-errors"></span>
+            <input asp-for="Version" type="hidden" />
+            <div class="form-field">
+                <label asp-for="Text">@(Model.IsFeedback ? "Feedback text" : "Notes")</label>
+                <textarea asp-for="Text" rows="12" maxlength="@(Model.IsFeedback ? SessionCoachText.FeedbackLimit : SessionCoachText.NoteLimit)" required></textarea>
+                <span asp-validation-for="Text" class="form-errors"></span>
+                @if (Model.IsPasting)
+                {
+                    <small>Use the copy control on the AI's reply and paste the analysis here.</small>
+                }
+            </div>
+            @if (Model.IsFeedback && Model.Version.HasValue)
+            {
+                <label class="check-option"><input asp-for="Confirm" /> Replace the saved feedback</label>
+                <span asp-validation-for="Confirm" class="form-errors"></span>
+            }
+            <div class="detail-actions">
+                @if (Model.IsFeedback)
+                {
+                    <button type="submit" asp-page-handler="@previewHandler" asp-route-id="@id" asp-route-sourceId="@source"
+                            class="secondary-action">Preview feedback</button>
+                }
+                <button type="submit">@(Model.IsFeedback ? "Save feedback" : "Save notes")</button>
+            </div>
+        </form>
+        @if (Model.ShowPreview)
+        {
+            <h2>Feedback preview</h2>
+            <partial name="_CoachFeedback" model="Model.Text" />
+        }
+    }
+</div>

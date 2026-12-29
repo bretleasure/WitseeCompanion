@@ -7,7 +7,7 @@ Witsee Companion runs as a single ASP.NET Core process with a SQLite database. T
 | Project | Responsibility |
 | --- | --- |
 | [WitseeApi](../WitseeApi) | Refit client, response models, cursor pagination, and request validation |
-| [WitseeCompanion.Api](../WitseeCompanion.Api/README.md) | .NET service library for reading summaries, throws, calculations, and visualizations |
+| [WitseeCompanion.Api](../WitseeCompanion.Api/README.md) | .NET service library for reading session summaries, throws, and calculations |
 | [WitseeCompanion.Web](../WitseeCompanion.Web/README.md) | Razor Pages, Identity, account settings, background sync, and EF Core migrations |
 | [WitseeCompanion.Tests](../WitseeCompanion.Tests) | HTTP client tests and integration tests that run the web host against temporary SQLite databases |
 
@@ -16,7 +16,7 @@ Witsee Companion runs as a single ASP.NET Core process with a SQLite database. T
 1. [WitseeCredentialService](../WitseeCompanion.Web/Accounts/WitseeCredentialService.cs) checks a candidate token with a single session-list request before replacing a working credential. ASP.NET Core Data Protection protects the saved token with a purpose scoped to the local user.
 2. [ArchiveSyncWorker](../WitseeCompanion.Web/Archive/ArchiveSyncWorker.cs) picks up manual requests and periodic imports from SQLite. The in-memory channel wakes the worker. The database keeps queued work across restarts.
 3. [ArchiveImporter](../WitseeCompanion.Web/Archive/ArchiveImporter.cs) follows session cursors and saves each discovered session before requesting details. If a continuation request fails, the importer can save earlier pages and mark the import partial. It refreshes changed summaries, retries incomplete records, and checks for local deletions before writing. A manual recheck also refreshes unchanged sessions.
-4. [ArchiveStore](../WitseeCompanion.Web/Archive/ArchiveStore.cs) reads the fields a page needs. For example, the baseline uses throw summaries and calculations without loading trajectory samples.
+4. [ArchiveStore](../WitseeCompanion.Web/Archive/ArchiveStore.cs) reads the fields a page needs. For example, the baseline loads only throw summaries and calculations.
 
 ## Data ownership
 

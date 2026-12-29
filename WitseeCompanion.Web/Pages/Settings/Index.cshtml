@@ -130,6 +130,38 @@
         </div>
     </section>
 
+    <section id="coach-settings" class="preference-section" aria-labelledby="coach-settings-heading">
+        <div class="preference-description">
+            <h2 id="coach-settings-heading">AI Coach</h2>
+        </div>
+        <div class="preference-controls">
+            <form method="post" asp-page-handler="SaveCoach" class="preference-form" data-coach-autosave>
+                <label class="check-option"><input asp-for="CoachEnabled" type="checkbox" disabled /> Enable AI Coach on my sessions</label>
+            </form>
+            <noscript><small>Enable JavaScript to change these AI Coach settings.</small></noscript>
+            @if (Model.CoachEnabled)
+            {
+                <form method="post" asp-page-handler="SaveCoachUsage" class="preference-form coach-form" data-coach-autosave>
+                    <input type="hidden" name="connectionVersion" value="@Model.CoachConnectionVersion" />
+                    <div class="form-field">
+                        <label for="coach-method">Coaching method</label>
+                        <select id="coach-method" name="connected" disabled>
+                            <option value="false" selected="@(!Model.CoachConnected)">Copy and paste</option>
+                            <option value="true" selected="@Model.CoachConnected">Connected AI</option>
+                        </select>
+                    </div>
+                </form>
+                <div class="preference-actions">
+                    @if (Model.CoachConnected)
+                    {
+                        <a class="action-button secondary-action" asp-page="/Settings/AiConnections">Manage AI Connections</a>
+                    }
+                    <a class="action-button secondary-action" asp-page="/Settings/Coach">Manage AI Coach defaults</a>
+                </div>
+            }
+        </div>
+    </section>
+
     <section class="preference-section" aria-labelledby="units-heading">
         <div class="preference-description">
             <h2 id="units-heading">Measurements</h2>
@@ -146,6 +178,7 @@
         </form>
     </section>
 </div>
+<script src="~/js/coach-settings.js" asp-append-version="true" defer></script>
 @if (askAboutAccount)
 {
     <script src="~/js/witsee-token.js" asp-append-version="true" defer></script>

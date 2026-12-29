@@ -163,6 +163,9 @@ public sealed class AccountAdministration(
         await database.BallPhotos.Where(item => item.UserId == userId).ExecuteDeleteAsync(cancellationToken);
         await database.BaselineExclusions.Where(item => item.UserId == userId).ExecuteDeleteAsync(cancellationToken);
         await database.MeasurementPreferences.Where(item => item.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        await database.CoachPreferences.Where(item => item.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        await database.CoachConnections.Where(item => item.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        await database.CoachProviderDefinitions.Where(item => item.UserId == userId).ExecuteDeleteAsync(cancellationToken);
         await database.ThrowColumnPreferences.Where(item => item.UserId == userId).ExecuteDeleteAsync(cancellationToken);
     }
 

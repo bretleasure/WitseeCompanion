@@ -86,7 +86,7 @@ curl -fsSL -o "$installer" https://github.com/bretleasure/WitseeCompanion/releas
   && bash "$installer" --hostname bowling.example.com
 ```
 
-The installer verifies the release archive, installs the .NET 10 ASP.NET Core runtime, and enables the `witsee-companion` systemd service. It stores app data in `/var/lib/witsee-companion` and service configuration in `/etc/witsee-companion`.
+The installer verifies the release archive, installs the .NET 10 ASP.NET Core runtime and `jq`, and enables the `witsee-companion` systemd service. It stores app data in `/var/lib/witsee-companion` and service configuration in `/etc/witsee-companion`.
 
 ### 2. Configure browser access
 
@@ -105,9 +105,11 @@ Open the site over HTTPS and [complete first-run setup](#first-sign-in-and-witse
 
 ### Update and back up the native service
 
-Run `witsee-companion-update` as root on the installed Debian system. The updater verifies the new release, backs up the instance, and restores the previous release and state if startup fails. See the [backup and restore guide](../deploy/proxmox/README.md#back-up-upgrade-and-restore) for manual backups, upgrades, and recovery.
+Run `witsee-companion-update` as root on the installed Debian system to update to the latest stable release. The updater verifies the new release, backs up the instance, and restores the previous release and state if startup fails. See the [backup and restore guide](../deploy/proxmox/README.md#back-up-upgrade-and-restore) for manual backups, upgrades, and recovery.
 
-If your installed release has a `v`-prefixed tag, [refresh the updater](../deploy/proxmox/README.md#refresh-the-updater-from-an-older-release) before upgrading to a version-only tag.
+Run `witsee-companion-update --include-prereleases` to consider both stable releases and prereleases. The installer includes the `jq` dependency for this option. See [Include prereleases](../deploy/proxmox/README.md#include-prereleases).
+
+To update to a specific release, including a prerelease, download its archive and matching checksum to the same directory on the Debian system. Run `witsee-companion-update --archive /path/to/witsee-companion-linux-x64.tar.gz`. See the [commands for a specific version](../deploy/proxmox/README.md#update-to-a-specific-version).
 
 To publish a stable installer, run the [manual release workflow](../deploy/proxmox/README.md#publish-the-installer-on-github) from `main`. The workflow pushes the exact version returned by GitVersion, such as `0.5.2`, as the tag before publishing the release.
 

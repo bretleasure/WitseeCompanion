@@ -76,27 +76,45 @@ An administrator can change the schedule for every connected account under **Adm
 
 To queue a manual import at any interval, including `0`, select **Sync now** in **Settings**. To look for edits the session list may omit, check **Recheck previously imported sessions** before selecting **Sync now**.
 
-Sessions, throws, calculations, and available visualization data are stored in SQLite. The session pages and baseline read the local archive. Imported history stays available when Witsee is offline, a token is removed, or Witsee stops returning a record.
+Companion stores sessions, throws, calculations, and other available throw data in SQLite. The session pages and baseline read the local archive. Imported history stays available when Witsee is offline, a token is removed, or Witsee stops returning a record.
 
 ## Browse sessions and add a ball photo
 
-Open a session card to see its date, throw count, and bowling balls. Use **Add photo** beside an identified ball to upload a JPEG, PNG, or WebP up to 8 MB and 24 megapixels. Companion stores a private thumbnail for your account and reuses it in other sessions with the same ball ID. The **Throws** table lets you choose or reorder columns for your account. Open a throw by selecting its number.
+Open a session card to see its date, throw count, and bowling balls. The session header shows each ball's photo or name. The **Throws** table starts with up to ten throws. Use **Show all throws** to expand it. Customize the columns for your account and select a throw number to see its details.
 
 Companion uses ball IDs and names from Witsee to identify each ball. Photos stay on your server.
 
-Use **Settings → Manage bowling balls** to upload, replace, or remove photos for balls in your archive. You can also choose a color for the default ball icon. Removing a photo brings back the icon with its saved color. Use **Reset color** to restore the default.
+Use **Settings → Manage bowling balls** to upload, replace, or remove photos for balls in your archive. Upload a JPEG, PNG, or WebP up to 8 MB and 24 megapixels. Companion stores a private thumbnail for your account and reuses it in other sessions with the same ball ID. You can also choose or reset the default icon color.
 
 ## Delete archived history
 
-Open a session and select **Delete session**, or open a throw and select **Delete throw**. Check the named item on the confirmation page and select **Delete from Companion**. This removes only the copy stored on your Companion server. Companion skips that item on later imports from the same Witsee source. Deleting a session also removes its archived throws. Deleting an individual throw keeps the other throws and their original numbers. The action works with or without a Witsee connection.
+Open a session and select **Delete session**, or open a throw and select **Delete throw**. Check the named item on the confirmation page and select **Delete from Companion**. This removes only the copy stored on your Companion server. Companion skips that item on later imports from the same Witsee source. Deleting a session also removes its archived throws, personal notes, and AI Coach feedback. Deleting an individual throw keeps the other throws, their original numbers, and the session's notes and feedback. The action works with or without a Witsee connection.
 
 When you replace a token, choose **Same account** to continue syncing to your current archive or **Different account** to start a separate archive. Reconnecting to the same account after removing a token resumes the most recently synced archive. Companion stores one token at a time and keeps the saved history from both archives.
+
+## Use AI Coach after practice
+
+Use **Enable AI Coach on my sessions** on the main Settings page. The checkbox saves as soon as you toggle it, and **Manage AI Coach defaults** appears while AI Coach is enabled. With **Copy and paste** active, **Get AI analysis** copies the prompt and data to your clipboard. Open your AI chat and paste the message there. The default review uses up to five earlier sessions, your eligible earlier baseline, the current session's saved notes, and up to three earlier reviews from the same archive. When ball comparisons are enabled, the export includes available ball names. Earlier notes and your bowler profile are opt-in. Check the message before sending, since past feedback can repeat private information.
+
+The preview offers **Copy prompt and data**, **Copy prompt**, and **Download JSON**. If clipboard access is denied, use the preview to copy the text manually. Companion prepares the review locally. You paste and send the message in your chat. Free chats may limit message size or usage. Reduce the history or review count or use **Summaries only** if the message is too large.
+
+Copy the AI's reply and bring it back with **Paste feedback**, then preview and save it. Plain text and Markdown are accepted. Use **Add notes**, **Edit notes**, or **Edit feedback** to edit on the session page. Use **Cancel** to discard a draft. Disabling AI Coach hides the session controls and preserves saved notes and reviews.
+
+### Send a review from Companion
+
+Choose **Connected AI** as your coaching method in **Settings → AI Coach**. If you need a connection, this opens **AI Connections**. Choose a global provider or use **Manage Personal AI Providers** to add one for your account. Select the destination and model, enter your provider credential if required, and save the connection. **Test** checks the saved provider and model using metadata only and shows the result below the buttons.
+
+[![AI Connections showing a selected model, a masked API key, and a successful connection test](../docs/screenshots/ai-connections.png)](../docs/screenshots/ai-connections.png)
+
+**Manage AI Connections** is available from Settings in **Connected AI** mode. Use **Manage AI Coach defaults** to change and save the review instructions and which data is shared.
+
+In Connected AI mode, select **Get AI analysis** on the session. Companion sends the saved prompt and selected data to the connected provider, then displays a successful response under **AI Coach feedback**. A successful run replaces any saved feedback for that session. A failed run leaves the existing feedback available. Deleting the connection also deletes the saved credential and switches back to **Copy and paste**.
 
 ## Review baseline averages and progression
 
 The home baseline gives each included session equal weight. Open a session and use **Include in baseline** to change whether it counts toward your home averages. Each session still shows its own averages and throw-by-throw progression. Use the dropdown above the chart to switch metrics, or expand the values table for the individual data points.
 
-If session details, throws, or calculations are still missing, the dashboard shows a partial import notice. Averages use the measurements saved so far. Missing visualization samples alone do not affect averages or trigger this notice.
+If session details, throws, or calculations are still missing, the dashboard shows a partial import notice. Averages use the measurements saved so far.
 
 ## Configure a self-hosted instance
 
@@ -118,7 +136,24 @@ Provide the following through the service's configuration or environment. Use a 
 | `Oidc__TrustedOrigins__0` | Optional additional trusted provider HTTPS origin. Use successive array indexes for additional origins. |
 | `Oidc__AllowPasswordRecovery` | Defaults to `false`. Set to `true` to temporarily enable username and password sign-in for recovery. |
 | `Archive__SyncIntervalMinutes` | Fallback polling interval in minutes before an administrator saves an interval in Companion. Defaults to `60`. Use `0` for manual sync. |
-| `Features__ThrowVisualizationPreviews` | Defaults to `false`. Set to `true` to enable the experimental top and side views on throw details. |
+
+### Approve AI provider destinations
+
+Open **Administration → Global AI Providers** to add and edit providers that every user can choose. Global entries can point to private endpoints reachable from Companion. Personal entries belong to one user and use HTTPS with public destinations. Each account supplies its own credential when configuring its connection.
+
+Service configuration under `Coach:Endpoints` also supplies global entries. For example, a Hermes installation reachable over private HTTPS can use the following environment variables.
+
+```ini
+Coach__Endpoints__hermes__Kind=Hermes
+Coach__Endpoints__hermes__BaseUrl=https://hermes.home.arpa/p/coach/v1
+Coach__Endpoints__hermes__Models__0=hermes-agent
+```
+
+`Kind` accepts `Hermes`, `OpenAICompatible`, or `Gemini`. Add `Label` to give a destination a display name and additional `Models` entries to approve other model IDs. Hermes defaults to `hermes-agent` when no models are listed. OpenAI-compatible bases must end in `/v1` and may include a profile prefix. For Gemini, use `https://generativelanguage.googleapis.com/v1beta` and list model IDs without the `models/` prefix. Users supply their own keys in Companion. For a server designed to accept requests without credentials, the operator can set `AllowAnonymous` to `true` on an OpenAI-compatible or Hermes entry.
+
+The Companion process must be able to reach the approved address. Use private DNS and a trusted HTTPS certificate when Companion and Hermes are in separate Proxmox LXCs or containers. HTTP is accepted only for an explicitly configured loopback IP such as `http://127.0.0.1:8642/v1` when the services share a network namespace. Approve exact provider addresses you control or trust. For Hermes, a dedicated restricted profile is recommended because the agent can use tools and relay data to an upstream model. [Hermes API server](https://hermesagent.com/docs/user-guide/features/api-server), [Gemini model metadata API](https://ai.google.dev/api/models).
+
+Companion stores credentials using its Data Protection key ring. Keep the database and key ring together when backing up or restoring. Changing the address or provider type of an entry in the UI disconnects accounts using it, and users can connect again with credentials for the new destination.
 
 ## Database creation and upgrades
 

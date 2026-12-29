@@ -1,0 +1,100 @@
+@page
+@model WitseeCompanion.Web.Pages.Settings.AiConnectionsModel
+@{
+    ViewData["Title"] = "AI Connections";
+}
+
+<div class="workspace">
+    <a class="back-link" asp-page="/Settings/Index" asp-fragment="coach-settings">Settings</a>
+    <header class="workspace-heading"><h1>AI Connections</h1></header>
+    @if (Model.StatusMessage is { } status)
+    {
+        <p role="status">@status</p>
+    }
+    <div asp-validation-summary="All" class="form-errors"></div>
+    <p>Connected AI sends the prompt and data selected in AI Coach defaults when you request analysis. The provider’s data retention terms and API charges apply.</p>
+
+    @if (Model.ActivateOnSave)
+    {
+        <p>Save a connection to start using Connected AI.</p>
+    }
+    <a class="action-button secondary-action coach-manage-providers" asp-page="/Settings/AiProviders"
+       asp-route-activate="@(Model.ActivateOnSave ? true : (bool?)null)">Manage Personal AI Providers</a>
+
+    @if (Model.Endpoints.Count == 0)
+    {
+        <p>Add a personal AI provider or ask your administrator to share a global AI provider.</p>
+    }
+    else
+    {
+        <form id="coach-connection-save" method="post" asp-page-handler="Save" class="account-form coach-form">
+            <input type="hidden" name="version" value="@Model.Version" />
+            @if (Model.ActivateOnSave)
+            {
+                <input type="hidden" name="activate" value="true" />
+            }
+            <div class="form-field">
+                <label for="coach-destination">Destination and model</label>
+                <select id="coach-destination" name="destination" required>
+                    <option value="">Choose a destination and model</option>
+                    @foreach (var endpoint in Model.Endpoints)
+                    {
+                        var scope = endpoint.IsPersonal ? "Personal" : "Global";
+                        <optgroup label="@endpoint.Label · @scope · @endpoint.BaseUri">
+                            @foreach (var model in endpoint.Models)
+                            {
+                                var value = endpoint.SelectionValue(model);
+                                <option value="@value" selected="@(value == Model.Destination)" data-coach-provider="@endpoint.Id"
+                                        data-coach-key-on-file="@(Model.HasCredentialFor(endpoint) ? "true" : "false")">@(model)</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+            </div>
+            <div class="form-field">
+                <label for="coach-credential">API key</label>
+                <input type="password" id="coach-credential" name="credential" maxlength="4096" autocomplete="new-password"
+                       placeholder="@(Model.HasCredential ? "••••••••" : null)" aria-describedby="coach-key-saved" />
+                <small id="coach-key-saved" hidden="@(!Model.HasCredential)">API key saved. Enter a new key to replace it.</small>
+            </div>
+        </form>
+    }
+
+    @if (Model.Version is { } version)
+    {
+        @if (Model.ConnectionAvailable)
+        {
+            <form id="coach-connection-test" method="post" asp-page-handler="Test">
+                <input type="hidden" name="version" value="@version" />
+            </form>
+        }
+        else
+        {
+            <p>The saved destination or model is no longer approved. Select an approved destination to use Connected AI again.</p>
+        }
+        <form id="coach-connection-disconnect" method="post" asp-page-handler="Disconnect">
+            <input type="hidden" name="version" value="@version" />
+        </form>
+    }
+    <div class="coach-connection-actions">
+        @if (Model.Endpoints.Count > 0)
+        {
+            <button type="submit" form="coach-connection-save" aria-label="Save connection">Save</button>
+        }
+        @if (Model.ConnectionAvailable)
+        {
+            <button type="submit" form="coach-connection-test" class="secondary-action" aria-label="Test connection"
+                    title="Check the saved connection and model without sending bowling data">Test</button>
+        }
+        @if (Model.Version.HasValue)
+        {
+            <button type="submit" form="coach-connection-disconnect" class="danger-action" aria-label="Delete connection">Delete</button>
+        }
+    </div>
+    @if (Model.ConnectionAvailable)
+    {
+        <p id="coach-test-result" role="status"
+           class="coach-test-result @(Model.TestSucceeded == false ? "form-errors" : null)">@Model.TestMessage</p>
+    }
+</div>
+<script src="~/js/coach-connections.js" asp-append-version="true" defer></script>

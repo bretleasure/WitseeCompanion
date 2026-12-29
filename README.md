@@ -1,6 +1,6 @@
 [![Witsee Companion banner showing the Sessions dashboard on desktop and mobile beside a bowling ball on a lane](docs/screenshots/readme-banner.jpg)](#screenshots)
 
-**Unofficial project.** Witsee Companion is independently developed and has no affiliation with Witsee Tech, UAB, the maker of the Witsee Shot Insight sensor.
+**Unofficial project.** Witsee Companion is independently developed. Witsee Tech, UAB, the maker of the Witsee Shot Insight sensor, does not sponsor or endorse this project and has no affiliation with it.
 
 Witsee Companion is a self-hosted bowling journal for the [Witsee Shot Insight sensor](https://www.witsee.com/). Record your throws with the Witsee app, then use your Witsee API token to import available sessions, throws, and measurements into a local SQLite archive. You can review saved history even when Witsee is offline.
 
@@ -12,7 +12,9 @@ Witsee Companion is a self-hosted bowling journal for the [Witsee Shot Insight s
 - [Install on your phone](#install-on-your-phone)
 - [Sign in and add users](#sign-in-and-add-users)
 - [Sync your Witsee history](#sync-your-witsee-history)
+- [Data and privacy](#data-and-privacy)
 - [Development](#development)
+- [Contributing and sponsorship](#contributing-and-sponsorship)
 - [License](#license)
 
 ## Features
@@ -20,14 +22,15 @@ Witsee Companion is a self-hosted bowling journal for the [Witsee Shot Insight s
 - **Sync your Witsee history.** Import sessions, throws, and available measurements using your Witsee API token. Set an automatic sync interval, sync on demand, or recheck previously imported sessions for changes. Settings shows sync status, saved counts, and the last successful import.
 - **Keep a local archive.** Browse saved history even if Witsee is unavailable, you disconnect your account, or a session disappears from Witsee. Sync runs one way, from Witsee to Companion. Delete individual throws or whole sessions from your local archive while leaving the originals in Witsee. Later syncs from the same source skip those deleted items. [Archive management](WitseeCompanion.Web/README.md#delete-archived-history)
 - **Track progress over time.** Chart session averages over time and choose which sessions count toward your personal baseline. Open a session to see its averages and how each measurement changes from throw to throw.
-- **Review individual throws.** See readings such as release speed, rev rate, axis rotation, axis tilt, and approach timing when Witsee provides them. Choose and reorder the columns in the throw table and switch between imperial and metric units. An optional experimental preview shows the ball path from above and from the side when enough position data is available. [Enable trajectory previews](WitseeCompanion.Web/README.md#configure-a-self-hosted-instance)
+- **Keep practice notes and feedback.** Enable [AI Coach](WitseeCompanion.Web/README.md#use-ai-coach-after-practice) to write personal notes, prepare a session review for a chat of your choice or request feedback from a connected provider.
+- **Review individual throws.** See readings such as release speed, rev rate, axis rotation, axis tilt, and approach timing when Witsee provides them. Choose and reorder the columns in the throw table and switch between imperial and metric units.
 - **Recognize your bowling balls.** See which balls you used in a session and upload private photos that Companion reuses across sessions in the same archive source.
 - **Share one server with separate accounts.** The first administrator signs in with a local username and password. Add users through an optional OpenID Connect provider. Each account has its own Witsee connection, archive, photos, and preferences. Administrators can manage roles, clear users’ saved data, and remove accounts. [Account administration](WitseeCompanion.Web/README.md#manage-users)
 - **Use it on desktop or mobile.** Open Companion in your browser or install it on your phone’s home screen as a web app over HTTPS. [Phone installation](#install-on-your-phone)
 
 ## Screenshots
 
-The screenshots use synthetic sessions and measurements.
+The screenshots use synthetic sessions, measurements, and AI feedback.
 
 ### Desktop
 
@@ -35,12 +38,14 @@ The screenshots use synthetic sessions and measurements.
 
 [![Session details with a release speed chart and a throw table showing ball photos and imperial lengths](docs/screenshots/session-throws.png)](docs/screenshots/session-throws.png)
 
+[![AI Coach on a session with personal notes, saved feedback from a connected provider, and a measurable goal for the next practice](docs/screenshots/session-ai-coach.png)](docs/screenshots/session-ai-coach.png)
+
 ### Mobile
 
 <p align="center">
   <a href="docs/screenshots/mobile-dashboard.png"><img src="docs/screenshots/mobile-dashboard.png" alt="Mobile dashboard with a baseline chart and a card showing throw count, average RPM, and average release speed" width="38%"></a>
   &nbsp;&nbsp;
-  <a href="docs/screenshots/mobile-throws.png"><img src="docs/screenshots/mobile-throws.png" alt="Mobile throw table with pinned throw numbers, ball photos, and ball names where no photo is available" width="38%"></a>
+  <a href="docs/screenshots/mobile-throws.png"><img src="docs/screenshots/mobile-throws.png" alt="Expanded mobile throw table with pinned throw numbers, ball photos, and ball names where no photo is available" width="38%"></a>
 </p>
 
 <p align="center"><sub>Sessions dashboard and throw table on mobile</sub></p>
@@ -84,6 +89,12 @@ To change the schedule for all connected accounts, go to **Administration → Ar
 
 Future imports depend on Witsee’s API and your account access.
 
+## Data and privacy
+
+Use your own authorized Witsee API token. Before importing, keeping or sharing data, check that you have permission under the [Witsee Terms of Use](https://cdn.witsee.com/docs/Terms_of_use.pdf). If you share a Companion server, give each person a separate account and keep your tokens private.
+
+AI Coach is optional and starts disabled. **Copy and paste** prepares a review locally for you to share. With **Connected AI**, selecting **Get AI analysis** sends your prompt and selected session data to your configured provider. Check **Settings → AI Coach → Manage AI Coach defaults** first. Reviews can include personal notes, previous feedback and ball names. The provider’s privacy, retention and billing terms apply.
+
 ## Development
 
 Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and run these commands from the repository root.
@@ -97,8 +108,18 @@ The development site runs at <http://localhost:5152> and stores data under `Wits
 
 See [how the archive works](docs/architecture.md) for the project layout, import process, and data ownership rules.
 
+## Contributing and sponsorship
+
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution terms and how to get started.
+
+[Sponsor Bret Leasure](https://github.com/sponsors/bretleasure) to help maintain Witsee Companion. Sponsorship is voluntary and grants no commercial license, exclusive features or priority support.
+
 ## License
 
 Witsee Companion is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE).
 
-You can self-host, modify, and share Witsee Companion for noncommercial purposes. If you share a copy, include the license or its [official URL](https://polyformproject.org/licenses/noncommercial/1.0.0) and pass along any required notices. Commercial use, including selling copies or offering paid hosting, requires separate permission.
+You can self-host, modify and share Witsee Companion for noncommercial purposes. If you share a copy, include the license or its [official URL](https://polyformproject.org/licenses/noncommercial/1.0.0) and pass along the [required attribution](NOTICE). Commercial use, including selling copies or offering paid hosting, requires separate permission.
+
+Third-party components retain their own licenses. Preserve the applicable [third-party notices](THIRD-PARTY-NOTICES.txt) when redistributing them.
+
+The Companion license grants no additional rights to Witsee’s services, software, sensor data or application-generated content. Witsee and other product names and trademarks belong to their respective owners.

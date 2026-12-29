@@ -1,0 +1,21 @@
+@page
+@model WitseeCompanion.Web.Pages.Settings.CoachModel
+@{
+    ViewData["Title"] = "AI Coach defaults";
+}
+
+<div class="workspace">
+    <a class="back-link" asp-page="/Settings/Index" asp-fragment="coach-settings">Settings</a>
+    <header class="workspace-heading"><h1>AI Coach defaults</h1></header>
+    @if (Model.StatusMessage is { } status)
+    {
+        <p role="status">@status</p>
+    }
+    <form method="post" asp-page-handler="Save" class="account-form coach-form">
+        <partial name="_CoachOptions" for="Input" />
+        <div class="detail-actions">
+            <button type="submit">Save defaults</button>
+            <button type="submit" asp-page-handler="RestorePrompt" formnovalidate class="secondary-action">Restore default prompt</button>
+        </div>
+    </form>
+</div>

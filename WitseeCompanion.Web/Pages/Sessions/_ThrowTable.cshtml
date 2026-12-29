@@ -2,6 +2,7 @@
 @using WitseeCompanion.Web.Sessions
 @{
     var overview = Model.Overview!;
+    const int previewCount = 10;
 }
 
 <section class="throw-section" aria-labelledby="throws">
@@ -37,8 +38,16 @@
                 </div>
             </form>
         </details>
+        @if (overview.Throws.Count > previewCount)
+        {
+            <button type="button" class="secondary-action" data-throw-toggle
+                    data-expand-label="Show all @overview.Throws.Count throws" data-collapse-label="Show first @previewCount throws"
+                    aria-controls="session-throw-table" aria-expanded="false" hidden>
+                Show all @overview.Throws.Count throws
+            </button>
+        }
         <div class="throws-scroll" role="region" aria-labelledby="throws" tabindex="0">
-            <table class="throws-table" data-throws-table>
+            <table class="throws-table" id="session-throw-table" data-throws-table>
                 <thead>
                     <tr>
                         <th scope="col">Throw</th>
@@ -49,9 +58,10 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var item in overview.Throws)
+                    @for (var index = 0; index < overview.Throws.Count; index++)
                     {
-                        <tr>
+                        var item = overview.Throws[index];
+                        <tr data-extra-throw="@(index >= previewCount ? "true" : "false")">
                             <th scope="row">
                                 <a asp-page="/Sessions/ThrowDetails" asp-route-id="@overview.Summary.Id" asp-route-sourceId="@overview.Summary.SourceId" asp-route-throwId="@item.Id">
                                     @(item.ThrowNumber > 0 ? $"#{item.ThrowNumber}" : $"ID {item.Id}")

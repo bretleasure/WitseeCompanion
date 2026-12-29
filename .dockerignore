@@ -2,6 +2,8 @@
 !global.json
 !Directory.Build.props
 !LICENSE
+!NOTICE
+!THIRD-PARTY-NOTICES.txt
 !WitseeApi/
 !WitseeApi/**
 !WitseeCompanion.Api/

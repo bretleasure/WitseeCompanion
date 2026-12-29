@@ -14,11 +14,11 @@ curl -fsSL -o "$installer" https://github.com/OWNER/REPOSITORY/releases/latest/d
 
 Enter the hostname you will open in your browser, such as `bowling.example.com`, without a scheme, port, or path. The installer saves it as `AllowedHosts`. For an unattended install, run `bash "$installer" --hostname bowling.example.com`.
 
-The installer verifies the archive, installs the ASP.NET Core runtime, and enables the Companion service. Companion listens on port 5080 on all IPv4 interfaces by default. Use `http://<LXC_IP>:5080` as the origin for a proxy or tunnel connector outside the guest. To listen on a specific interface, pass `--address IP` or edit `ASPNETCORE_URLS` in `/etc/witsee-companion/service.env`. Follow [Connect your proxy](#connect-your-proxy) to configure the public HTTPS hostname and open setup.
+The installer verifies the archive, installs the ASP.NET Core runtime and `jq`, and enables the Companion service. Companion listens on port 5080 on all IPv4 interfaces by default. Use `http://<LXC_IP>:5080` as the origin for a proxy or tunnel connector outside the guest. To listen on a specific interface, pass `--address IP` or edit `ASPNETCORE_URLS` in `/etc/witsee-companion/service.env`. Follow [Connect your proxy](#connect-your-proxy) to configure the public HTTPS hostname and open setup.
 
 ### Publish the installer on GitHub
 
-In GitHub, open **Actions → Publish Witsee Companion release → Run workflow**. Select `main` for a stable release, or select a branch whose GitVersion calculation produces a prerelease. The workflow uses GitVersion to calculate the version from Git history, runs the offline tests, and builds and verifies the package. It then tags the built commit with the version itself, such as `0.5.2`, before publishing the Linux x64 archive, checksum, installer, and updater. Release notes include commit subjects, GitHub’s generated pull request notes, and installer instructions. [Manually running a workflow](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+In GitHub, open **Actions → Publish Witsee Companion release → Run workflow**. Select `main` for a stable release, or select a branch whose GitVersion calculation produces a prerelease. The workflow uses GitVersion to calculate the version from Git history, runs the offline tests, and builds and verifies the package. It then tags the built commit with the version itself, such as `0.5.2`, before publishing the Linux x64 archive, checksum, installer, and updater. Release notes include commit subjects, GitHub’s generated pull request notes, and commands for installing or updating. [Manually running a workflow](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
 GitVersion bumps the patch version by default. Include `+semver: minor` or `+semver: major` in a commit message on `main` to request a larger bump. If publication fails after the tag is pushed, rerun the failed job to finish publishing the same version. [GitVersion version increments](https://gitversion.net/docs/reference/version-increments)
 
@@ -58,7 +58,7 @@ In Proxmox, create and boot an **unprivileged** container from a **Debian 13 sta
 
 ```sh
 apt-get update
-apt-get install -y ca-certificates curl openssl
+apt-get install -y ca-certificates curl jq openssl
 curl --fail --show-error --location \
   https://packages.microsoft.com/config/debian/13/packages-microsoft-prod.deb \
   --output /tmp/packages-microsoft-prod.deb
@@ -169,8 +169,6 @@ If you later disable password sign-in and need to recover from a provider outage
 
 ## Update from the LXC console
 
-If your current release has a `v`-prefixed tag, [refresh the updater](#refresh-the-updater-from-an-older-release) before upgrading to a version-only tag.
-
 Inside the installed guest, run the following command as root. The installer also creates an optional `update` shortcut when that name is available.
 
 ```sh
@@ -181,24 +179,28 @@ The command checks GitHub for the latest stable release and exits if that versio
 
 Backups are kept in root-only directories under `/var/backups` and contain the database, key ring, configuration, and previous service unit. The updater replaces the packaged service unit. Put local systemd overrides in `/etc/systemd/system/witsee-companion.service.d/`. The updater works with the standard guest-disk layout above. Use the manual upgrade instructions if your instance stores state on a custom mount or uses a custom service layout.
 
-For a private release, copy the archive and its matching `.sha256` file into the same directory in the guest and run the updater with the archive path.
+### Include prereleases
+
+Run `witsee-companion-update --include-prereleases` as root to consider both stable releases and prereleases. The updater selects the highest published version with a release archive and checksum. The installer includes `jq`. If it is missing on an existing guest, run `apt-get install jq` as root. Check `witsee-companion-update --help` for support. You can use the archive instructions below to update an installation with an earlier updater.
+
+### Update to a specific version
+
+To update to a particular release, including a prerelease, download that release's archive and checksum and pass the archive to the installed updater. Run as root in the Debian guest. Replace `OWNER/REPOSITORY` with the repository and `0.6.0-beta.1` with the full tag from the release page.
 
 ```sh
-witsee-companion-update --archive /tmp/witsee-companion-linux-x64.tar.gz
+(
+  set -eu
+  update_dir=$(mktemp -d)
+  trap 'rm -rf -- "$update_dir"' EXIT
+  release=https://github.com/OWNER/REPOSITORY/releases/download/0.6.0-beta.1
+  cd "$update_dir"
+  curl -fsSLO "$release/witsee-companion-linux-x64.tar.gz"
+  curl -fsSLO "$release/witsee-companion-linux-x64.tar.gz.sha256"
+  witsee-companion-update --archive "$update_dir/witsee-companion-linux-x64.tar.gz"
+)
 ```
 
-### Refresh the updater from an older release
-
-Older copies of the updater only recognize tags beginning with `v`. To upgrade an existing installation to a release with a version-only tag, run these commands as root on the Debian system. Replace `OWNER/REPOSITORY` with the GitHub repository that publishes your installer.
-
-```sh
-updater=$(mktemp)
-curl -fsSL -o "$updater" https://github.com/OWNER/REPOSITORY/releases/latest/download/update-witsee-companion.sh \
-  && bash "$updater" --install \
-  && witsee-companion-update
-```
-
-For a private release, download the updater through authenticated GitHub access, copy it to the Debian system, and run `bash update-witsee-companion.sh --install`. Then use `witsee-companion-update --archive` with the matching archive and checksum.
+For a private release, download the archive and checksum using authenticated GitHub access and copy both files to the same directory in the guest. Run `witsee-companion-update --archive` with the path to the archive. For a rollback, restore the pre-upgrade backup with its matching release.
 
 ## Back up, upgrade, and restore
 

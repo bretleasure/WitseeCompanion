@@ -1,0 +1,114 @@
+@page "/Sessions/{id:long:min(1)}/Coach"
+@model WitseeCompanion.Web.Pages.Sessions.CoachModel
+@{
+    ViewData["Title"] = Model.OriginalFeedback is null ? "AI Coach review" : "Copy AI Coach feedback";
+    var session = Model.Session;
+}
+
+<div class="workspace coach-section">
+    <a class="back-link" asp-page="/Sessions/Details" asp-route-id="@session.Id" asp-route-sourceId="@session.SourceId"
+       asp-fragment="coach">Back to AI Coach</a>
+    <header class="workspace-heading">
+        <h1>@ViewData["Title"]</h1>
+        <p>@session.Name · @(session.Date?.ToString("MMM d, yyyy") ?? "Date unavailable") · @session.ThrowCountLabel</p>
+    </header>
+    <p id="coach-status" role="status" aria-live="polite"></p>
+
+    @if (Model.OriginalFeedback is { } original)
+    {
+        <div class="form-field">
+            <label for="coach-original">Original feedback</label>
+            <textarea id="coach-original" rows="12" readonly>@("\n" + original)</textarea>
+        </div>
+        <button type="button" data-coach-copy="coach-original" hidden>Copy feedback</button>
+        <noscript><p>Select the text and use your device's Copy command.</p></noscript>
+    }
+    else if (Model.Review is { Message: { } message } review)
+    {
+        <section id="coach-preview" aria-labelledby="preview-heading">
+            <h2 id="preview-heading">Share preview</h2>
+            <p>Check the text before sharing. The preview uses your <a asp-page="/Settings/Coach">AI Coach defaults</a>.</p>
+            @if (review.Partial || review.RecentPartial || review.BaselinePartial)
+            {
+                <p>Some sessions are partially imported. The preview uses the available data.</p>
+            }
+            @if (!review.HasMetrics)
+            {
+                <p>There are no usable measurements for the current session.</p>
+            }
+            <div class="detail-actions">
+                <button type="button" data-coach-copy="coach-message" hidden>Copy prompt and data</button>
+            </div>
+            <div class="form-field">
+                <label for="coach-message">Prompt and data</label>
+                <textarea id="coach-message" rows="12" readonly>@message</textarea>
+            </div>
+            <details>
+                <summary>Included data · @message.Length.ToString("N0") characters</summary>
+                <ul>
+                    <li>Recent history includes @review.RecentSessionsIncluded earlier sessions.</li>
+                    @if (Model.Options.IncludeBaseline)
+                    {
+                        <li>
+                            Baseline before this session includes @review.BaselineSessionsIncluded earlier sessions.
+                            @if (!review.BaselineHasComparison)
+                            {
+                                <text>No comparable baseline measurements are available.</text>
+                            }
+                        </li>
+                    }
+                    <li>@review.PreviousReviewsIncluded previous coaching reviews and @review.PreviousNotesIncluded previous session notes included.</li>
+                    <li>Current notes @(review.IncludesCurrentNotes ? "included" : "omitted"). Bowler profile @(review.IncludesProfile ? "included" : "omitted").</li>
+                    <li>@(Model.Options.SummariesOnly ? "Individual throws omitted." : "Individual throws included.")</li>
+                </ul>
+                @if (session.Date is null)
+                {
+                    <p>The session date is unavailable, so earlier sessions and feedback cannot be compared.</p>
+                }
+                @if (review.BallNames.Count > 0)
+                {
+                    <h3>Ball labels</h3>
+                    <ul>
+                        @foreach (var ball in review.BallNames)
+                        {
+                            <li>@ball.Key · @(ball.Value ?? "Name unavailable")</li>
+                        }
+                    </ul>
+                }
+                @if (review.Context.Count > 0)
+                {
+                    <p>Past feedback may repeat personal information from earlier notes.</p>
+                    @foreach (var context in review.Context)
+                    {
+                        <h3>@context.Label · @(context.SessionDate?.ToString("MMM d, yyyy HH:mm zzz") ?? "Date unavailable")</h3>
+                        <p class="coach-text">@context.Text</p>
+                    }
+                }
+            </details>
+            <details>
+                <summary>Separate prompt and JSON</summary>
+                <div class="form-field">
+                    <label for="coach-prompt">Prompt</label>
+                    <textarea id="coach-prompt" rows="9" readonly>@review.Prompt</textarea>
+                </div>
+                <button type="button" class="secondary-action" data-coach-copy="coach-prompt" hidden>Copy prompt</button>
+                <div class="form-field">
+                    <label for="coach-json">JSON</label>
+                    <textarea id="coach-json" rows="8" readonly>@review.Json</textarea>
+                </div>
+                <button type="button" class="secondary-action" id="coach-download" hidden>Download JSON</button>
+            </details>
+            <noscript><p>Select the preview text and use your device's Copy command.</p></noscript>
+        </section>
+    }
+    else
+    {
+        @if (Model.Review?.Partial == true)
+        {
+            <p>This session is partially imported.</p>
+        }
+        <p>There are no saved throws to review. You can still add personal notes or paste feedback from the session page.</p>
+    }
+</div>
+
+<script src="~/js/coach.js" asp-append-version="true" defer></script>

@@ -1,0 +1,92 @@
+@model WitseeCompanion.Web.Pages.AiProvidersPage
+@{
+    var pageName = Model.Global ? "/Admin/AiProviders" : "/Settings/AiProviders";
+}
+
+@if (Model.StatusMessage is { } status)
+{
+    <p role="status">@status</p>
+}
+
+@if (Model.DeletingProvider is { } deleting)
+{
+    <section class="workflow-page" aria-labelledby="coach-delete-provider-heading">
+        <h2 id="coach-delete-provider-heading">Delete @deleting.Label?</h2>
+        <p>@(Model.Global ? "This disconnects accounts currently using this provider." : "This removes the provider from your account and disconnects it if you’re using it.")</p>
+        <form method="post" asp-page="@pageName" asp-page-handler="Delete" asp-route-id="@deleting.Id"
+              asp-route-activate="@Model.ActivationRoute" class="detail-actions">
+            <input type="hidden" name="version" value="@deleting.Version" />
+            <input type="hidden" name="confirm" value="true" />
+            <button class="danger-action" type="submit"><partial name="_TrashIcon" /> Delete provider</button>
+            <a class="action-button secondary-action" asp-page="@pageName" asp-route-activate="@Model.ActivationRoute">Cancel</a>
+        </form>
+    </section>
+    return;
+}
+
+@if (Model.Providers.Count > 0)
+{
+    <ul class="coach-provider-list" aria-label="Configured providers">
+        @foreach (var provider in Model.Providers)
+        {
+            <li class="coach-provider-card">
+                <div>
+                    <h3>@provider.Label</h3>
+                    <p class="coach-provider-meta">@provider.BaseUrl</p>
+                    <p class="coach-provider-meta">@string.Join(", ", provider.Models.Split('\n'))</p>
+                </div>
+                <div class="coach-provider-actions">
+                    <a class="action-button secondary-action" asp-page="@pageName" asp-route-id="@provider.Id"
+                       asp-route-activate="@Model.ActivationRoute"
+                       asp-fragment="coach-provider-editor" aria-label="Edit @provider.Label" title="Edit @provider.Label">
+                        <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                            <path d="m16 4 4 4M4 20l4-.8L20 7.2a2.8 2.8 0 0 0-4-4L4.8 15.2 4 20Z" />
+                        </svg>
+                    </a>
+                    <a class="action-button danger-action" asp-page="@pageName" asp-page-handler="ConfirmDelete"
+                       asp-route-id="@provider.Id" asp-route-activate="@Model.ActivationRoute"
+                       aria-label="Delete @provider.Label" title="Delete @provider.Label">
+                        <partial name="_TrashIcon" />
+                    </a>
+                </div>
+            </li>
+        }
+    </ul>
+}
+
+<h2 id="coach-provider-editor">@(Model.EditingId.HasValue ? "Edit provider" : "Add provider")</h2>
+<form method="post" asp-page-handler="Save" asp-route-id="@Model.EditingId"
+      asp-route-activate="@Model.ActivationRoute" class="account-form coach-form">
+    <div asp-validation-summary="All" class="form-errors" role="alert"></div>
+    <input asp-for="Input.Version" type="hidden" />
+    <div class="form-field">
+        <label asp-for="Input.Label">Provider name</label>
+        <input asp-for="Input.Label" required maxlength="80" />
+    </div>
+    <div class="form-field">
+        <label asp-for="Input.Kind">Provider type</label>
+        <select asp-for="Input.Kind">
+            <option value="OpenAICompatible">OpenAI-compatible</option>
+            <option value="Hermes">Hermes Agent</option>
+            <option value="Gemini">Gemini</option>
+        </select>
+    </div>
+    <div class="form-field">
+        <label asp-for="Input.BaseUrl">Base URL</label>
+        <input asp-for="Input.BaseUrl" type="url" maxlength="512" />
+    </div>
+    <div class="form-field">
+        <label asp-for="Input.Models">Model IDs</label>
+        <textarea asp-for="Input.Models" rows="3" maxlength="4096"></textarea>
+        <small>Enter one model ID per line.</small>
+    </div>
+    <label class="check-option"><input asp-for="Input.AllowAnonymous" /> This provider accepts requests without a credential</label>
+    <div class="detail-actions">
+        <button type="submit">@(Model.EditingId.HasValue ? "Save changes" : "Add provider")</button>
+        @if (Model.EditingId.HasValue)
+        {
+            <a class="action-button secondary-action" asp-page="@pageName" asp-route-activate="@Model.ActivationRoute">Cancel</a>
+        }
+    </div>
+</form>
